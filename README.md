@@ -76,6 +76,8 @@ cd ASGP
 docker-compose up --build
 ```
 
+The compose file ships **development** API keys (`dev-admin-key-change-me`, `dev-user-key-change-me`, `dev-agent-key-change-me`); set `ASGP_API_KEYS` to your own for anything shared. Paste the key that created the sessions into the dashboard's "Dashboard API key" box (the demo creates them with the user key): each key sees only its own sessions, approvals and audit data, and an admin key gives no view of other users' sessions. Optional local judge: `docker compose --profile judge up`, pull a model into the `ollama` service and set `ASGP_JUDGE=ollama`.
+
 Open:
 
 - Dashboard: [http://127.0.0.1:4173](http://127.0.0.1:4173)

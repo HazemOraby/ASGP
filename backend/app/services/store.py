@@ -103,10 +103,13 @@ class DatabaseStore:
                 raise RuntimeError("Session has no intent anchor")
             return self._to_session(session, anchor)
 
-    def list_sessions(self) -> list[Session]:
+    def list_sessions(self, owner: str) -> list[Session]:
+        """Sessions owned by ``owner``. Unowned (legacy) sessions are never listed."""
         with self.database.session() as db:
             records = db.scalars(
-                select(SessionRecord).order_by(SessionRecord.created_at.desc())
+                select(SessionRecord)
+                .where(SessionRecord.owner == owner)
+                .order_by(SessionRecord.created_at.desc())
             ).all()
             sessions: list[Session] = []
             for record in records:
@@ -584,10 +587,16 @@ class DatabaseStore:
         created = existing_action is None
         return (approval_id if created else None, created)
 
-    def list_pending_approvals(self) -> list[Approval]:
+    def list_pending_approvals(self, owner: str) -> list[Approval]:
+        """Pending approvals of the sessions owned by ``owner``."""
         with self.database.session() as db:
             records = db.scalars(
-                select(ApprovalRecord).where(ApprovalRecord.status == ApprovalStatus.PENDING.value)
+                select(ApprovalRecord)
+                .join(SessionRecord, SessionRecord.id == ApprovalRecord.session_id)
+                .where(
+                    ApprovalRecord.status == ApprovalStatus.PENDING.value,
+                    SessionRecord.owner == owner,
+                )
             ).all()
             approvals = [self._refresh_approval(db, record) for record in records]
             db.commit()
