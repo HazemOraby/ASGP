@@ -18,6 +18,9 @@ class SessionRecord(Base):
     risk_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     status_reason: Mapped[str | None] = mapped_column(String(120), nullable=True)
     requires_intent_token: Mapped[bool] = mapped_column(nullable=False, default=False)
+    # Principal name of the user who created the session or confirmed its draft. NULL = no owner:
+    # no caller matches it (legacy rows fail closed).
+    owner: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
 
 
 class IntentAnchorRecord(Base):
@@ -49,6 +52,7 @@ class ToolRecord(Base):
     category: Mapped[str] = mapped_column(String(20), nullable=False, default="other")
     path_parameters: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     destination_parameters: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    preapprovable: Mapped[bool] = mapped_column(nullable=False, default=False)
 
 
 class AgentRecord(Base):
@@ -82,6 +86,9 @@ class PolicyRecord(Base):
     name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     enabled: Mapped[bool] = mapped_column(nullable=False, default=True)
     document: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    # NULL = global policy (administrator). Otherwise the principal name of the owning user.
+    owner: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ActionRecord(Base):

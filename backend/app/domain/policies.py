@@ -52,3 +52,5 @@ class PolicyCreate(BaseModel):
 
 class Policy(PolicyCreate):
     policy_id: UUID = Field(default_factory=uuid4)
+    # None = global policy. Set from the caller's key, never from the request body.
+    owner: str | None = None

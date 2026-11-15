@@ -273,6 +273,7 @@ class DatabaseStore:
                         category=tool.category.value,
                         path_parameters=self._optional_list(tool.path_parameters),
                         destination_parameters=self._optional_list(tool.destination_parameters),
+                        preapprovable=tool.preapprovable,
                     )
                 )
             else:
@@ -282,6 +283,7 @@ class DatabaseStore:
                 record.category = tool.category.value
                 record.path_parameters = self._optional_list(tool.path_parameters)
                 record.destination_parameters = self._optional_list(tool.destination_parameters)
+                record.preapprovable = tool.preapprovable
             db.commit()
         return tool
 
@@ -321,6 +323,7 @@ class DatabaseStore:
                 if record.destination_parameters is None
                 else tuple(record.destination_parameters)
             ),
+            preapprovable=bool(record.preapprovable),
         )
 
     def create_agent(self, request: AgentCreate) -> AgentIdentity:
@@ -916,6 +919,7 @@ class DatabaseStore:
             status_reason=record.status_reason,
             requires_intent_token=bool(record.requires_intent_token),
             confirmed_by=anchor.confirmed_by,
+            owner=record.owner,
             created_at=record.created_at,
         )
 
