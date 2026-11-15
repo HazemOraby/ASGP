@@ -95,7 +95,7 @@ class GovernanceService:
 
         with timer.stage("policy_evaluation"):
             policy_result = self.policy.evaluate(
-                session, action, self.store.list_policies(), tool
+                session, action, self.store.policies_for_session(session), tool
             )
         if not policy_result.allowed:
             return self._hard_block(action, session, policy_result.code, timer, actor)

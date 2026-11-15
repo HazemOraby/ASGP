@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
 from app.db.models import (
@@ -413,8 +413,9 @@ class DatabaseStore:
             )
             db.commit()
 
-    def create_policy(self, request: PolicyCreate) -> Policy:
-        policy = Policy(**request.model_dump())
+    def create_policy(self, request: PolicyCreate, owner: str | None = None) -> Policy:
+        """``owner`` None = global policy; otherwise it applies only to that user's sessions."""
+        policy = Policy(**request.model_dump(), owner=owner)
         with self.database.session() as db:
             db.add(
                 PolicyRecord(
@@ -422,15 +423,34 @@ class DatabaseStore:
                     name=policy.name,
                     enabled=policy.enabled,
                     document=policy.model_dump(mode="json"),
+                    owner=owner,
                 )
             )
             db.commit()
         return policy
 
-    def list_policies(self) -> list[Policy]:
+    def list_policies(self, owner: str | None = None) -> list[Policy]:
+        """The global policies plus those owned by ``owner`` (global only when it is None)."""
+        scope = PolicyRecord.owner.is_(None)
+        if owner is not None:
+            scope = or_(scope, PolicyRecord.owner == owner)
         with self.database.session() as db:
-            records = db.scalars(select(PolicyRecord).order_by(PolicyRecord.name)).all()
-            return [Policy.model_validate(record.document) for record in records]
+            records = db.scalars(select(PolicyRecord).where(scope)).all()
+            # Global policies first, so a global deny is the one reported when both match.
+            ordered = sorted(records, key=lambda record: (record.owner is not None, record.name))
+            return [self._to_policy(record) for record in ordered]
+
+    def policies_for_session(self, session: Session) -> list[Policy]:
+        """What governs a session: every global policy plus its owner's own rules (FR-6.3).
+
+        An unowned (legacy) session gets the global policies only.
+        """
+        return self.list_policies(session.owner)
+
+    @staticmethod
+    def _to_policy(record: PolicyRecord) -> Policy:
+        # The owner column is the source of truth, not the stored document.
+        return Policy.model_validate({**record.document, "owner": record.owner})
 
     def record_decision(
         self,

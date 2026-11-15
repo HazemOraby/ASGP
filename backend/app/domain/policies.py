@@ -21,6 +21,13 @@ class PolicyEffect(StrEnum):
     DENY = "deny"
 
 
+class PolicyScope(StrEnum):
+    """Who a policy applies to: every session (administrator) or the creator's own sessions."""
+
+    GLOBAL = "global"
+    OWN = "own"
+
+
 class PolicyRule(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
