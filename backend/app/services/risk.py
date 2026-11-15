@@ -23,6 +23,8 @@ class DecisionLayer:
     HIGH_IMPACT = "high_impact"
     SESSION = "session"
     JUDGE = "judge"
+    # The session owner's own pre-approval turned a high-impact-only escalation into ALLOW.
+    USER_POLICY = "user_policy"
 
 
 @dataclass(frozen=True)

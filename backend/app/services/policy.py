@@ -1,6 +1,7 @@
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -57,8 +58,38 @@ def _destination_allowed(value: str, allowed: Iterable[str]) -> bool:
     return False
 
 
+# One destination value never holds several destinations: these characters end a match.
+_DESTINATION_SEPARATORS = re.compile(r"[\s,;<>]")
+
+
+def _pattern_matches(pattern: str, value: str) -> bool:
+    """Case-insensitive match where "*" stands for any run of characters.
+
+    Nothing else is special, and there is no regular expression, so a long value cannot make
+    the match slow.
+    """
+    pattern, value = pattern.strip().casefold(), value.strip().casefold()
+    if not value or _DESTINATION_SEPARATORS.search(value):
+        return False
+    first, *rest = pattern.split("*")
+    if not rest:
+        return value == first
+    *middle, last = rest
+    if len(value) < len(first) + len(last):
+        return False
+    if not value.startswith(first) or not value.endswith(last):
+        return False
+    position, end = len(first), len(value) - len(last)
+    for part in middle:
+        found = value.find(part, position, end)
+        if found < 0:
+            return False
+        position = found + len(part)
+    return True
+
+
 class PermissionPolicy:
-    """Deterministic rules layer: scope, boundaries and structured deny policies."""
+    """Deterministic rules layer: scope, boundaries, deny policies and owner pre-approvals."""
 
     def evaluate(
         self,
@@ -87,6 +118,58 @@ class PermissionPolicy:
                     False, f"POLICY_{policy.name}", "A structured deny policy matched."
                 )
         return PolicyResult(True, "TOOL_ALLOWED", "Tool is allowed by session permissions.")
+
+    def preapproved(
+        self,
+        session: Session,
+        action: ActionRequest,
+        tool: ToolDefinition,
+        policies: list[Policy],
+        *,
+        now: datetime | None = None,
+    ) -> Policy | None:
+        """The session owner's first live pre-approval that covers this call, else None.
+
+        "Covers" means: the tool is pre-approvable, the pre-approval belongs to the session
+        owner, names this tool, has not expired, and every destination of the call matches its
+        pattern. A call with no destination, or with one that is not plain text, is never
+        covered (FR-6.4, FR-7.10). This only finds the policy; the pipeline decides whether a
+        pre-approval may be used at all.
+        """
+        if session.owner is None or not tool.preapprovable:
+            return None
+        destinations = self._destinations(action.parameters, tool)
+        if not destinations:
+            return None
+        moment = now or datetime.now(UTC)
+        for policy in policies:
+            if (
+                not policy.enabled
+                or policy.effect is not PolicyEffect.PREAPPROVE
+                or policy.owner != session.owner
+                or policy.tool_name != action.tool_name
+                or policy.destination_pattern is None
+                or policy.expires_at is None
+                or policy.expires_at <= moment
+            ):
+                continue
+            if all(_pattern_matches(policy.destination_pattern, value) for value in destinations):
+                return policy
+        return None
+
+    @staticmethod
+    def _destinations(parameters: dict[str, Any], tool: ToolDefinition) -> list[str]:
+        """Every destination value of the call; empty if any of them is not plain text."""
+        names = {name.casefold() for name in tool.effective_destination_parameters}
+        found: list[str] = []
+        for key, raw in parameters.items():
+            if key.casefold() not in names:
+                continue
+            values = _string_values(raw)
+            if values is _UNSUPPORTED:
+                return []
+            found.extend(values)
+        return found
 
     @staticmethod
     def _check_boundaries(
