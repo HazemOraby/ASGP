@@ -1,7 +1,7 @@
 import re
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # Parameter names treated as filesystem paths / outbound destinations when a tool does not
 # declare its own. Matching is case-insensitive on the top-level parameter name.
@@ -62,6 +62,18 @@ HIGH_IMPACT_CATEGORIES = frozenset(
     {ToolCategory.EXTERNAL, ToolCategory.DELETE, ToolCategory.PAYMENT, ToolCategory.ADMIN}
 )
 HIGH_IMPACT_SENSITIVITIES = frozenset({ToolSensitivity.HIGH, ToolSensitivity.CRITICAL})
+# Tools that always need a fresh human decision: they can never be marked pre-approvable (FR-4.3).
+NEVER_PREAPPROVABLE_CATEGORIES = frozenset(
+    {ToolCategory.PAYMENT, ToolCategory.DELETE, ToolCategory.ADMIN}
+)
+
+
+def preapproval_permitted(category: ToolCategory, sensitivity: ToolSensitivity) -> bool:
+    """Whether a tool of this kind may carry ``preapprovable = True`` at all."""
+    return (
+        category not in NEVER_PREAPPROVABLE_CATEGORIES
+        and sensitivity is not ToolSensitivity.CRITICAL
+    )
 
 
 class ToolDefinition(BaseModel):
@@ -89,6 +101,14 @@ class ToolDefinition(BaseModel):
             if not re.fullmatch(_PARAMETER_NAME, name) or len(name) > 120:
                 raise ValueError(f"Invalid parameter name: {name!r}")
         return tuple(dict.fromkeys(value))
+
+    @model_validator(mode="after")
+    def validate_preapprovable(self) -> "ToolDefinition":
+        if self.preapprovable and not preapproval_permitted(self.category, self.sensitivity):
+            raise ValueError(
+                "Payment, delete, admin and critical tools can never be pre-approvable"
+            )
+        return self
 
     @property
     def effective_path_parameters(self) -> tuple[str, ...]:

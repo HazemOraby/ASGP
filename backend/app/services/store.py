@@ -31,7 +31,12 @@ from app.domain.policies import Policy, PolicyCreate
 from app.domain.risk import RiskChange
 from app.domain.security import FindingKind, FindingSeverity, SecurityFinding
 from app.domain.sessions import IntentAnchorUpdate, Session, SessionCreate, SessionStatus
-from app.domain.tools import ToolCategory, ToolDefinition, ToolSensitivity
+from app.domain.tools import (
+    ToolCategory,
+    ToolDefinition,
+    ToolSensitivity,
+    preapproval_permitted,
+)
 from app.services.behavior import Activity
 from app.services.risk import RiskAssessment
 
@@ -315,12 +320,14 @@ class DatabaseStore:
 
     @staticmethod
     def _to_tool(record: ToolRecord) -> ToolDefinition:
+        sensitivity = ToolSensitivity(record.sensitivity)
+        category = ToolCategory(record.category or ToolCategory.OTHER.value)
         return ToolDefinition(
             name=record.name,
             description=record.description,
-            sensitivity=ToolSensitivity(record.sensitivity),
+            sensitivity=sensitivity,
             requires_signature=record.requires_signature,
-            category=ToolCategory(record.category or ToolCategory.OTHER.value),
+            category=category,
             path_parameters=(
                 None if record.path_parameters is None else tuple(record.path_parameters)
             ),
@@ -329,7 +336,9 @@ class DatabaseStore:
                 if record.destination_parameters is None
                 else tuple(record.destination_parameters)
             ),
-            preapprovable=bool(record.preapprovable),
+            # A stored flag counts only where the rule permits it (a bad row fails closed).
+            preapprovable=bool(record.preapprovable)
+            and preapproval_permitted(category, sensitivity),
         )
 
     def create_agent(self, request: AgentCreate) -> AgentIdentity:
