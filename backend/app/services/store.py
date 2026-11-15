@@ -692,6 +692,9 @@ class DatabaseStore:
             if record is None:
                 raise LookupError("Approval not found")
             record = self._refresh_approval(db, record)
+            if record.status == ApprovalStatus.EXPIRED.value:
+                db.commit()  # keep the expiry even though the call is refused
+                raise ValueError("Approval has expired")
             if record.action_id != str(action_id):
                 raise ValueError("Approval is bound to another action")
             if record.status != ApprovalStatus.APPROVED.value:
@@ -702,10 +705,13 @@ class DatabaseStore:
 
     @staticmethod
     def _refresh_approval(db: object, record: ApprovalRecord) -> ApprovalRecord:
+        """An approval that was not used by ``expires_at`` expires, whether it is still pending
+        or already approved. Rejected, consumed and expired approvals do not change."""
         expires_at = record.expires_at
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=UTC)
-        if record.status == ApprovalStatus.PENDING.value and expires_at <= datetime.now(UTC):
+        live = {ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value}
+        if record.status in live and expires_at <= datetime.now(UTC):
             record.status = ApprovalStatus.EXPIRED.value
         return record
 
