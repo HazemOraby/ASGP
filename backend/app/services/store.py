@@ -58,7 +58,9 @@ class DatabaseStore:
         *,
         confirmed_by: str | None = None,
         requires_intent_token: bool = False,
+        owner: str | None = None,
     ) -> Session:
+        """``owner`` is the principal name of the creating / confirming user (FR-3.2)."""
         now, session_id = datetime.now(UTC), uuid4()
         with self.database.session() as db:
             session_record = SessionRecord(
@@ -67,6 +69,7 @@ class DatabaseStore:
                 created_at=now,
                 risk_score=0,
                 requires_intent_token=requires_intent_token,
+                owner=owner,
             )
             db.add(session_record)
             db.flush()

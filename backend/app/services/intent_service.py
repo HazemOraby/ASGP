@@ -94,8 +94,9 @@ class IntentService:
         )
         # Claim the draft first so it can only ever produce one session.
         self.store.resolve_draft(draft_id, DraftStatus.CONFIRMED, confirmed_by)
+        # The confirming user owns the session (FR-3.2).
         session = self.store.create_session(
-            request, confirmed_by=confirmed_by, requires_intent_token=True
+            request, confirmed_by=confirmed_by, requires_intent_token=True, owner=confirmed_by
         )
         self.store.link_draft_session(draft_id, session.session_id)
         return ConfirmedIntent(session=session, intent_token=self.tokens.issue(session))
