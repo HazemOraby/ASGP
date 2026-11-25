@@ -160,11 +160,11 @@ docs/         Architecture, phases, defense material, and deployment guides
 ### Arabic and English guides
 
 - [الدليل العربي الكامل](docs/PROJECT_COMPLETE_GUIDE_AR.md)
-- [أسئلة وأجوبة المناقشة](docs/DEFENSE_QA_AR.md)
 - [دليل مشاركة المشروع](docs/SHARING_GUIDE_AR.md)
 - [Complete project guide — English](docs/PROJECT_COMPLETE_GUIDE_EN.md)
-- [Defense questions and answers — English](docs/DEFENSE_QA_EN.md)
 - [Project sharing guide — English](docs/SHARING_GUIDE_EN.md)
+
+Personal defense-preparation Q&A files are kept locally and are intentionally not published in this repository.
 
 ## Technology stack
 

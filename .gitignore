@@ -12,3 +12,5 @@ build/
 *.egg-info/
 node_modules/
 tmp/
+/docs/DEFENSE_QA_AR.md
+/docs/DEFENSE_QA_EN.md
