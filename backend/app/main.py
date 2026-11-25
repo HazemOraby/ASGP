@@ -38,6 +38,7 @@ def create_app(
     ai_provider: AIProvider | None = None,
     auth_mode: AuthMode | None = None,
     api_keys: str | None = None,
+    max_blocks_per_session: int | None = None,
 ) -> FastAPI:
     settings = get_settings()
     auth = AuthConfig.from_spec(
@@ -66,6 +67,7 @@ def create_app(
         initialize_schema=initialize_schema,
         approval_ttl_seconds=approval_ttl_seconds,
         ai_provider=ai_provider,
+        max_blocks_per_session=max_blocks_per_session or settings.max_blocks_per_session,
     )
     application.state.auth = auth
     application.add_middleware(

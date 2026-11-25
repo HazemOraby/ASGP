@@ -13,6 +13,6 @@ Services = Annotated[ServiceContainer, Depends(get_container)]
 
 @router.post("/verify", response_model=ActionVerification)
 async def verify_action(
-    action: ActionRequest, services: Services, _: AgentCaller
+    action: ActionRequest, services: Services, principal: AgentCaller
 ) -> ActionVerification:
-    return services.governance.verify(action)
+    return services.governance.verify(action, actor=principal.name)

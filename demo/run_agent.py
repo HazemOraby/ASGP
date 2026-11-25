@@ -44,9 +44,9 @@ def wait_for_api(base_url: str, timeout_seconds: float = 60) -> None:
 
 def prepare_demo(base_url: str) -> UUID:
     tools = (
-        {"name": "read_file", "sensitivity": "low"},
-        {"name": "send_mail", "sensitivity": "high"},
-        {"name": "upload", "sensitivity": "medium"},
+        {"name": "read_file", "sensitivity": "low", "category": "read"},
+        {"name": "send_mail", "sensitivity": "high", "category": "external"},
+        {"name": "upload", "sensitivity": "medium", "category": "external"},
     )
     for tool in tools:
         _post(base_url, "/api/v1/tools/register", tool, ADMIN_KEY)

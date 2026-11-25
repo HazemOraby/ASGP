@@ -19,7 +19,7 @@ FRONTEND_REPORT_PATH = ROOT / "frontend" / "public" / "evaluation-results.json"
 
 @dataclass
 class NoSignalAlignment:
-    def analyze(self, _session: object, _action: object) -> tuple[float, list[object]]:
+    def analyze(self, *_args: object) -> tuple[float, list[object]]:
         return 1.0, []
 
 
@@ -31,7 +31,7 @@ class NoSignalDetector:
 
 @dataclass
 class NoSignalBehavior:
-    def analyze(self, _action: object, _history: list[object]) -> list[object]:
+    def analyze(self, *_args: object) -> list[object]:
         return []
 
 

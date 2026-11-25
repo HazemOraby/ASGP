@@ -27,11 +27,13 @@ async def get_approval(approval_id: UUID, services: Services, _: AgentOrUser) ->
 
 @router.post("/{approval_id}/resolve", response_model=Approval)
 async def resolve_approval(
-    approval_id: UUID, request: ApprovalResolve, services: Services, _: HumanUser
+    approval_id: UUID, request: ApprovalResolve, services: Services, principal: HumanUser
 ) -> Approval:
     """Human decision. Agent keys are rejected (403), so an agent can never approve itself."""
     try:
-        return services.store.resolve_approval(approval_id, request.resolution)
+        return services.store.resolve_approval(
+            approval_id, request.resolution, resolved_by=principal.name
+        )
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except ValueError as error:

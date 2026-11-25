@@ -38,3 +38,6 @@ class ActionVerification(BaseModel):
     findings: tuple[SecurityFinding, ...] = ()
     stage_timings_ms: dict[str, float] = Field(default_factory=dict)
     total_latency_ms: float = Field(default=0, ge=0)
+    action_risk: int = Field(default=0, ge=0, le=100)
+    decided_by: str = "score"
+    intent_anchor_version: int | None = Field(default=None, ge=1)
