@@ -22,6 +22,7 @@ class ActionRequest(BaseModel):
     nonce: str | None = Field(default=None, min_length=16, max_length=120)
     sequence: int | None = Field(default=None, ge=1)
     signature: str | None = Field(default=None, min_length=40, max_length=200)
+    intent_token: str | None = Field(default=None, max_length=4096)
 
 
 class ActionVerification(BaseModel):

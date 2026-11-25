@@ -34,18 +34,22 @@ class ASGPClient:
         signer: ActionSigner | None = None,
         intent_anchor_hash: str | None = None,
         api_key: str | None = None,
+        intent_token: str | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
         self.signer = signer
         self.intent_anchor_hash = intent_anchor_hash
         self.api_key = api_key
+        self.intent_token = intent_token
 
     @property
     def headers(self) -> dict[str, str]:
         return {"X-ASGP-Key": self.api_key} if self.api_key else {}
 
     def verify(self, request: ActionRequest) -> VerificationResult:
+        if self.intent_token is not None and request.intent_token is None:
+            request = request.model_copy(update={"intent_token": self.intent_token})
         if self.signer is not None:
             if self.intent_anchor_hash is None:
                 raise VerificationUnavailable("Signed client requires an intent anchor hash")

@@ -21,6 +21,10 @@ class Settings(BaseModel):
     api_keys: str = ""
     # Risk / run termination (Phase 1.3)
     max_blocks_per_session: int = Field(default=5, ge=1, le=1000)
+    # Signed intent tokens (Phase 2)
+    require_intent_token: bool = False
+    intent_signing_key: str = ""
+    intent_token_ttl_seconds: int = Field(default=3600, ge=60, le=7 * 24 * 3600)
 
     @field_validator("api_prefix")
     @classmethod
@@ -56,6 +60,10 @@ class Settings(BaseModel):
             auth_mode=env("ASGP_AUTH_MODE", "required").lower(),
             api_keys=env("ASGP_API_KEYS", ""),
             max_blocks_per_session=int(env("ASGP_MAX_BLOCKS_PER_SESSION", "5")),
+            require_intent_token=env("ASGP_REQUIRE_INTENT_TOKEN", "false").lower()
+            in {"1", "true", "yes"},
+            intent_signing_key=env("ASGP_INTENT_SIGNING_KEY", ""),
+            intent_token_ttl_seconds=int(env("ASGP_INTENT_TOKEN_TTL_SECONDS", "3600")),
         )
 
 
