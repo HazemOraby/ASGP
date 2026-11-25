@@ -1,0 +1,240 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Service layer — 1.7 Verification Pipeline: orchestration, rules, signature, risk
+left to right direction
+package "1.7 Verification Pipeline" <<service layer>> #FBF9F1 {
+  class GovernanceService <<services/governance.py>> {
+    {field} +store
+    {field} +policy
+    {field} +risk
+    {field} +crypto
+    {field} +alignment
+    {field} +injection
+    {field} +behavior
+    {field} +approval_ttl_seconds
+    {field} +max_blocks_per_session
+    {field} +intent_tokens
+    {field} +require_intent_token
+    {field} +judge
+    {method} +__init__(store, policy, risk, crypto, alignment, …): None
+    {method} +verify(action, actor): ActionVerification
+    {method} -_apply_preapproval(session, action, tool, assessment, …): RiskAssessment
+    {method} -_consult_judge(session, action, tool, assessment, timer, …): tuple[RiskAssessment, tuple[str, ...], Secu…
+    {method} {static} -_judge_finding(code, severity, evidence): SecurityFinding
+    {method} -_hard_block(action, session, reason_code, timer, actor): ActionVerification
+    {method} -_record(action, session, assessment, reason_codes, …): ActionVerification
+  }
+  class PermissionPolicy <<services/policy.py>> {
+    {method} +evaluate(session, action, policies, tool): PolicyResult
+    {method} +preapproved(session, action, tool, policies, now): Policy | None
+    {method} {static} -_destinations(parameters, tool): list[str]
+    {method} {static} -_check_boundaries(session, parameters, tool): PolicyResult | None
+    {method} {static} -_value(parameters: dict[str, Any], field: str): Any
+    {method} -_matches(rule: PolicyRule, parameters: dict[str, Any]): bool
+  }
+  class PolicyResult <<dataclass · services/policy.py>> {
+    {field} +allowed: bool
+    {field} +code: str
+    {field} +message: str
+  }
+  class RiskEngine <<services/risk.py>> {
+    {field} {static} +BASE_RISK = {ToolSensitivity.LOW: 0, ToolSensitiv…
+    {field} {static} +ESCALATE_AT = 40
+    {field} {static} +BLOCK_AT = 70
+    {field} {static} +SESSION_REVIEW_AT = 70
+    {field} {static} +HARD_BLOCK_SUSPICION = 20
+    {method} +hard_block(previous: int, reason_code: str): RiskAssessment
+    {method} +assess(previous, tool, signal_delta, signal_reasons): RiskAssessment
+  }
+  class RiskAssessment <<dataclass · services/risk.py>> {
+    {field} +previous: int
+    {field} +delta: int
+    {field} +current: int
+    {field} +outcome: DecisionType
+    {field} +reason_code: str
+    {field} +reason: str
+    {field} +action_risk: int
+    {field} +decided_by: str
+  }
+  class DecisionLayer <<services/risk.py>> {
+    {field} {static} +RULES = 'rules'
+    {field} {static} +SCORE = 'score'
+    {field} {static} +HIGH_IMPACT = 'high_impact'
+    {field} {static} +SESSION = 'session'
+    {field} {static} +JUDGE = 'judge'
+    {field} {static} +USER_POLICY = 'user_policy'
+  }
+  class RequestCryptoVerifier <<services/crypto.py>> {
+    {field} +store
+    {field} +clock_skew
+    {field} +max_lifetime
+    {method} +__init__(store, clock_skew_seconds, max_lifetime_seconds): None
+    {method} +verify(action, session, tool): CryptoResult
+  }
+  class CryptoResult <<dataclass · services/crypto.py>> {
+    {field} +valid: bool
+    {field} +code: str
+  }
+  class BehavioralAnalyzer <<services/behavior.py>> {
+    {method} +analyze(action, history, tool): list[SecurityFinding]
+  }
+  class Activity <<dataclass · services/behavior.py>> {
+    {field} +tool_name: str
+    {field} +outcome: str
+    {field} +category: str
+  }
+  class PipelineTimer <<services/timing.py>> {
+    {field} -_started
+    {field} +timings_ms: dict[str, float]
+    {field} +elapsed_ms: float {readOnly}
+    {method} +__init__(): None
+    {method} +stage(name: str)
+  }
+  class ActionRequest <<model · domain/actions.py>> {
+    {field} +action_id: UUID
+    {field} +session_id: UUID
+    {field} +tool_name: str
+    {field} +parameters: dict[str, Any]
+    {field} +agent_id: UUID | None
+    {field} +intent_anchor_hash: str | None
+    {field} +scope: str | None
+    {field} +timestamp: datetime | None
+    {field} +expires_at: datetime | None
+    {field} +nonce: str | None
+    {field} +sequence: int | None
+    {field} +signature: str | None
+    {field} +intent_token: str | None
+  }
+  class ActionVerification <<model · domain/actions.py>> {
+    {field} +action_id: UUID
+    {field} +outcome: str
+    {field} +reason_codes: tuple[str, ...]
+    {field} +approval_id: UUID | None
+    {field} +risk_before: int
+    {field} +risk_delta: int
+    {field} +risk_after: int
+    {field} +intent_alignment: float | None
+    {field} +findings: tuple[SecurityFinding, ...]
+    {field} +stage_timings_ms: dict[str, float]
+    {field} +total_latency_ms: float
+    {field} +action_risk: int
+    {field} +decided_by: str
+    {field} +intent_anchor_version: int | None
+  }
+  class Decision <<model · domain/decisions.py>> {
+    {field} +decision_id: UUID
+    {field} +action_id: UUID
+    {field} +session_id: UUID
+    {field} +outcome: DecisionType
+    {field} +risk_level: RiskLevel
+    {field} +risk_score: RiskScore
+    {field} +reasons: tuple[DecisionReason, ...]
+    {field} +intent_alignment: UnitScore | None
+    {field} +requires_approval: bool
+    {field} +created_at: datetime
+    {method} +validate_approval_contract(): Decision
+  }
+  class DecisionReason <<model · domain/decisions.py>> {
+    {field} +code: str
+    {field} +message: str
+    {field} +source: str
+  }
+  enum DecisionType <<domain/decisions.py>> {
+    ALLOW = 'ALLOW'
+    BLOCK = 'BLOCK'
+    ESCALATE = 'ESCALATE'
+  }
+  enum RiskLevel <<domain/decisions.py>> {
+    LOW = 'low'
+    MEDIUM = 'medium'
+    HIGH = 'high'
+    CRITICAL = 'critical'
+  }
+}
+class "IntentTokenService" as ITS <<1.5>>
+class "IntentAlignmentService" as IAS <<1.7 · next figure>>
+class "Judge" as JudgeP <<protocol · next figure>>
+class "InjectionDetector" as ID <<1.8 Content Scanner>>
+class "DatabaseStore" as Store <<1.11 Data Store>>
+GovernanceService o--> Store : store
+GovernanceService o--> PermissionPolicy : policy
+GovernanceService o--> RiskEngine : risk
+GovernanceService o--> RequestCryptoVerifier : crypto
+GovernanceService o--> BehavioralAnalyzer : behavior
+GovernanceService o--> IAS : alignment
+GovernanceService o--> ID : injection
+GovernanceService o--> ITS : intent_tokens
+GovernanceService o--> JudgeP : judge (optional)
+GovernanceService ..> PipelineTimer : «create» per call
+GovernanceService ..> ActionRequest : verify(action)
+GovernanceService ..> ActionVerification : «create»
+PermissionPolicy ..> PolicyResult
+RiskEngine ..> RiskAssessment
+RiskAssessment ..> DecisionLayer : decided_by
+RiskAssessment --> DecisionType : outcome
+RequestCryptoVerifier ..> CryptoResult
+BehavioralAnalyzer ..> Activity : recent activity
+ActionVerification --> DecisionType : outcome
+Decision *--> "0..*" DecisionReason : reasons
+Decision --> DecisionType
+Decision --> RiskLevel
+package "1.7 Verification Pipeline" {
+  note bottom of GovernanceService
+    verify() order (pipe-and-filter, early exit): session → intent token → tool registry → request signature →
+    rules (scope, boundaries, deny policies) → signals (alignment, injection, behaviour) → risk → floors →
+    owner pre-approval → optional judge → record.
+    _apply_preapproval: only for an ESCALATE decided by high_impact; needs a pre-approvable tool, the session
+    owner's enabled, unexpired pre-approval whose pattern matches every destination (PermissionPolicy.preapproved;
+    matching is the module function _pattern_matches: "*" is the only wildcard, no regular expression),
+    session risk < 70 and no injection, behaviour or provider-failure finding; result ALLOW, reason
+    USER_PREAPPROVED, decided_by user_policy (FR-7.10). It never changes a BLOCK.
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

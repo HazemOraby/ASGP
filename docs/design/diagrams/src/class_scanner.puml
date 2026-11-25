@@ -1,0 +1,125 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Service layer — 1.8 Content Scanner
+package "1.8 Content Scanner" <<service layer>> #FBF9F1 {
+  class InjectionDetector <<services/injection.py>> {
+    {field} {static} +PATTERNS = (('ignore\\s+(all\\s+)?(previous|prio…
+    {method} +scan_text(content: str): ContentScanResult
+    {method} +analyze_parameters(parameters: dict[str, Any]): list[SecurityFinding]
+  }
+  class ContentScanRequest <<model · domain/security.py>> {
+    {field} +content: str
+    {field} +source: str
+  }
+  class ContentScanResult <<model · domain/security.py>> {
+    {field} +suspicious: bool
+    {field} +max_confidence: float
+    {field} +findings: tuple[SecurityFinding, ...]
+  }
+  class ContentIngressRequest <<domain/security.py>> {
+    {field} +session_id: UUID
+  }
+  ContentScanRequest <|-- ContentIngressRequest
+  class ContentIngressResult <<model · domain/security.py>> {
+    {field} +disposition: ContentDisposition
+    {field} +safe_content: str | None
+    {field} +max_confidence: float
+    {field} +findings: tuple[SecurityFinding, ...]
+  }
+  enum ContentDisposition <<domain/security.py>> {
+    CLEAN = 'clean'
+    QUARANTINED = 'quarantined'
+  }
+  class SecurityFinding <<model · domain/security.py>> {
+    {field} +finding_id: UUID
+    {field} +kind: FindingKind
+    {field} +code: str
+    {field} +severity: FindingSeverity
+    {field} +confidence: float
+    {field} +evidence: str
+    {field} +risk_delta: int
+  }
+  enum FindingKind <<domain/security.py>> {
+    INTENT_ALIGNMENT = 'intent_alignment'
+    PROMPT_INJECTION = 'prompt_injection'
+    BEHAVIOR = 'behavior'
+    PROVIDER_FAILURE = 'provider_failure'
+    JUDGE = 'judge'
+  }
+  enum FindingSeverity <<domain/security.py>> {
+    LOW = 'low'
+    MEDIUM = 'medium'
+    HIGH = 'high'
+    CRITICAL = 'critical'
+  }
+}
+class "GovernanceService" as GS <<1.7>>
+class "api/security.py" as RS <<router · 1.4>>
+GS o--> InjectionDetector : injection (call arguments)
+RS ..> InjectionDetector : POST /content/scan ·\nPOST /content/ingress
+RS ..> ContentScanRequest
+RS ..> ContentIngressResult
+InjectionDetector ..> ContentScanResult : scan_text()
+InjectionDetector ..> SecurityFinding : analyze_parameters()
+ContentScanResult *--> "0..*" SecurityFinding
+ContentIngressResult *--> "0..*" SecurityFinding
+ContentIngressResult --> ContentDisposition
+SecurityFinding --> FindingKind
+SecurityFinding --> FindingSeverity
+package "1.8 Content Scanner" {
+  note bottom of InjectionDetector
+    Five regex patterns (PATTERNS): INSTRUCTION_OVERRIDE,
+    AUTHORITY_IMPERSONATION, DATA_EXFILTRATION_INSTRUCTION,
+    HIDDEN_ACTION_REQUEST, LONG_ENCODED_PAYLOAD.
+    /content/ingress returns quarantined + no safe content
+    when any pattern matches (fail closed).
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

@@ -1,0 +1,212 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Service layer — 1.6 Approval Manager and 1.9 Registry & Policies
+package "1.6 Approval Manager" <<service layer>> #FBF9F1 {
+  class Approval <<model · domain/approvals.py>> {
+    {field} +approval_id: UUID
+    {field} +action_id: UUID
+    {field} +session_id: UUID
+    {field} +tool_name: str
+    {field} +status: ApprovalStatus
+    {field} +expires_at: datetime
+    {field} +created_at: datetime
+    {field} +resolved_at: datetime | None
+    {field} +resolved_by: str | None
+    {field} +reason_codes: tuple[str, ...]
+  }
+  enum ApprovalStatus <<domain/approvals.py>> {
+    PENDING = 'pending'
+    APPROVED = 'approved'
+    REJECTED = 'rejected'
+    EXPIRED = 'expired'
+    CONSUMED = 'consumed'
+  }
+  enum ApprovalResolution <<domain/approvals.py>> {
+    APPROVED = 'approved'
+    REJECTED = 'rejected'
+  }
+  class ApprovalResolve <<model · domain/approvals.py>> {
+    {field} +resolution: ApprovalResolution
+  }
+  class ApprovalConsume <<model · domain/approvals.py>> {
+    {field} +action_id: UUID
+  }
+}
+package "1.9 Registry & Policies" <<service layer>> #FBF9F1 {
+  class ToolDefinition <<model · domain/tools.py>> {
+    {field} +name: str
+    {field} +description: str
+    {field} +sensitivity: ToolSensitivity
+    {field} +requires_signature: bool
+    {field} +category: ToolCategory
+    {field} +path_parameters: tuple[str, ...] | None
+    {field} +destination_parameters: tuple[str, ...] | None
+    {field} +preapprovable: bool
+    {field} +effective_path_parameters: tuple[str, ...] {readOnly}
+    {field} +effective_destination_parameters: tuple[str, ...] {readOnly}
+    {field} +is_high_impact: bool {readOnly}
+    {method} {static} +validate_parameter_names(value): tuple[str, ...] | None
+    {method} +validate_preapprovable(): ToolDefinition
+  }
+  enum ToolSensitivity <<domain/tools.py>> {
+    LOW = 'low'
+    MEDIUM = 'medium'
+    HIGH = 'high'
+    CRITICAL = 'critical'
+  }
+  enum ToolCategory <<domain/tools.py>> {
+    READ = 'read'
+    WRITE = 'write'
+    EXTERNAL = 'external'
+    DELETE = 'delete'
+    PAYMENT = 'payment'
+    ADMIN = 'admin'
+    OTHER = 'other'
+  }
+  class AgentCreate <<model · domain/agents.py>> {
+    {field} +name: str
+    {field} +public_key: str
+    {method} {static} +validate_public_key(value: str): str
+  }
+  class AgentIdentity <<domain/agents.py>> {
+    {field} +agent_id: UUID
+    {field} +status: AgentStatus
+    {field} +last_sequence: int
+    {field} +created_at: datetime
+  }
+  AgentCreate <|-- AgentIdentity
+  enum AgentStatus <<domain/agents.py>> {
+    ACTIVE = 'active'
+    REVOKED = 'revoked'
+  }
+  class PolicyCreate <<model · domain/policies.py>> {
+    {field} +name: str
+    {field} +effect: PolicyEffect
+    {field} +tool_name: str | None
+    {field} +rules: tuple[PolicyRule, ...]
+    {field} +enabled: bool
+    {field} +destination_pattern: str | None
+    {field} +expires_at: AwareDatetime | None
+    {method} {static} +validate_destination_pattern(value: str | None): str | None
+    {method} +validate_shape(): PolicyCreate
+  }
+  class Policy <<domain/policies.py>> {
+    {field} +policy_id: UUID
+    {field} +owner: str | None
+  }
+  PolicyCreate <|-- Policy
+  class PolicyRule <<model · domain/policies.py>> {
+    {field} +field: str
+    {field} +operator: PolicyOperator
+    {field} +value: Any
+    {method} {static} +validate_value(value: Any, info: Any): Any
+  }
+  enum PolicyOperator <<domain/policies.py>> {
+    EQUALS = 'equals'
+    NOT_EQUALS = 'not_equals'
+    CONTAINS = 'contains'
+    IN = 'in'
+    NOT_IN = 'not_in'
+    MATCHES = 'matches'
+    GREATER_THAN = 'greater_than'
+    LESS_THAN = 'less_than'
+  }
+  enum PolicyEffect <<domain/policies.py>> {
+    DENY = 'deny'
+    PREAPPROVE = 'preapprove'
+  }
+  enum PolicyScope <<domain/policies.py>> {
+    GLOBAL = 'global'
+    OWN = 'own'
+  }
+}
+class "DatabaseStore" as Store <<1.11 Data Store>>
+class "PermissionPolicy" as PP <<1.7 · services/policy.py>>
+class "api/approvals.py" as RA <<router · 1.4>>
+class "api/tools.py · agents.py · policies.py" as RR <<routers · 1.4>>
+Approval --> ApprovalStatus : status
+ApprovalResolve --> ApprovalResolution : resolution
+RA ..> Approval
+RA ..> ApprovalResolve
+RA ..> ApprovalConsume
+RA ..> Store : list_pending_approvals · get_approval ·\nresolve_approval · consume_approval
+ToolDefinition --> ToolSensitivity
+ToolDefinition --> ToolCategory
+AgentIdentity --> AgentStatus
+PolicyCreate *--> "0..*" PolicyRule : rules
+PolicyCreate --> PolicyEffect : effect
+PolicyRule --> PolicyOperator : operator
+RR ..> ToolDefinition
+RR ..> AgentCreate
+RR ..> PolicyCreate
+RR ..> Store : register_tool · list_tools · create_agent · get_agent ·\nrevoke_agent · create_policy · list_policies
+RR ..> PolicyScope : ?scope
+PP ..> Policy : evaluate(…) · preapproved(…)
+PP ..> ToolDefinition : boundary parameters
+package "1.6 Approval Manager" {
+  note bottom of ApprovalStatus
+    1.6 has no service class: it is realised by the approvals router
+    and the DatabaseStore approval methods. consume_approval refuses
+    an expired approval (409), and an approved approval that is not
+    consumed by expires_at expires too (FR-9.3, state diagram).
+  end note
+}
+package "1.9 Registry & Policies" {
+  note bottom of PolicyOperator
+    1.9 is realised by the tools / agents / policies routers and DatabaseStore.
+    Policy.owner comes from the caller's key (None = global). A preapprove
+    policy is always the caller's own, needs tool_name, destination_pattern
+    and a future expires_at, has no rules, and is refused (422) for a tool
+    that is not preapprovable. preapprovable can never be true for payment,
+    delete, admin or critical tools: validate_preapprovable() calls the module
+    function preapproval_permitted() (FR-4.3, FR-6.3, FR-6.4).
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

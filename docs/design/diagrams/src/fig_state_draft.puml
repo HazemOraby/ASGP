@@ -1,0 +1,17 @@
+@startuml
+!include style.iuml
+hide empty description
+title Intent draft lifecycle (1.5 Intent & Session Manager · table intent_drafts)
+left to right direction
+[*] --> Pending : POST /intents/drafts\n(agent or user)\n/ expires_at = now + 900 s
+Pending --> Confirmed : confirm [human key]\n/ create session owned by the\nconfirming user, anchor v1,\nissue intent token
+Pending --> Rejected : reject [human key]
+Pending --> Expired : read after expires_at
+Confirmed --> [*]
+Rejected --> [*]
+Expired --> [*]
+note bottom of Confirmed
+  confirm on a non-pending draft → 409;
+  one draft produces at most one session
+end note
+@enduml

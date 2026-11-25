@@ -1,0 +1,207 @@
+@startuml
+!include style.iuml
+hide circle
+hide methods
+skinparam linetype ortho
+skinparam nodesep 46
+skinparam ranksep 58
+title Entity-relationship diagram — data layer 1.11 (backend/app/db/models.py, migrations 0001–0008 at commit 32424fb)
+entity "sessions" as sessions {
+  * **id** : String(36) <<PK>>
+  --
+  * status : String(20) <<IX>>
+  * created_at : DateTime(tz)
+  * risk_score : Integer
+  status_reason : String(120) <color:#1565C0>«new 0006»</color>
+  * requires_intent_token : bool <color:#1565C0>«new 0007»</color>
+  owner : String(120) <<IX>> <color:#2E7D32>«new 0008»</color>
+}
+entity "intent_anchors" as intent_anchors {
+  * **id** : String(36) <<PK>>
+  --
+  * session_id : String(36) <<FK>> <<IX>>
+  * version : Integer
+  * intent : Text
+  * allowed_tools : JSON
+  * forbidden_tools : JSON
+  * allowed_paths : JSON
+  * allowed_destinations : JSON
+  * created_at : DateTime(tz)
+  * canonical_hash : String(64)
+  confirmed_by : String(120) <color:#1565C0>«new 0007»</color>
+  <color:#52606D>unique (session_id, version)</color>
+}
+entity "tools" as tools {
+  * **name** : String(120) <<PK>>
+  --
+  * description : String(500)
+  * sensitivity : String(20)
+  * requires_signature : bool
+  * category : String(20) <color:#1565C0>«new 0006»</color>
+  path_parameters : JSON <color:#1565C0>«new 0006»</color>
+  destination_parameters : JSON <color:#1565C0>«new 0006»</color>
+  * preapprovable : bool <color:#2E7D32>«new 0008»</color>
+}
+entity "agents" as agents {
+  * **id** : String(36) <<PK>>
+  --
+  * name : String(120)
+  * public_key : String(100)
+  * status : String(20) <<IX>>
+  * last_sequence : Integer
+  * created_at : DateTime(tz)
+}
+entity "request_nonces" as request_nonces {
+  * **id** : String(36) <<PK>>
+  --
+  * agent_id : String(36) <<FK>> <<IX>>
+  * nonce : String(120)
+  * action_id : String(36)
+  * expires_at : DateTime(tz)
+  <color:#52606D>unique (agent_id, nonce)</color>
+}
+entity "policies" as policies {
+  * **id** : String(36) <<PK>>
+  --
+  * name : String(120) <<UQ>>
+  * enabled : bool
+  * document : JSON
+  owner : String(120) <color:#2E7D32>«new 0008»</color>
+  expires_at : DateTime(tz) <color:#2E7D32>«new 0008»</color>
+}
+entity "actions" as actions {
+  * **id** : String(36) <<PK>>
+  --
+  * session_id : String(36) <<IX>>
+  * tool_name : String(120)
+  * safe_parameters : JSON
+  * created_at : DateTime(tz)
+  intent_anchor_version : Integer <color:#1565C0>«new 0006»</color>
+  intent_anchor_hash : String(64) <color:#1565C0>«new 0006»</color>
+  actor : String(120) <color:#1565C0>«new 0006»</color>
+}
+entity "decisions" as decisions {
+  * **id** : String(36) <<PK>>
+  --
+  * action_id : String(36) <<FK>> <<UQ>>
+  * outcome : String(20)
+  * reason_codes : JSON
+  * risk_before : Integer
+  * risk_delta : Integer
+  * risk_after : Integer
+  approval_id : String(36)
+  intent_alignment : float | None
+  * stage_timings_ms : JSON
+  * total_latency_ms : float
+  * created_at : DateTime(tz)
+  action_risk : Integer <color:#1565C0>«new 0006»</color>
+  decided_by : String(40) <color:#1565C0>«new 0006»</color>
+}
+entity "audit_events" as audit_events {
+  * **id** : String(36) <<PK>>
+  --
+  * action_id : String(36) <<IX>>
+  * session_id : String(36) <<IX>>
+  * tool_name : String(120)
+  * safe_parameters : JSON
+  * outcome : String(20)
+  * reason_codes : JSON
+  * sequence : Integer
+  * previous_hash : String(64)
+  * entry_hash : String(64)
+  * risk_before : Integer
+  * risk_after : Integer
+  * finding_codes : JSON
+  * stage_timings_ms : JSON
+  * created_at : DateTime(tz)
+  intent_anchor_hash : String(64) <color:#1565C0>«new 0006»</color>
+  decided_by : String(40) <color:#1565C0>«new 0006»</color>
+  actor : String(120) <color:#1565C0>«new 0006»</color>
+  <color:#52606D>unique (session_id, sequence)</color>
+}
+entity "audit_heads" as audit_heads {
+  * **session_id** : String(36) <<PK>>
+  --
+  * last_sequence : Integer
+  * last_hash : String(64)
+  * event_count : Integer
+}
+entity "security_findings" as security_findings {
+  * **id** : String(36) <<PK>>
+  --
+  * action_id : String(36) <<IX>>
+  * session_id : String(36) <<IX>>
+  * kind : String(40)
+  * code : String(100)
+  * severity : String(20)
+  * confidence : float
+  * evidence : String(500)
+  * risk_delta : Integer
+  * created_at : DateTime(tz)
+}
+entity "risk_changes" as risk_changes {
+  * **id** : String(36) <<PK>>
+  --
+  * action_id : String(36) <<IX>>
+  * session_id : String(36) <<IX>>
+  * previous_score : Integer
+  * delta : Integer
+  * new_score : Integer
+  * reason : String(200)
+  * created_at : DateTime(tz)
+}
+entity "approvals" as approvals {
+  * **id** : String(36) <<PK>>
+  --
+  * action_id : String(36) <<UQ>> <<IX>>
+  * session_id : String(36) <<IX>>
+  * tool_name : String(120)
+  * action_digest : String(64)
+  * status : String(20) <<IX>>
+  * expires_at : DateTime(tz)
+  * created_at : DateTime(tz)
+  resolved_at : DateTime(tz)
+  resolved_by : String(120) <color:#1565C0>«new 0006»</color>
+  reason_codes : JSON <color:#1565C0>«new 0006»</color>
+}
+entity "intent_drafts" as intent_drafts <<new · 0007>> {
+  * **id** : String(36) <<PK>>
+  --
+  * intent : Text
+  * status : String(20) <<IX>>
+  * proposal : JSON
+  * drafted_by : String(120)
+  * created_by : String(120)
+  * created_at : DateTime(tz)
+  * expires_at : DateTime(tz)
+  session_id : String(36)
+  resolved_by : String(120)
+  resolved_at : DateTime(tz)
+}
+sessions ||--|{ intent_anchors : session_id
+agents ||--o{ request_nonces : agent_id
+actions ||--|| decisions : action_id
+sessions ||..o{ actions : session_id
+sessions ||..o{ approvals : session_id
+sessions ||..o{ audit_events : session_id
+sessions ||..o| audit_heads : session_id
+sessions ||..o{ security_findings : session_id
+sessions ||..o{ risk_changes : session_id
+sessions |o..o| intent_drafts : session_id
+actions ||..o| approvals : action_id
+actions ||..|| audit_events : action_id
+actions ||..o{ security_findings : action_id
+actions ||..o| risk_changes : action_id
+tools ||..o{ actions : tool_name
+note bottom of policies
+  document (JSON) holds effect, tool_name and rules.
+  effect is **deny** or **preapprove**; a pre-approval keeps its
+  destination_pattern inside document. owner empty = global.
+end note
+legend right
+  Solid line = foreign key in the schema. Dashed line = logical reference (indexed id column, no constraint).
+  * = NOT NULL · PK primary key · FK foreign key · UQ unique · IX index.
+  <color:#1565C0>«new 0006 / 0007»</color> = added by that migration.
+  <color:#2E7D32>«new 0008»</color> = added by migration 0008 (design v4 alignment).
+endlegend
+@enduml

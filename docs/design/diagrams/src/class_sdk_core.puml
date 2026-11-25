@@ -1,0 +1,171 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Client tier — 1.1 Agent Integration (ToolGuard): SDK core (sdk/asgp_sdk)
+left to right direction
+package "1.1 Agent Integration (ToolGuard)" <<client>> #F3F8F2 {
+  class ToolGuard <<guard.py>> {
+    {field} +verifier
+    {field} +session_id
+    {field} +intent_token
+    {field} +content_guard
+    {field} +max_blocks
+    {field} +approval_timeout_seconds
+    {field} +blocks
+    {field} -_cache: dict[str, GuardDecision]
+    {field} -_lock
+    {field} +terminated: bool {readOnly}
+    {method} +__init__(verifier, session_id, intent_token, content_guard, max_blocks, …): None
+    {method} +ensure_running(): None
+    {method} +check(tool_name, arguments, call_id): GuardDecision
+    {method} +wait_for_approval(decision: GuardDecision): bool
+    {method} +poll_approval(decision: GuardDecision): ApprovalPoll
+    {method} +scan_result(text: str, source: str): str
+  }
+  class GuardDecision <<dataclass · guard.py>> {
+    {field} +outcome: DecisionOutcome
+    {field} +reason_codes: tuple[str, ...]
+    {field} +action_id: UUID
+    {field} +tool_name: str
+    {field} +approval_id: UUID | None
+    {field} +call_id: str | None
+    {field} +allowed: bool {readOnly}
+    {field} +message: str {readOnly}
+  }
+  interface ApprovalClient <<protocol · guard.py>> {
+    {method} +get_approval(approval_id: UUID): ApprovalResult
+    {method} +consume_approval(approval_id: UUID, action_id: UUID): None
+    {method} +wait_for_approval(approval_id: UUID, action_id: UUID, max_wait_seconds: float): None
+  }
+  interface Verifier <<protocol · client.py>> {
+    {method} +verify(request: ActionRequest): VerificationResult
+  }
+  interface ContentGuard <<protocol · client.py>> {
+    {method} +ingest_content(request: ContentIngressRequest): ContentIngressResult
+  }
+  class ASGPClient <<client.py>> {
+    {field} +base_url
+    {field} +timeout_seconds
+    {field} +signer
+    {field} +intent_anchor_hash
+    {field} +api_key
+    {field} +intent_token
+    {field} +headers: dict[str, str] {readOnly}
+    {method} +__init__(base_url, timeout_seconds, signer, intent_anchor_hash, …): None
+    {method} +verify(request: ActionRequest): VerificationResult
+    {method} +ingest_content(request: ContentIngressRequest): ContentIngressResult
+    {method} +get_approval(approval_id: UUID): ApprovalResult
+    {method} +consume_approval(approval_id: UUID, action_id: UUID): None
+    {method} +wait_for_approval(approval_id, action_id, max_wait_seconds, …): None
+  }
+  class Ed25519KeyPair <<signing.py>> {
+    {field} -_private_key
+    {field} +public_key_base64: str {readOnly}
+    {method} +__init__(private_key: Ed25519PrivateKey): None
+    {method} {static} +generate(): Ed25519KeyPair
+    {method} +signer(agent_id: UUID, request_lifetime_seconds: int = 60): ActionSigner
+  }
+  class ActionSigner <<signing.py>> {
+    {field} +agent_id
+    {field} -_private_key
+    {field} -_lifetime
+    {field} -_sequence
+    {field} -_lock
+    {method} +__init__(agent_id, private_key, request_lifetime_seconds): None
+    {method} +sign(request: ActionRequest, intent_anchor_hash: str): ActionRequest
+  }
+  class "tools.py" as sdk_tools <<module>> {
+    {method} {static} +guard_content(session_id, guard, content, source): str
+    {method} {static} +protect_tool(session_id, verifier, name): Callable[[Callable[P, R]], Callable[P, R]]
+  }
+  class ASGPError <<exception · exceptions.py>>
+  class VerificationUnavailable <<exception · exceptions.py>>
+  ASGPError <|-- VerificationUnavailable
+  class ActionBlocked <<exception · exceptions.py>> {
+    {field} +reason_codes
+    {method} +__init__(reason_codes: tuple[str, ...]): None
+  }
+  ASGPError <|-- ActionBlocked
+  class ApprovalRequired <<exception · exceptions.py>>
+  ASGPError <|-- ApprovalRequired
+  class ContentQuarantined <<exception · exceptions.py>> {
+    {field} +finding_codes
+    {method} +__init__(finding_codes: tuple[str, ...]): None
+  }
+  ASGPError <|-- ContentQuarantined
+  class RunTerminated <<exception · guard.py>>
+  ASGPError <|-- RunTerminated
+}
+class "REST API (1.4)" as Rest <<server · /api/v1>>
+ToolGuard o--> Verifier : verifier
+ToolGuard o--> ContentGuard : content_guard
+ToolGuard ..> ApprovalClient : wait / consume
+ToolGuard ..> GuardDecision : «create»
+ToolGuard ..> RunTerminated : «raise» at max_blocks
+Verifier <|.. ASGPClient
+ContentGuard <|.. ASGPClient
+ApprovalClient <|.. ASGPClient
+ASGPClient o--> ActionSigner : signer (optional)
+Ed25519KeyPair ..> ActionSigner : signer()
+sdk_tools ..> Verifier : protect_tool
+sdk_tools ..> ContentGuard : guard_content
+ASGPClient ..> VerificationUnavailable : «raise»
+ASGPClient ..> Rest : HTTP + X-ASGP-Key · I.0, I.3
+package "1.1 Agent Integration (ToolGuard)" {
+  note bottom of ASGPClient
+    The only path from the agent side to the server.
+    POST /actions/verify · GET /approvals/{id} ·
+    POST /approvals/{id}/consume · POST /content/ingress
+  end note
+  note bottom of ToolGuard
+    check() never edits arguments. Any verifier error
+    becomes BLOCK ASGP_UNAVAILABLE (fail closed).
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

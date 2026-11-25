@@ -1,0 +1,3191 @@
+[
+ {
+  "page": 1,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 191.8,
+    "x0": 57.0,
+    "size": 30.0,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>ASGP</b>"
+   },
+   {
+    "top": 227.9,
+    "x0": 57.0,
+    "size": 14.0,
+    "font": "DejaVuSans",
+    "text": "Agent Security Governance Platform"
+   },
+   {
+    "top": 250.9,
+    "x0": 57.0,
+    "size": 14.0,
+    "font": "DejaVuSans",
+    "text": "Software Analysis &amp; Design Documentation — version 3"
+   },
+   {
+    "top": 289.8,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "Requirements · Use Case Model · Architecture Level 0 / Level 1 · Class Diagrams · Data Model · Activity,"
+   },
+   {
+    "top": 303.2,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "Sequence and State Diagrams · Deployment · Traceability"
+   },
+   {
+    "top": 355.0,
+    "x0": 58.0,
+    "size": 9.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>What this version is.</b> Version 3 applies the team's latest decisions to the design based on branch"
+   },
+   {
+    "top": 369.5,
+    "x0": 58.0,
+    "size": 7.8,
+    "font": "DejaVuSansMono",
+    "text": "<font face='Mono'>new-test-branch-with-newer-sdks-and-proxy</font>: three actors (Administrator, User / Approver, and the AI"
+   },
+   {
+    "top": 381.8,
+    "x0": 58.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "Agent as a system); every session belongs to one user and is visible only to that user — administrators"
+   },
+   {
+    "top": 395.2,
+    "x0": 58.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "included; users can set their own policies (deny rules and limited pre-approvals); human keys are"
+   },
+   {
+    "top": 408.6,
+    "x0": 58.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "refused on agent endpoints. Items marked <b>[planned]</b> are agreed design that is <b>not yet in the code</b>;"
+   },
+   {
+    "top": 422.0,
+    "x0": 58.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "everything else is implemented and tested on the branch. Status: DRAFT for team review."
+   },
+   {
+    "top": 443.1,
+    "x0": 57.0,
+    "size": 8.0,
+    "font": "DejaVuSans",
+    "text": "Graduation project — Alamein International University."
+   }
+  ]
+ },
+ {
+  "page": 2,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 61.0,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Contents</b>"
+   },
+   {
+    "top": 99.3,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>0. What changed from version 2 3</b>"
+   },
+   {
+    "top": 125.3,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>1. Introduction 3</b>"
+   },
+   {
+    "top": 143.0,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "1.1 Purpose and scope . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3"
+   },
+   {
+    "top": 159.6,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "1.2 Actors . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3"
+   },
+   {
+    "top": 176.2,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "1.3 Glossary . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4"
+   },
+   {
+    "top": 201.1,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>2. Functional requirements 4</b>"
+   },
+   {
+    "top": 227.1,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>3. Non-functional requirements 6</b>"
+   },
+   {
+    "top": 244.8,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "3.1 Security invariants . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7"
+   },
+   {
+    "top": 269.7,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>4. Use case model 8</b>"
+   },
+   {
+    "top": 287.4,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "4.1 Relationships . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9"
+   },
+   {
+    "top": 304.0,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "4.2 Use case descriptions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9"
+   },
+   {
+    "top": 328.9,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>5. Architecture 13</b>"
+   },
+   {
+    "top": 346.6,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "5.1 Level 0 — system and interfaces . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13"
+   },
+   {
+    "top": 363.2,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "5.2 Level 1 — subsystems . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15"
+   },
+   {
+    "top": 379.8,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "5.3 Backend components . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17"
+   },
+   {
+    "top": 404.7,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>6. Class design 18</b>"
+   },
+   {
+    "top": 430.7,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>7. Data model (ERD) 22</b>"
+   },
+   {
+    "top": 456.7,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>8. Behavioural diagrams 24</b>"
+   },
+   {
+    "top": 474.4,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "8.1 Activity — Verify Tool Call pipeline . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 24"
+   },
+   {
+    "top": 491.0,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "8.2 Sequence diagrams . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 26"
+   },
+   {
+    "top": 507.6,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "8.3 State diagrams . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 30"
+   },
+   {
+    "top": 532.5,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>9. Deployment 32</b>"
+   },
+   {
+    "top": 558.5,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>10. Traceability matrix 32</b>"
+   },
+   {
+    "top": 584.5,
+    "x0": 57.0,
+    "size": 9.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>11. Implementation work from this design 33</b>"
+   },
+   {
+    "top": 602.2,
+    "x0": 71.0,
+    "size": 8.4,
+    "font": "DejaVuSans",
+    "text": "Open points for the team . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 33"
+   },
+   {
+    "top": 807.8,
+    "x0": 518.6,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 2"
+   }
+  ]
+ },
+ {
+  "page": 3,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     86.0,
+     544.3,
+     312.5
+    ],
+    "rows": [
+     [
+      "<b>Area</b>",
+      "<b>Version 2</b>",
+      "<b>Version 3</b>"
+     ],
+     [
+      "<b>Actors</b>",
+      "Developer-style User, Administrator, Auditor / Researcher, AI Agent",
+      "User / Approver, Administrator (generalises User), AI Agent drawn as a «system» box; Auditor removed"
+     ],
+     [
+      "<b>Confidentialit y</b>",
+      "Any user key could read any session",
+      "Every session has an owner; only the owner sees its logs, risk, findings and approvals. Administrators cannot read other users' sessions <b>[planned]</b>"
+     ],
+     [
+      "<b>Policies</b>",
+      "Administrator-only deny policies",
+      "Global policies (admin) + per-user deny rules + per-user pre-approvals inside admin limits <b>[planned]</b>"
+     ],
+     [
+      "<b>Agent endpoints</b>",
+      "Admin key passed every role check",
+      "User and admin keys are refused on agent endpoints (verify, consume) <b>[planned]</b>"
+     ],
+     [
+      "<b>Use case model</b>",
+      "29 detailed / 12 high-level use cases",
+      "13 use cases: “Manage …” names where clear, specific names where “Manage” would be ambiguous; one organised diagram with «include» / «extend»"
+     ],
+     [
+      "<b>Architecture</b>",
+      "C4 context / container views",
+      "Level 0 and Level 1 in the interface-port style (I.0 – I.7, subsystems 1.1 – 1.9)"
+     ],
+     [
+      "<b>Detailed diagrams</b>",
+      "—",
+      "Class, ERD, activity, sequence and state diagrams updated for ownership, user policies and pre-approvals"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     518.3,
+     544.3,
+     753.8
+    ],
+    "rows": [
+     [
+      "<b>Actor</b>",
+      "<b>Kind / API-key role</b>",
+      "<b>Responsibilities</b>"
+     ],
+     [
+      "<b>User / Approver</b>",
+      "Person · user",
+      "Confirms, edits or rejects the agent's proposed scope; manages and revokes their own sessions; sets their own policies (deny rules, pre-approvals); resolves approvals for their own sessions; views and verifies the audit log, risk and findings of their own sessions."
+     ],
+     [
+      "<b>Administrator</b>",
+      "Person · admin (specialises User)",
+      "Everything a User can do for their own sessions, plus: registers tools (sensitivity, category, boundary parameters, pre-approvable flag), registers / revokes agent identities, sets global policies and pre-approval limits, configures API keys, runs the evaluation. <b>Cannot read or act on other users' sessions [planned]</b>."
+     ],
+     [
+      "<b>AI Agent</b>",
+      "«system» · agent",
+      "The agent runtime through an SDK adapter or the MCP gateway: requests intent drafts, submits every tool call, waits for and consumes approvals, submits untrusted content."
+     ],
+     [
+      "<b>AI Provider</b>",
+      "«system», optional",
+      "Local LLM (Ollama): scope drafter and gray-zone judge. Never receives untrusted content. No external AI API."
+     ],
+     [
+      "<b>Protected Tools / Upstream MCP Servers</b>",
+      "«system»",
+      "Run only after ALLOW or an approved and consumed ESCALATE."
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 61.0,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>0. What changed from version 2</b>"
+   },
+   {
+    "top": 327.5,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>1. Introduction</b>"
+   },
+   {
+    "top": 365.5,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>1.1 Purpose and scope</b>"
+   },
+   {
+    "top": 385.8,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "ASGP is a pre-execution security gateway placed between an AI agent and the tools it can call. Every"
+   },
+   {
+    "top": 399.2,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "governed tool call is checked <b>before</b> it runs and gets one of three decisions: <b>ALLOW</b>, <b>BLOCK</b> or"
+   },
+   {
+    "top": 412.6,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>ESCALATE</b> (a human approves or rejects that one call). The check is made against an intent that a"
+   },
+   {
+    "top": 426.0,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "human confirmed and the gateway signed. Every decision is explained, scored and written to a"
+   },
+   {
+    "top": 439.4,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "redacted, hash-chained audit log that only the owner of the session can read."
+   },
+   {
+    "top": 457.8,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "ASGP governs only tool calls routed through its SDK adapters or its MCP gateway. It does not sandbox"
+   },
+   {
+    "top": 471.2,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "code and does not guarantee that every prompt injection is detected."
+   },
+   {
+    "top": 500.3,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>1.2 Actors</b>"
+   },
+   {
+    "top": 807.8,
+    "x0": 518.6,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 3"
+   }
+  ]
+ },
+ {
+  "page": 4,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     78.0,
+     544.3,
+     345.0
+    ],
+    "rows": [
+     [
+      "<b>Term</b>",
+      "<b>Meaning</b>"
+     ],
+     [
+      "<b>Session</b>",
+      "Security context for one agent task: status, risk 0–100, owner, intent anchor."
+     ],
+     [
+      "<b>Session owner</b>",
+      "The user who created the session or confirmed its draft. Only the owner can read or act on the session <b>[planned]</b>."
+     ],
+     [
+      "<b>Intent anchor / draft / token</b>",
+      "Versioned confirmed scope; a draft is the proposal before confirmation; the token is the Ed25519-signed proof carried by the agent."
+     ],
+     [
+      "<b>Global policy</b>",
+      "Administrator deny rule that applies to every session; users cannot weaken it."
+     ],
+     [
+      "<b>User deny rule</b>",
+      "Deny rule a user adds for their own sessions; can only make ASGP stricter <b>[planned]</b>."
+     ],
+     [
+      "<b>Pre-approval</b>",
+      "User rule that skips the approval step for one tool and destination pattern (e.g. send_email to @mycompany.com), only for tools the administrator marked pre-approvable, never for payment / delete / admin / critical tools, with an expiry <b>[planned]</b>."
+     ],
+     [
+      "<b>High-impact tool</b>",
+      "Sensitivity high/critical or category external, delete, payment, admin."
+     ],
+     [
+      "<b>Hard block</b>",
+      "Deterministic denial (session, token, registry, signature, scope, boundary, policy) that nothing later can override."
+     ],
+     [
+      "<b>Decision layer</b>",
+      "decided_by: rules, score, high_impact, session, user_policy <b>[planned]</b>, judge."
+     ],
+     [
+      "<b>Approval</b>",
+      "Owner's decision bound to one action digest; expires; consumed once."
+     ],
+     [
+      "<b>ToolGuard</b>",
+      "SDK core used by adapters and the MCP gateway; fails closed; never edits arguments."
+     ],
+     [
+      "<b>Audit chain</b>",
+      "Per-session hash-chained events; tamper-evident, not tamper-proof."
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     440.8,
+     544.3,
+     559.3
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Pri.</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-01</b>",
+      "Authenticate every API call with an API key and enforce the roles admin, user, agent (401 without key, 403 wrong role). Disabled auth is refused in production.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-02</b>",
+      "Refuse user and admin keys on agent-only endpoints (verify tool call, consume approval).",
+      "M",
+      "<b>[planned]</b>"
+     ],
+     [
+      "<b>FR-03</b>",
+      "Record an owner for every session (creating / confirming user). Session, intent update, token, revoke, approval, audit, risk and findings endpoints serve only the owner; any other key — admin included — gets 404.",
+      "M",
+      "<b>[planned]</b>"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     590.3,
+     544.3,
+     780.8
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Pri.</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-04</b>",
+      "An agent or user requests an intent draft; the system proposes allowed, forbidden and approval-required tools with reasons; drafts expire after 15 minutes.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-05</b>",
+      "With the local LLM enabled the draft is proposed by it, falling back to rules.",
+      "C",
+      "impl."
+     ],
+     [
+      "<b>FR-06</b>",
+      "Only a human key confirms (optionally with edits) or rejects a draft; a draft creates at most one session.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-07</b>",
+      "Confirmation issues an Ed25519 intent token; the owner can re-issue it; the public key is published.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-08</b>",
+      "A user can create a session directly with an explicit scope.",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-09</b>",
+      "The owner can update the intent (new anchor version; older tokens stale).",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-10</b>",
+      "A user lists and views only their own sessions.",
+      "M",
+      "<b>[planned]</b>"
+     ],
+     [
+      "<b>FR-11</b>",
+      "The owner can revoke the session; later calls → SESSION_NOT_ACTIVE.",
+      "M",
+      "impl."
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 60.0,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>1.3 Glossary</b>"
+   },
+   {
+    "top": 360.0,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>2. Functional requirements</b>"
+   },
+   {
+    "top": 387.3,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "Priority: <b>M</b> must, <b>S</b> should, <b>C</b> could. Status: <b>impl.</b> = in the branch and tested; <b>[planned]</b> = agreed, not"
+   },
+   {
+    "top": 400.7,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "yet coded."
+   },
+   {
+    "top": 426.3,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Authentication, roles and ownership</b>"
+   },
+   {
+    "top": 575.8,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Intent and sessions</b>"
+   },
+   {
+    "top": 807.8,
+    "x0": 518.6,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 4"
+   }
+  ]
+ },
+ {
+  "page": 5,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     88.0,
+     544.3,
+     208.0
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Pri.</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-12</b>",
+      "The administrator registers tools (sensitivity, category, signature flag, path / destination parameters) and marks which tools users may pre-approve.",
+      "M",
+      "impl. / pre-approvable <b>[planned]</b>"
+     ],
+     [
+      "<b>FR-13</b>",
+      "The administrator registers and revokes agent identities (Ed25519 keys).",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-14</b>",
+      "The administrator creates global deny policies.",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-15</b>",
+      "A user creates deny rules that apply only to their own sessions.",
+      "S",
+      "<b>[planned]</b>"
+     ],
+     [
+      "<b>FR-16</b>",
+      "A user creates pre-approvals (tool + destination pattern + expiry) only for tools the administrator marked pre-approvable.",
+      "S",
+      "<b>[planned]</b>"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     239.0,
+     544.3,
+     585.5
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Pri.</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-17</b>",
+      "Order: session → intent token → registry → signature → rules (scope, boundaries, global + owner deny rules) → signals → risk → floors → owner pre-approval → optional judge → record.",
+      "M",
+      "impl. / owner rules, pre-approval <b>[planned]</b>"
+     ],
+     [
+      "<b>FR-18</b>",
+      "Missing, forged, expired, wrong-session or stale token → hard BLOCK.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-19</b>",
+      "Signed requests: signature, nonce, timestamp, lifetime, scope, anchor hash.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-20</b>",
+      "Boundaries fail closed: a path / destination parameter with an empty allow-list is blocked; URL hosts, @domain and list elements are checked.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-21</b>",
+      "Intent alignment over tool and arguments (lexical / hashing / embeddings); provider failure adds a finding.",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-22</b>",
+      "Prompt-injection patterns in arguments.",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-23</b>",
+      "Category-based behaviour rules (repeated blocks, data staging, reconnaissance).",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-24</b>",
+      "Action risk = base(sensitivity) + signals; ≥ 70 BLOCK, 40–69 ESCALATE; session risk never decreases, +20 per hard block.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-25</b>",
+      "High-impact tool or session risk ≥ 70 turns ALLOW into ESCALATE.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-26</b>",
+      "An owner pre-approval may turn HIGH_IMPACT_REQUIRES_APPROVAL into ALLOW (decided_by = user_policy) only if the tool is pre-approvable, the destination matches, it has not expired, session risk &lt; 70 and there is no injection or behaviour finding.",
+      "S",
+      "<b>[planned]</b>"
+     ],
+     [
+      "<b>FR-27</b>",
+      "Optional local judge on ESCALATE only; may block, keep, or allow plain gray-zone calls; errors keep ESCALATE.",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-28</b>",
+      "At the block limit (default 5) the session is revoked.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-29</b>",
+      "Each decision records reasons, risk, decided_by, anchor version/hash, actor, findings and timings.",
+      "M",
+      "impl."
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     616.5,
+     544.3,
+     693.0
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Pri.</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-30</b>",
+      "ESCALATE creates an approval bound to the action digest with an expiry.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-31</b>",
+      "Only the session owner can approve once or reject; resolved_by is recorded.",
+      "M",
+      "impl. / owner-only <b>[planned]</b>"
+     ],
+     [
+      "<b>FR-32</b>",
+      "The agent consumes an approved approval once, for the same action id.",
+      "M",
+      "impl."
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 73.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Registry and policies</b>"
+   },
+   {
+    "top": 224.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Verify Tool Call pipeline</b>"
+   },
+   {
+    "top": 602.0,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Approvals</b>"
+   },
+   {
+    "top": 807.8,
+    "x0": 518.6,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 5"
+   }
+  ]
+ },
+ {
+  "page": 6,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     74.0,
+     544.3,
+     107.0
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Pri.</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-33</b>",
+      "Scan untrusted text; clean or quarantined before it reaches the model.",
+      "S",
+      "impl."
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     138.0,
+     544.3,
+     225.0
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Pri.</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-34</b>",
+      "Every decision writes a redacted, hash-chained audit event (UTC timestamps).",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-35</b>",
+      "The owner lists and verifies the audit chain of their own sessions.",
+      "M",
+      "impl. / owner-only <b>[planned]</b>"
+     ],
+     [
+      "<b>FR-36</b>",
+      "The owner sees risk history and findings of their own sessions; pipeline metrics show only aggregate latencies and counts, no session content.",
+      "S",
+      "impl. / owner-only <b>[planned]</b>"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     256.0,
+     544.3,
+     365.5
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Pri.</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-37</b>",
+      "ToolGuard fails closed, never edits arguments, caches by call id, stops the run after max_blocks, handles approvals, optionally scans results.",
+      "M",
+      "impl."
+     ],
+     [
+      "<b>FR-38</b>",
+      "LangChain / LangGraph middleware and ToolNode wrapper.",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-39</b>",
+      "Raw API loop for OpenAI, Anthropic and Ollama tool calls.",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-40</b>",
+      "Claude Agent SDK permission callback and PreToolUse hook.",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-41</b>",
+      "asgp-gateway MCP proxy with result scanning and JSON config.",
+      "S",
+      "impl."
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     396.5,
+     544.3,
+     483.5
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Pri.</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-42</b>",
+      "Dashboard: command centre, own sessions, own approvals, research view; API-key login; ~5 s refresh; fail-closed state.",
+      "M",
+      "impl. / owner-only <b>[planned]</b>"
+     ],
+     [
+      "<b>FR-43</b>",
+      "The administrator runs the reproducible evaluation (19 seeds × 5 variants) with policy-only ablation.",
+      "S",
+      "impl."
+     ],
+     [
+      "<b>FR-44</b>",
+      "Health endpoint.",
+      "C",
+      "impl."
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     523.5,
+     544.3,
+     777.0
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Category</b>",
+      "<b>Requirement</b>",
+      "<b>Evidence</b>"
+     ],
+     [
+      "<b>NFR-01</b>",
+      "Security",
+      "Fail closed: gateway, network, judge, scanner or database errors never lead to a tool running.",
+      "SDK, gateway, judge tests"
+     ],
+     [
+      "<b>NFR-02</b>",
+      "Security",
+      "Hard rules beat scores; only humans relax decisions (a confirmed scope, an approval, or a narrow pre-approval); the judge never approves high/critical actions.",
+      "Pipeline tests; FR-26"
+     ],
+     [
+      "<b>NFR-03</b>",
+      "Confidentiality",
+      "A session's logs, findings, risk and approvals are visible only to its owner — not to other users and not to administrators <b>[planned]</b>.",
+      "Ownership tests (to add)"
+     ],
+     [
+      "<b>NFR-04</b>",
+      "Security",
+      "Separation of duties: human keys cannot act as the agent <b>[planned]</b>; agent keys cannot confirm scope or resolve approvals.",
+      "test_auth.py (+ to add)"
+     ],
+     [
+      "<b>NFR-05</b>",
+      "Integrity",
+      "Ed25519 intent tokens; optional signed agent requests with replay protection; adapters never edit arguments.",
+      "Token / integrity / adapter tests"
+     ],
+     [
+      "<b>NFR-06</b>",
+      "Integrity",
+      "Tamper-evident per-session audit chain, time-zone independent.",
+      "Regression test"
+     ],
+     [
+      "<b>NFR-07</b>",
+      "Privacy",
+      "Secrets redacted before storage; local models only.",
+      "Audit tests"
+     ],
+     [
+      "<b>NFR-08</b>",
+      "Performance",
+      "Measured P95 6.3 ms per verification (lexical, no judge). Proposed target P95 &lt; 100 ms without the judge.",
+      "evaluation/latest/REPORT. md"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 59.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Untrusted content</b>"
+   },
+   {
+    "top": 123.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Audit and monitoring</b>"
+   },
+   {
+    "top": 241.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>SDK, adapters, MCP gateway</b>"
+   },
+   {
+    "top": 382.0,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Dashboard and evaluation</b>"
+   },
+   {
+    "top": 498.5,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>3. Non-functional requirements</b>"
+   },
+   {
+    "top": 807.8,
+    "x0": 518.6,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 6"
+   }
+  ]
+ },
+ {
+  "page": 7,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     57.0,
+     544.3,
+     192.0
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Category</b>",
+      "<b>Requirement</b>",
+      "<b>Evidence</b>"
+     ],
+     [
+      "<b>NFR-09</b>",
+      "Accuracy",
+      "Measured on 95 controlled cases: exact accuracy 89.5%, malicious detection 100%, <b>legitimate false-positive rate 33.3%</b>, macro F1 90.0%.",
+      "REPORT.md"
+     ],
+     [
+      "<b>NFR-10</b>",
+      "Maintainability",
+      "Schema changes only through Alembic migrations (0001–0007; owner / policy columns need 0008 <b>[planned]</b>).",
+      "backend/migrations"
+     ],
+     [
+      "<b>NFR-11</b>",
+      "Testability",
+      "One command runs all tests (118 passing on the branch); ruff clean.",
+      "pytest, ruff"
+     ],
+     [
+      "<b>NFR-12</b>",
+      "Portability",
+      "Docker Compose stack (4173 / 8000 / 5432, optional Ollama 11434).",
+      "compose.yaml"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 212.0,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>3.1 Security invariants</b>"
+   },
+   {
+    "top": 231.4,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) A governed tool never runs before ALLOW or an approved and consumed ESCALATE."
+   },
+   {
+    "top": 247.1,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) No score, judge, pre-approval or adapter can override a hard-rule BLOCK."
+   },
+   {
+    "top": 262.8,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) Users can always make their sessions stricter; they can relax only within administrator limits, never"
+   },
+   {
+    "top": 276.9,
+    "x0": 69.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "for payment, delete, admin or critical tools, and never when injection or behaviour evidence exists."
+   },
+   {
+    "top": 291.7,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) The judge never sees untrusted content."
+   },
+   {
+    "top": 307.4,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) Only the session owner confirms its scope, resolves its approvals and reads its logs."
+   },
+   {
+    "top": 807.8,
+    "x0": 518.6,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 7"
+   }
+  ]
+ },
+ {
+  "page": 8,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 61.0,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>4. Use case model</b>"
+   },
+   {
+    "top": 88.3,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "Thirteen use cases. People are drawn as stick figures; the AI Agent, the AI Provider and the protected tools are external systems and drawn as «system»"
+   },
+   {
+    "top": 101.7,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "boxes. Line colours show which actor uses a use case. The Administrator specialises the User (hollow-triangle arrow) but, like every user, sees only the"
+   },
+   {
+    "top": 115.1,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "sessions they own."
+   },
+   {
+    "top": 518.9,
+    "x0": 359.2,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 1 — Use case diagram</i>"
+   },
+   {
+    "top": 561.2,
+    "x0": 765.2,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 8"
+   }
+  ]
+ },
+ {
+  "page": 9,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     78.0,
+     544.3,
+     391.5
+    ],
+    "rows": [
+     [
+      "<b>From</b>",
+      "<b>Type</b>",
+      "<b>To</b>",
+      "<b>Why</b>"
+     ],
+     [
+      "<b>UC-02 Manage Intent</b>",
+      "«include»",
+      "UC-03 Manage Sessions",
+      "Confirming a draft always creates the session and its first anchor."
+     ],
+     [
+      "<b>UC-07 Verify Tool Call</b>",
+      "«include»",
+      "UC-03 Manage Sessions",
+      "Every call checks the session is active, updates its risk, may revoke it."
+     ],
+     [
+      "<b>UC-07 Verify Tool Call</b>",
+      "«include»",
+      "UC-04 Manage Tools",
+      "Every call looks the tool up in the registry (unregistered → BLOCK)."
+     ],
+     [
+      "<b>UC-07 Verify Tool Call</b>",
+      "«include»",
+      "UC-06 Manage Policies",
+      "Every call is checked against global and owner policies."
+     ],
+     [
+      "<b>UC-08 Request &amp; Wait for Approval</b>",
+      "«include»",
+      "UC-09 Review &amp; Resolve Approval",
+      "Waiting always ends with the owner's decision, an expiry or a timeout."
+     ],
+     [
+      "<b>UC-12 Monitor Sessions, Risk &amp; Findings</b>",
+      "«include»",
+      "UC-11 View &amp; Verify Audit Chain",
+      "The Sessions view verifies each session's chain and shows the seal."
+     ],
+     [
+      "<b>UC-13 Run &amp; View Evaluation</b>",
+      "«include»",
+      "UC-07 Verify Tool Call",
+      "Every labelled case goes through the real pipeline."
+     ],
+     [
+      "<b>UC-08 Request &amp; Wait for Approval</b>",
+      "«extend»",
+      "UC-07 Verify Tool Call",
+      "Only when the decision is ESCALATE."
+     ],
+     [
+      "<b>UC-10 Scan / Quarantine Untrusted Content</b>",
+      "«extend»",
+      "UC-07 Verify Tool Call",
+      "Only when result scanning is on (gateway default)."
+     ],
+     [
+      "<b>UC-05 Manage Agent Identities</b>",
+      "«extend»",
+      "UC-07 Verify Tool Call",
+      "Only when the tool requires signed requests."
+     ],
+     [
+      "<b>Administrator</b>",
+      "generalisati on",
+      "User / Approver",
+      "Admin can do everything a user can (for their own sessions)."
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     501.5,
+     544.3,
+     647.0
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "All (User, Administrator, AI Agent)"
+     ],
+     [
+      "<b>Preconditions</b>",
+      "Keys configured as role:name:key (ASGP_API_KEYS)."
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. The Administrator configures keys and roles.<br/>2. A caller sends its key (X-ASGP-Key or Bearer).<br/>3. The system identifies the principal and role (SHA-256, constant time).<br/>4. The request runs only if the role may use that endpoint."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Missing / unknown key → 401; wrong role → 403.<br/>• User or admin key on an agent endpoint → 403 <b>[planned]</b>.<br/>• Disabled auth in production → gateway does not start."
+     ],
+     [
+      "<b>Postconditions</b>",
+      "Request runs as an identified principal, or is refused."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-01, FR-02 · all /api/v1 endpoints · I.0"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 60.0,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>4.1 Relationships</b>"
+   },
+   {
+    "top": 400.4,
+    "x0": 57.0,
+    "size": 8.0,
+    "font": "DejaVuSans",
+    "text": "Every use case starts with UC-01 Manage Authentication. Naming: “Manage …” is used where the use case covers"
+   },
+   {
+    "top": 411.4,
+    "x0": 57.0,
+    "size": 8.0,
+    "font": "DejaVuSans",
+    "text": "create / view / change / delete of one thing; specific names are kept where “Manage” would be ambiguous (Verify Tool"
+   },
+   {
+    "top": 422.4,
+    "x0": 57.0,
+    "size": 8.0,
+    "font": "DejaVuSans",
+    "text": "Call, Request &amp; Wait for Approval, Review &amp; Resolve Approval, Scan / Quarantine Untrusted Content, View &amp; Verify"
+   },
+   {
+    "top": 433.4,
+    "x0": 57.0,
+    "size": 8.0,
+    "font": "DejaVuSans",
+    "text": "Audit Chain, Monitor Sessions, Run &amp; View Evaluation)."
+   },
+   {
+    "top": 459.5,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>4.2 Use case descriptions</b>"
+   },
+   {
+    "top": 487.0,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-01 Manage Authentication</b>"
+   },
+   {
+    "top": 661.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-02 Manage Intent</b>"
+   },
+   {
+    "top": 807.8,
+    "x0": 518.6,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 9"
+   }
+  ]
+ },
+ {
+  "page": 10,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     57.0,
+     544.3,
+     223.5
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "AI Agent (request draft), User (confirm / edit / reject / update); AI Provider"
+     ],
+     [
+      "<b>Preconditions</b>",
+      "Authenticated; tools registered."
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. The agent or user submits the intent, candidate tools, paths, destinations.<br/>2. The system drafts a scope from the registry (local LLM or rules) — pending for 15 min.<br/>3. The user reviews, optionally edits, and confirms.<br/>4. The system creates the session owned by that user <b>[planned]</b> and anchor v1 («include» UC-03), and issues the intent token."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Agent key tries to confirm → 403.<br/>• Expired / used draft → 409.<br/>• Reject → no session.<br/>• Owner updates the intent → new anchor version; re-issue token (owner only <b>[planned]</b>)."
+     ],
+     [
+      "<b>Postconditions</b>",
+      "Owned session with a signed token, or a rejected / expired draft."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-04 – FR-07, FR-09 · /intents/*, PUT /sessions/{id}/intent · I.1, I.3"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     252.5,
+     544.3,
+     361.5
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "User / Approver"
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. Create a session directly (or via UC-02).<br/>2. List and open own sessions <b>[planned]</b>.<br/>3. Revoke a session."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Someone else's session → 404 <b>[planned]</b>.<br/>• Block limit reached → the system revokes it (SESSION_TERMINATED_REPEATED_BLOCKS)."
+     ],
+     [
+      "<b>Postconditions</b>",
+      "Session active or revoked; anchor versions kept."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-03, FR-08, FR-10, FR-11 · /sessions · I.1"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     390.5,
+     544.3,
+     484.0
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "Administrator"
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. Register or update a tool: sensitivity, category, signature flag, path / destination parameters, pre-approvable flag <b>[planned]</b>.<br/>2. Agents and users can list tools."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Non-admin → 403; invalid values → 422.<br/>• Unregistered tool in a call → BLOCK UNREGISTERED_TOOL."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-12 · /tools · I.4"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     513.0,
+     544.3,
+     596.0
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "Administrator"
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. Register an agent name and Ed25519 public key.<br/>2. Signed requests are checked (extends UC-07).<br/>3. Revoke when needed."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Revoked agent → BLOCK AGENT_REVOKED; replay → REPLAY_DETECTED."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-13, FR-19 · /agents · I.4"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     625.0,
+     544.3,
+     739.5
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "Administrator (global), User (own)"
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. Administrator creates global deny policies and sets which tools are pre-approvable.<br/>2. User creates deny rules for their own sessions <b>[planned]</b>.<br/>3. User creates pre-approvals: tool + destination pattern + expiry <b>[planned]</b>.<br/>4. Every call is checked against global + owner rules (included by UC-07)."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Malformed policy → 422.<br/>• Pre-approval for a non-pre-approvable tool → 422 <b>[planned]</b>.<br/>• A user cannot weaken a global policy."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-14 – FR-16, FR-26 · /policies · I.4"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 238.0,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-03 Manage Sessions</b>"
+   },
+   {
+    "top": 376.0,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-04 Manage Tools</b>"
+   },
+   {
+    "top": 498.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-05 Manage Agent Identities</b>"
+   },
+   {
+    "top": 610.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-06 Manage Policies</b>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 10"
+   }
+  ]
+ },
+ {
+  "page": 11,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     74.0,
+     544.3,
+     246.0
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "AI Agent; Protected Tools; AI Provider (optional judge)"
+     ],
+     [
+      "<b>Preconditions</b>",
+      "Active session; registered tool; token if required."
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. The framework proposes a call; ToolGuard sends it unchanged with the agent key and token.<br/>2. Hard rules: session, token, registry, signature, scope, boundaries, global + owner deny rules.<br/>3. Signals and risk; high-impact / session floors.<br/>4. Owner pre-approval may allow a high-impact-only escalation <b>[planned]</b>.<br/>5. Optional judge on ESCALATE.<br/>6. Record decision and audit event.<br/>7. ALLOW → tool runs once; BLOCK → “Blocked by ASGP: …”."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• ESCALATE → UC-08 («extend»).<br/>• Result scanning on → UC-10 («extend»).<br/>• Gateway error → BLOCK ASGP_UNAVAILABLE.<br/>• Block limit → session revoked, RunTerminated."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-17 – FR-29, FR-37 – FR-41 · POST /actions/verify · I.3, I.6, I.7"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     275.0,
+     544.3,
+     394.5
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "AI Agent"
+     ],
+     [
+      "<b>Preconditions</b>",
+      "Decision ESCALATE (extension of UC-07)."
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. Approval created, bound to the action digest, with expiry.<br/>2. Agent pauses (interrupt) or polls.<br/>3. Owner decides («include» UC-09).<br/>4. If approved, the agent consumes it once and runs the tool."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Rejected / expired / timeout → tool never runs.<br/>• Different action id → consumption refused."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-30, FR-32 · GET /approvals/{id}, POST …/consume · I.2"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     423.5,
+     544.3,
+     517.0
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "User / Approver (session owner)"
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. Open the queue of own pending approvals <b>[planned]</b>.<br/>2. Check tool, arguments summary, reasons and expiry.<br/>3. Approve once or reject; resolved_by recorded."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Expired / already resolved → 409.<br/>• Not the owner (including admins) → 404 <b>[planned]</b>."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-31, FR-42 · GET /approvals, POST /approvals/{id}/resolve · I.2"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     546.0,
+     544.3,
+     639.5
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "AI Agent"
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. Submit fetched text or tool output.<br/>2. Detector scans for five injection patterns.<br/>3. Clean → passed on; suspicious → quarantined notice."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Scanner unavailable → output withheld.<br/>• Benign quotes of attack phrases may be quarantined."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-33 · /content/ingress, /content/scan · I.3"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     668.5,
+     544.3,
+     762.0
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "User / Approver (session owner)"
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. List the events of an own session.<br/>2. Request verification: recompute hashes, check sequence, links, head.<br/>3. See Verified or Not verified."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Changed / missing event → valid = false with errors.<br/>• Not the owner (including admins) → 404 <b>[planned]</b>."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-34, FR-35 · GET /audit/{id}, POST /audit/{id}/verify · I.5"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 59.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-07 Verify Tool Call</b>"
+   },
+   {
+    "top": 260.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-08 Request &amp; Wait for Approval</b>"
+   },
+   {
+    "top": 409.0,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-09 Review &amp; Resolve Approval</b>"
+   },
+   {
+    "top": 531.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-10 Scan / Quarantine Untrusted Content</b>"
+   },
+   {
+    "top": 654.0,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-11 View &amp; Verify Audit Chain</b>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 11"
+   }
+  ]
+ },
+ {
+  "page": 12,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     74.0,
+     544.3,
+     157.0
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "User / Approver (own sessions)"
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. Open Command centre or Sessions (refresh ~5 s).<br/>2. See own sessions, risk history, decisions, findings.<br/>3. Open an event to see why it was decided; the audit seal is verified («include» UC-11)."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• Gateway down → fail-closed state."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-36, FR-42 · /sessions, /risk, /findings, /metrics · I.5"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     186.0,
+     544.3,
+     269.0
+    ],
+    "rows": [
+     [
+      "<b>Actors</b>",
+      "Administrator"
+     ],
+     [
+      "<b>Main flow</b>",
+      "1. Run python -m demo.evaluate (95 labelled cases + ablation).<br/>2. Each case goes through UC-07 («include»).<br/>3. View confusion matrix, F1, false-positive rate, latency, failures."
+     ],
+     [
+      "<b>Alternatives</b>",
+      "• No report yet → hint in the Research view."
+     ],
+     [
+      "<b>FR / interface</b>",
+      "FR-43 · demo/evaluate.py · Research view · I.5"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 59.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-12 Monitor Sessions, Risk &amp; Findings</b>"
+   },
+   {
+    "top": 171.5,
+    "x0": 57.0,
+    "size": 10.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>UC-13 Run &amp; View Evaluation</b>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 12"
+   }
+  ]
+ },
+ {
+  "page": 13,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 61.0,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>5. Architecture</b>"
+   },
+   {
+    "top": 99.0,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>5.1 Level 0 — system and interfaces</b>"
+   },
+   {
+    "top": 119.3,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "ASGP as one system. Actors and external systems connect through numbered interfaces; every arrow is labelled with the use case it serves."
+   },
+   {
+    "top": 486.3,
+    "x0": 354.4,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 2 — Architecture Level 0</i>"
+   },
+   {
+    "top": 561.2,
+    "x0": 760.4,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 13"
+   }
+  ]
+ },
+ {
+  "page": 14,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     57.0,
+     544.3,
+     258.0
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Interface</b>",
+      "<b>Used by</b>",
+      "<b>Use cases</b>"
+     ],
+     [
+      "<b>I.0</b>",
+      "Authentication",
+      "User, Administrator, AI Agent",
+      "UC-01"
+     ],
+     [
+      "<b>I.1</b>",
+      "Intent &amp; session (human)",
+      "User",
+      "UC-02 (confirm / edit / reject), UC-03"
+     ],
+     [
+      "<b>I.2</b>",
+      "Approval",
+      "User (resolve), AI Agent (request, wait, consume)",
+      "UC-08, UC-09"
+     ],
+     [
+      "<b>I.3</b>",
+      "Agent",
+      "AI Agent",
+      "UC-02 (request draft), UC-07, UC-10"
+     ],
+     [
+      "<b>I.4</b>",
+      "Registry &amp; policy",
+      "Administrator (tools, agents, global policies, pre-approval limits); User (own rules and pre-approvals)",
+      "UC-04, UC-05, UC-06"
+     ],
+     [
+      "<b>I.5</b>",
+      "Audit, monitoring &amp; evaluation",
+      "User (own audit and monitoring); Administrator (evaluation)",
+      "UC-11, UC-12, UC-13"
+     ],
+     [
+      "<b>I.6</b>",
+      "AI Provider (optional)",
+      "Local LLM",
+      "judge in UC-07, drafter in UC-02"
+     ],
+     [
+      "<b>I.7</b>",
+      "Tools",
+      "Protected Tools / MCP servers",
+      "UC-07"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 14"
+   }
+  ]
+ },
+ {
+  "page": 15,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 60.0,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>5.2 Level 1 — subsystems</b>"
+   },
+   {
+    "top": 479.9,
+    "x0": 354.4,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 3 — Architecture Level 1</i>"
+   },
+   {
+    "top": 561.2,
+    "x0": 760.4,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 15"
+   }
+  ]
+ },
+ {
+  "page": 16,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     57.0,
+     544.3,
+     285.0
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Subsystem</b>",
+      "<b>Use cases</b>",
+      "<b>Responsibility</b>"
+     ],
+     [
+      "<b>1.1</b>",
+      "Authentication &amp; Roles",
+      "UC-01",
+      "Key → principal and role; human keys refused on agent endpoints <b>[planned]</b>."
+     ],
+     [
+      "<b>1.2</b>",
+      "Intent &amp; Session Manager",
+      "UC-02, UC-03",
+      "Drafts, confirmation, sessions, owner <b>[planned]</b>, Ed25519 tokens."
+     ],
+     [
+      "<b>1.3</b>",
+      "Approval Manager",
+      "UC-09 (and UC-08 server side)",
+      "Digest-bound approvals; owner only <b>[planned]</b>."
+     ],
+     [
+      "<b>1.4</b>",
+      "Agent Integration (ToolGuard)",
+      "UC-07 / UC-08 agent side, UC-10",
+      "Adapters and MCP gateway; fail closed; runs tools only on ALLOW / approved ESCALATE."
+     ],
+     [
+      "<b>1.5</b>",
+      "Verification Pipeline",
+      "UC-07",
+      "Rules, signals, risk, floors, owner pre-approval <b>[planned]</b>, judge."
+     ],
+     [
+      "<b>1.6</b>",
+      "Content Scanner",
+      "UC-10",
+      "Injection patterns over untrusted text."
+     ],
+     [
+      "<b>1.7</b>",
+      "Registry &amp; Policies",
+      "UC-04, UC-05, UC-06",
+      "Tools, agents, global and per-user policies <b>[planned]</b>."
+     ],
+     [
+      "<b>1.8</b>",
+      "Data Store",
+      "all",
+      "PostgreSQL; all subsystems persist state here."
+     ],
+     [
+      "<b>1.9</b>",
+      "Audit &amp; Monitoring",
+      "UC-11, UC-12, UC-13",
+      "Hash-chain verification, risk, findings, metrics, evaluation; owner-scoped <b>[planned]</b>."
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 16"
+   }
+  ]
+ },
+ {
+  "page": 17,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 60.0,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>5.3 Backend components</b>"
+   },
+   {
+    "top": 494.1,
+    "x0": 297.2,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 4 — Backend API components (C4 component view)</i>"
+   },
+   {
+    "top": 561.2,
+    "x0": 760.4,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 17"
+   }
+  ]
+ },
+ {
+  "page": 18,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 61.0,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>6. Class design</b>"
+   },
+   {
+    "top": 88.3,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "Attributes come from the Pydantic models; members tagged «planned» are the agreed changes"
+   },
+   {
+    "top": 101.7,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>[planned]</b>."
+   },
+   {
+    "top": 582.8,
+    "x0": 242.8,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 5 — Domain model</i>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 18"
+   }
+  ]
+ },
+ {
+  "page": 19,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 455.3,
+    "x0": 328.7,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 6 — Backend services and interfaces</i>"
+   },
+   {
+    "top": 561.2,
+    "x0": 760.4,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 19"
+   }
+  ]
+ },
+ {
+  "page": 20,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 455.3,
+    "x0": 327.9,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 7 — SDK, adapters and MCP gateway</i>"
+   },
+   {
+    "top": 561.2,
+    "x0": 760.4,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 20"
+   }
+  ]
+ },
+ {
+  "page": 21,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 21"
+   }
+  ]
+ },
+ {
+  "page": 22,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 61.0,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>7. Data model (ERD)</b>"
+   },
+   {
+    "top": 88.3,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "Solid lines are foreign keys; dashed lines are logical references. «new» = added on the branch (migrations 0006, 0007); «planned» = needs migration 0008"
+   },
+   {
+    "top": 101.7,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>[planned]</b>."
+   },
+   {
+    "top": 516.1,
+    "x0": 339.5,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 8 — Entity-relationship diagram</i>"
+   },
+   {
+    "top": 561.2,
+    "x0": 760.4,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 22"
+   }
+  ]
+ },
+ {
+  "page": 23,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     57.0,
+     544.3,
+     144.0
+    ],
+    "rows": [
+     [
+      "<b>Table</b>",
+      "<b>Planned change</b>"
+     ],
+     [
+      "<b>sessions</b>",
+      "owner — principal name of the creating / confirming user; indexed."
+     ],
+     [
+      "<b>policies</b>",
+      "owner (empty = global), expires_at; document.effect gains preapprove with a destination pattern."
+     ],
+     [
+      "<b>tools</b>",
+      "preapprovable — set only by the administrator; never true for payment / delete / admin / critical tools."
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 23"
+   }
+  ]
+ },
+ {
+  "page": 24,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 61.0,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>8. Behavioural diagrams</b>"
+   },
+   {
+    "top": 99.0,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>8.1 Activity — Verify Tool Call pipeline</b>"
+   },
+   {
+    "top": 723.0,
+    "x0": 177.9,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 9 — Pipeline part 1: authentication and hard rules</i>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 24"
+   }
+  ]
+ },
+ {
+  "page": 25,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     508.3,
+     544.3,
+     767.8
+    ],
+    "rows": [
+     [
+      "<b>Condition (in order)</b>",
+      "<b>Outcome</b>",
+      "<b>Reason code</b>",
+      "<b>decided_by</b>"
+     ],
+     [
+      "<b>Hard rule fails</b>",
+      "BLOCK",
+      "e.g. SESSION_NOT_ACTIVE, INTENT_TOKEN_STALE, TOOL_OUTSIDE_SCOPE, PATH_BOUNDARY_NOT_CONFIGURED, POLICY_&lt;name&gt;",
+      "rules"
+     ],
+     [
+      "<b>action_risk ≥ 70</b>",
+      "BLOCK",
+      "RISK_THRESHOLD_BLOCK",
+      "score"
+     ],
+     [
+      "<b>40 ≤ action_risk ≤ 69</b>",
+      "ESCALATE",
+      "RISK_THRESHOLD_ESCALATE",
+      "score"
+     ],
+     [
+      "<b>&lt; 40, high-impact, owner pre-approval matches [planned]</b>",
+      "ALLOW",
+      "USER_PREAPPROVED",
+      "user_policy"
+     ],
+     [
+      "<b>&lt; 40, high-impact, no pre-approval</b>",
+      "ESCALATE",
+      "HIGH_IMPACT_REQUIRES_APPROVAL",
+      "high_impact"
+     ],
+     [
+      "<b>&lt; 40, session risk ≥ 70</b>",
+      "ESCALATE",
+      "SESSION_RISK_REQUIRES_REVIEW",
+      "session"
+     ],
+     [
+      "<b>&lt; 40 otherwise</b>",
+      "ALLOW",
+      "TOOL_ALLOWED",
+      "score"
+     ],
+     [
+      "<b>ESCALATE + judge</b>",
+      "BLOCK / ALLOW / ESCALATE",
+      "JUDGE_BLOCK / JUDGE_ALLOW / JUDGE_*",
+      "judge"
+     ],
+     [
+      "<b>BLOCK at block limit</b>",
+      "BLOCK + revoke",
+      "SESSION_TERMINATED_REPEATED_BLOCKS",
+      "unchanged"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 489.3,
+    "x0": 131.5,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 10 — Pipeline part 2: signals, risk, pre-approval, judge, record, outcome</i>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 25"
+   }
+  ]
+ },
+ {
+  "page": 26,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 60.0,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>8.2 Sequence diagrams</b>"
+   },
+   {
+    "top": 476.3,
+    "x0": 296.8,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 11 — Intent drafting, confirmation and signed token</i>"
+   },
+   {
+    "top": 561.2,
+    "x0": 760.4,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 26"
+   }
+  ]
+ },
+ {
+  "page": 27,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 393.1,
+    "x0": 322.3,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 12 — Verify Tool Call — ALLOW / BLOCK</i>"
+   },
+   {
+    "top": 561.2,
+    "x0": 760.4,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 27"
+   }
+  ]
+ },
+ {
+  "page": 28,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 510.8,
+    "x0": 162.0,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 13 — Escalation, pre-approval, judge and owner approval</i>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 28"
+   }
+  ]
+ },
+ {
+  "page": 29,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 467.2,
+    "x0": 190.1,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 14 — MCP gateway call with result scanning</i>"
+   },
+   {
+    "top": 770.2,
+    "x0": 161.6,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 15 — Monitoring and audit-chain verification (owner only)</i>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 29"
+   }
+  ]
+ },
+ {
+  "page": 30,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 297.0,
+    "x0": 216.1,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 16 — Untrusted content ingress</i>"
+   },
+   {
+    "top": 328.9,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>8.3 State diagrams</b>"
+   },
+   {
+    "top": 434.4,
+    "x0": 236.3,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 17 — Session lifecycle</i>"
+   },
+   {
+    "top": 568.4,
+    "x0": 197.1,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 18 — Approval lifecycle (owner resolves)</i>"
+   },
+   {
+    "top": 594.6,
+    "x0": 58.0,
+    "size": 9.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Open point.</b> In the code only <i>pending</i> approvals expire. An approved but unconsumed approval stays"
+   },
+   {
+    "top": 608.0,
+    "x0": 58.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "usable; consider expiring it too or checking expires_at in consume."
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 30"
+   }
+  ]
+ },
+ {
+  "page": 31,
+  "tables": [],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 220.5,
+    "x0": 228.4,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 19 — Intent draft lifecycle</i>"
+   },
+   {
+    "top": 643.3,
+    "x0": 212.2,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 20 — SDK ToolGuard run lifecycle</i>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 31"
+   }
+  ]
+ },
+ {
+  "page": 32,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     522.7,
+     544.3,
+     773.2
+    ],
+    "rows": [
+     [
+      "<b>Use case</b>",
+      "<b>Functional requirements</b>",
+      "<b>Interface / subsystem</b>",
+      "<b>Figures</b>"
+     ],
+     [
+      "<b>UC-01 Manage Authentication</b>",
+      "FR-01 – FR-03",
+      "I.0 · 1.1",
+      "1, 2, 3, 9"
+     ],
+     [
+      "<b>UC-02 Manage Intent</b>",
+      "FR-04 – FR-07, FR-09",
+      "I.1, I.3, I.6 · 1.2",
+      "1, 2, 3, 11, 19"
+     ],
+     [
+      "<b>UC-03 Manage Sessions</b>",
+      "FR-03, FR-08, FR-10, FR-11",
+      "I.1 · 1.2",
+      "1, 2, 3, 17"
+     ],
+     [
+      "<b>UC-04 Manage Tools</b>",
+      "FR-12",
+      "I.4 · 1.7",
+      "1, 2, 3, 8"
+     ],
+     [
+      "<b>UC-05 Manage Agent Identities</b>",
+      "FR-13, FR-19",
+      "I.4 · 1.7",
+      "1, 2, 3"
+     ],
+     [
+      "<b>UC-06 Manage Policies</b>",
+      "FR-14 – FR-16, FR-26",
+      "I.4 · 1.7, 1.5",
+      "1, 2, 3, 5, 10"
+     ],
+     [
+      "<b>UC-07 Verify Tool Call</b>",
+      "FR-17 – FR-29, FR-37 – FR-41",
+      "I.3, I.6, I.7 · 1.4, 1.5",
+      "1, 2, 3, 9, 10, 12, 14, 20"
+     ],
+     [
+      "<b>UC-08 Request &amp; Wait for Approval</b>",
+      "FR-30, FR-32",
+      "I.2 · 1.3, 1.4",
+      "1, 2, 3, 13, 18"
+     ],
+     [
+      "<b>UC-09 Review &amp; Resolve Approval</b>",
+      "FR-31, FR-42",
+      "I.2 · 1.3",
+      "1, 2, 3, 13, 18"
+     ],
+     [
+      "<b>UC-10 Scan / Quarantine Untrusted Content</b>",
+      "FR-33",
+      "I.3 · 1.6",
+      "1, 2, 3, 14, 16"
+     ],
+     [
+      "<b>UC-11 View &amp; Verify Audit Chain</b>",
+      "FR-34, FR-35",
+      "I.5 · 1.9",
+      "1, 2, 3, 15"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 61.0,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>9. Deployment</b>"
+   },
+   {
+    "top": 407.9,
+    "x0": 147.2,
+    "size": 8.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 21 — Docker Compose services and local agent / MCP processes</i>"
+   },
+   {
+    "top": 428.3,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) Backend runs alembic upgrade head, then uvicorn on 8000; dashboard on 4173."
+   },
+   {
+    "top": 444.0,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) Optional profiles: demo (demo agent) and judge (Ollama on 11434)."
+   },
+   {
+    "top": 459.7,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) Agents and the MCP gateway run outside Docker and use an agent key + intent token."
+   },
+   {
+    "top": 475.4,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) compose.yaml keys and DB password are development defaults; use TLS beyond localhost."
+   },
+   {
+    "top": 497.7,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>10. Traceability matrix</b>"
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 32"
+   }
+  ]
+ },
+ {
+  "page": 33,
+  "tables": [
+   {
+    "bbox": [
+     51.0,
+     57.0,
+     544.3,
+     127.5
+    ],
+    "rows": [
+     [
+      "<b>Use case</b>",
+      "<b>Functional requirements</b>",
+      "<b>Interface / subsystem</b>",
+      "<b>Figures</b>"
+     ],
+     [
+      "<b>UC-12 Monitor Sessions, Risk &amp; Findings</b>",
+      "FR-36, FR-42",
+      "I.5 · 1.9",
+      "1, 2, 3, 15"
+     ],
+     [
+      "<b>UC-13 Run &amp; View Evaluation</b>",
+      "FR-43",
+      "I.5 · 1.9",
+      "1, 2, 3"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     51.0,
+     185.9,
+     544.3,
+     326.9
+    ],
+    "rows": [
+     [
+      "<b>#</b>",
+      "<b>Change</b>",
+      "<b>Touches</b>"
+     ],
+     [
+      "<b>1</b>",
+      "Session owner + owner checks on sessions, intent update, token, revoke, approvals, audit, risk, findings (404 for non-owners, admins included)",
+      "migration 0008, store, API routes, dashboard"
+     ],
+     [
+      "<b>2</b>",
+      "Refuse user / admin keys on agent endpoints",
+      "core/auth.py, tests"
+     ],
+     [
+      "<b>3</b>",
+      "Per-user deny rules (policies.owner)",
+      "policies API, PermissionPolicy"
+     ],
+     [
+      "<b>4</b>",
+      "Pre-approvals (effect preapprove, destination pattern, expiry; tools.preapprovable)",
+      "risk / governance step, new evaluation seeds"
+     ],
+     [
+      "<b>5</b>",
+      "Wording of the “automation only tightens” rule in DESIGN.md; LIMITATIONS; plan status",
+      "docs"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 25.5,
+    "x0": 51.0,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Software Analysis &amp; Design (v3) DRAFT for team review"
+   },
+   {
+    "top": 142.5,
+    "x0": 57.0,
+    "size": 16.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>11. Implementation work from this design</b>"
+   },
+   {
+    "top": 169.8,
+    "x0": 57.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "Agreed changes that the code does not have yet (each as its own commit with tests):"
+   },
+   {
+    "top": 346.9,
+    "x0": 57.0,
+    "size": 12.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Open points for the team</b>"
+   },
+   {
+    "top": 366.3,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) Approved-but-unconsumed approvals do not expire (see the approval state diagram)."
+   },
+   {
+    "top": 382.0,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) False-positive rate 33.3% (L03 benign quotation; L06 e-mail argument treated as a destination) —"
+   },
+   {
+    "top": 396.1,
+    "x0": 69.0,
+    "size": 9.3,
+    "font": "DejaVuSans",
+    "text": "decide how to fix or present."
+   },
+   {
+    "top": 410.9,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) Embedding scorer and Ollama judge are implemented but not yet evaluated."
+   },
+   {
+    "top": 426.6,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) Dashboard pages for drafts and policies are still missing."
+   },
+   {
+    "top": 442.3,
+    "x0": 59.0,
+    "size": 10.0,
+    "font": "Helvetica",
+    "text": "(cid:127) Plain HTTP on localhost; TLS and key management needed beyond a demo."
+   },
+   {
+    "top": 458.5,
+    "x0": 57.0,
+    "size": 8.0,
+    "font": "DejaVuSans",
+    "text": "Diagrams were drawn with PlantUML 1.2025.4 (class, ERD, activity, sequence, state, deployment, components) and as"
+   },
+   {
+    "top": 469.5,
+    "x0": 57.0,
+    "size": 8.0,
+    "font": "DejaVuSans",
+    "text": "hand-placed SVG (use case, Level 0, Level 1); all sources are kept with the document."
+   },
+   {
+    "top": 807.8,
+    "x0": 513.8,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "Page 33"
+   }
+  ]
+ }
+]

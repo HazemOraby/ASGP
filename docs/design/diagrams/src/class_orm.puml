@@ -1,0 +1,235 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Data layer — 1.11 Data Store: ORM models (backend/app/db/models.py)
+package "1.11 Data Store" <<data layer>> #F7F4FA {
+  class Base <<DeclarativeBase · db/models.py>>
+  class SessionRecord <<orm · table sessions>> {
+    {field} +id: str
+    {field} +status: str
+    {field} +created_at: datetime
+    {field} +risk_score: int
+    {field} +status_reason: str | None
+    {field} +requires_intent_token: bool
+    {field} +owner: str | None
+  }
+  class IntentAnchorRecord <<orm · table intent_anchors>> {
+    {field} +id: str
+    {field} +session_id: str
+    {field} +version: int
+    {field} +intent: str
+    {field} +allowed_tools: list[str]
+    {field} +forbidden_tools: list[str]
+    {field} +allowed_paths: list[str]
+    {field} +allowed_destinations: list[str]
+    {field} +created_at: datetime
+    {field} +canonical_hash: str
+    {field} +confirmed_by: str | None
+  }
+  class IntentDraftRecord <<orm · table intent_drafts>> {
+    {field} +id: str
+    {field} +intent: str
+    {field} +status: str
+    {field} +proposal: dict[str, Any]
+    {field} +drafted_by: str
+    {field} +created_by: str
+    {field} +created_at: datetime
+    {field} +expires_at: datetime
+    {field} +session_id: str | None
+    {field} +resolved_by: str | None
+    {field} +resolved_at: datetime | None
+  }
+  class ToolRecord <<orm · table tools>> {
+    {field} +name: str
+    {field} +description: str
+    {field} +sensitivity: str
+    {field} +requires_signature: bool
+    {field} +category: str
+    {field} +path_parameters: list[str] | None
+    {field} +destination_parameters: list[str] | None
+    {field} +preapprovable: bool
+  }
+  class AgentRecord <<orm · table agents>> {
+    {field} +id: str
+    {field} +name: str
+    {field} +public_key: str
+    {field} +status: str
+    {field} +last_sequence: int
+    {field} +created_at: datetime
+  }
+  class NonceRecord <<orm · table request_nonces>> {
+    {field} +id: str
+    {field} +agent_id: str
+    {field} +nonce: str
+    {field} +action_id: str
+    {field} +expires_at: datetime
+  }
+  class PolicyRecord <<orm · table policies>> {
+    {field} +id: str
+    {field} +name: str
+    {field} +enabled: bool
+    {field} +document: dict[str, Any]
+    {field} +owner: str | None
+    {field} +expires_at: datetime | None
+  }
+  class ActionRecord <<orm · table actions>> {
+    {field} +id: str
+    {field} +session_id: str
+    {field} +tool_name: str
+    {field} +safe_parameters: dict[str, Any]
+    {field} +created_at: datetime
+    {field} +intent_anchor_version: int | None
+    {field} +intent_anchor_hash: str | None
+    {field} +actor: str | None
+  }
+  class DecisionRecord <<orm · table decisions>> {
+    {field} +id: str
+    {field} +action_id: str
+    {field} +outcome: str
+    {field} +reason_codes: list[str]
+    {field} +risk_before: int
+    {field} +risk_delta: int
+    {field} +risk_after: int
+    {field} +approval_id: str | None
+    {field} +intent_alignment: float | None
+    {field} +stage_timings_ms: dict[str, float]
+    {field} +total_latency_ms: float
+    {field} +created_at: datetime
+    {field} +action_risk: int | None
+    {field} +decided_by: str | None
+  }
+  class ApprovalRecord <<orm · table approvals>> {
+    {field} +id: str
+    {field} +action_id: str
+    {field} +session_id: str
+    {field} +tool_name: str
+    {field} +action_digest: str
+    {field} +status: str
+    {field} +expires_at: datetime
+    {field} +created_at: datetime
+    {field} +resolved_at: datetime | None
+    {field} +resolved_by: str | None
+    {field} +reason_codes: list[str] | None
+  }
+  class SecurityFindingRecord <<orm · table security_findings>> {
+    {field} +id: str
+    {field} +action_id: str
+    {field} +session_id: str
+    {field} +kind: str
+    {field} +code: str
+    {field} +severity: str
+    {field} +confidence: float
+    {field} +evidence: str
+    {field} +risk_delta: int
+    {field} +created_at: datetime
+  }
+  class RiskChangeRecord <<orm · table risk_changes>> {
+    {field} +id: str
+    {field} +action_id: str
+    {field} +session_id: str
+    {field} +previous_score: int
+    {field} +delta: int
+    {field} +new_score: int
+    {field} +reason: str
+    {field} +created_at: datetime
+  }
+  class AuditRecord <<orm · table audit_events>> {
+    {field} +id: str
+    {field} +action_id: str
+    {field} +session_id: str
+    {field} +tool_name: str
+    {field} +safe_parameters: dict[str, Any]
+    {field} +outcome: str
+    {field} +reason_codes: list[str]
+    {field} +sequence: int
+    {field} +previous_hash: str
+    {field} +entry_hash: str
+    {field} +risk_before: int
+    {field} +risk_after: int
+    {field} +finding_codes: list[str]
+    {field} +stage_timings_ms: dict[str, float]
+    {field} +created_at: datetime
+    {field} +intent_anchor_hash: str | None
+    {field} +decided_by: str | None
+    {field} +actor: str | None
+  }
+  class AuditHeadRecord <<orm · table audit_heads>> {
+    {field} +session_id: str
+    {field} +last_sequence: int
+    {field} +last_hash: str
+    {field} +event_count: int
+  }
+}
+Base <|-- SessionRecord
+Base <|-- ToolRecord
+Base <|-- AgentRecord
+Base <|-- PolicyRecord
+SessionRecord "1" *-- "1..*" IntentAnchorRecord : session_id «FK»
+AgentRecord "1" *-- "0..*" NonceRecord : agent_id «FK»
+ActionRecord "1" -- "1" DecisionRecord : action_id «FK»
+SessionRecord "1" .. "0..*" ActionRecord : session_id
+SessionRecord "1" .. "0..*" AuditRecord : session_id
+SessionRecord "1" .. "0..1" AuditHeadRecord : session_id
+SessionRecord "1" .. "0..*" SecurityFindingRecord : session_id
+SessionRecord "1" .. "0..*" RiskChangeRecord : session_id
+SessionRecord "1" .. "0..*" ApprovalRecord : session_id
+SessionRecord "0..1" .. "0..1" IntentDraftRecord : session_id
+ActionRecord "1" .. "0..1" ApprovalRecord : action_id
+package "1.11 Data Store" {
+  note bottom of NonceRecord
+    All 14 record classes extend Base (four arrows drawn).
+    Solid association = database foreign key; dotted = logical
+    reference (indexed id column without a constraint).
+    PolicyRecord.document (JSON) holds effect, tool_name and rules.
+    Migration 0008 added sessions.owner (indexed), policies.owner,
+    policies.expires_at and tools.preapprovable; the preapprove effect
+    and its destination pattern live inside document.
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

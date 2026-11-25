@@ -1,0 +1,38 @@
+@startuml
+!include style.iuml
+title Monitoring and audit-chain verification — owner only (UC-11, UC-12)
+hide footbox
+autonumber "<b>0."
+actor "User / Approver\n(session owner)" as User
+participant "1.2 Web Dashboard\n(React)" as Dash
+participant "1.4 REST API" as Api
+participant "1.10 Audit & Monitoring\n(audit / risk / findings routers,\nDatabaseStore.verify_audit_chain)" as Audit
+database "1.11 Data Store\n(PostgreSQL)" as DB
+
+User -> Dash : open Sessions view (own key saved in the browser)
+loop every ~5 s
+  Dash -> Api : GET /sessions, /approvals, /risk/{id}, /findings/{id} · I.1, I.2, I.5
+  note right of Api
+    every query filtered to sessions where
+    owner = caller; other sessions → 404,
+    also for admins
+  end note
+  Dash -> Api : GET /audit/{session_id} · I.5
+  Api -> Audit : audit_for_session()
+  Audit -> DB : audit_events ORDER BY sequence
+  Api --> Dash : events (redacted parameters, hashes, decided_by, actor)
+  Dash -> Api : POST /audit/{session_id}/verify · I.5
+  Api -> Audit : verify_audit_chain()
+  Audit -> DB : events + audit_heads
+  loop each event
+    Audit -> Audit : recompute entry_hash = SHA-256(canonical event\n+ previous_hash), timestamps normalized to UTC;\ncheck sequence and previous_hash link
+  end
+  Audit -> Audit : compare last hash and count with audit_heads
+  Api --> Dash : {valid, event_count, verified_hash, errors[]}
+end
+Dash --> User : "Verified" seal or "Not verified" with errors
+note over Dash, DB
+  Tamper-evident, not tamper-proof: someone who can rewrite
+  the whole table and the head can rebuild a valid chain.
+end note
+@enduml

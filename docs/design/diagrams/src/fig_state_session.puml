@@ -1,0 +1,21 @@
+@startuml
+!include style.iuml
+hide empty description
+title Session lifecycle (1.5 Intent & Session Manager · table sessions)
+left to right direction
+[*] --> Active : POST /sessions (user)\nor draft confirmed (user)\n[anchor v1, risk 0,\nowner = that user]
+state Active {
+  state "risk < 70" as Low
+  state "risk ≥ 70" as High : calls that would be ALLOWed escalate:\nSESSION_RISK_REQUIRES_REVIEW
+  [*] --> Low
+  Low --> Low : decision recorded\n[risk + signals < 70]
+  Low --> High : risk + signals (+20 per\nhard block) ≥ 70\n(monotonic, never decreases)
+  High --> High : decision recorded
+}
+Active --> Active : PUT /sessions/{id}/intent\n/ anchor version + 1\n(old tokens stale)
+Active --> Revoked : POST /sessions/{id}/revoke\n(session owner only)
+Active --> Revoked : migration 0008 [session has no owner]\n/ status_reason = LEGACY_UNOWNED_SESSION
+Active --> Revoked : BLOCK count reaches\nmax_blocks_per_session\n/ status_reason = SESSION_TERMINATED_\nREPEATED_BLOCKS
+Revoked : every later call → BLOCK SESSION_NOT_ACTIVE
+Revoked --> [*]
+@enduml

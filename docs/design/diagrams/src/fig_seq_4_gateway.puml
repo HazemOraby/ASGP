@@ -1,0 +1,51 @@
+@startuml
+!include style.iuml
+title MCP gateway call with result scanning (UC-07 Verify Tool Call, UC-10 Scan / Quarantine Untrusted Content)
+hide footbox
+autonumber "<b>0."
+participant "AI Agent: MCP client app\n(Claude Desktop, Cursor)" as Client
+participant "1.1 MCP gateway\n(asgp-gateway, ASGPGateway)" as Gw
+participant "1.1 ToolGuard" as Guard
+participant "1.4 REST API" as Api
+participant "1.7 Verification\nPipeline" as Gov
+participant "1.8 Content\nScanner" as Scan
+participant "Protected Tool:\nupstream MCP server" as Up
+
+== start-up ==
+Client -> Gw : spawn over stdio (asgp-gateway --config gateway.json)
+Gw -> Up : connect (stdio command or URL); tools/list
+Up --> Gw : tools
+Gw -> Gw : build routes (prefix on name clash);\ndrop output_schema when scanning
+opt register_tools = true (admin key)
+  Gw -> Api : POST /tools/register (category, sensitivity, boundary params) · I.4
+end
+Client -> Gw : tools/list
+Gw --> Client : upstream tools (same names)
+== each call ==
+Client -> Gw : tools/call {name, arguments} · I.3
+Gw -> Guard : check(name, arguments)
+Guard -> Api : POST /actions/verify (agent key + intent token)
+Api -> Gov : verify(action)
+Gov --> Guard : decision
+alt ALLOW (or ESCALATE then approved and consumed)
+  Gw -> Up : call_tool(name, arguments) — unchanged · I.7
+  Up --> Gw : CallToolResult
+  opt scan_results = true (default)
+    Gw -> Api : POST /content/ingress (each text block)
+    Api -> Scan : scan_text(content)
+    alt clean
+      Scan --> Gw : disposition = clean
+    else quarantined
+      Scan --> Gw : quarantined (findings)
+      Gw -> Gw : replace text with\n"[ASGP quarantined this tool output: …]"
+    else scanning unavailable
+      Gw -> Gw : replace text with\n"[ASGP withheld this tool output …]"
+    end
+    Gw -> Gw : drop non-text blocks and structured_content
+  end
+  Gw --> Client : result
+else BLOCK / rejected / timeout / RunTerminated
+  Gw --> Client : isError = true, "Blocked by ASGP: <reasons>"
+  note over Up : upstream never called
+end
+@enduml

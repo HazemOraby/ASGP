@@ -1,0 +1,43 @@
+@startuml
+!include style.iuml
+title Deployment — Docker Compose services and local agent / MCP processes, labelled with the Level 1 components
+node "Developer / demo machine" as Machine {
+  node "Web browser" as Browser {
+    artifact "1.2 Web Dashboard «client»\n(React app loaded from the frontend container)" as DashApp
+  }
+  node "Docker Engine (compose.yaml)" as Docker {
+    node "frontend container\n«node:22-alpine · React + Vite»" as Frontend {
+      artifact "dashboard build\n(pnpm preview :4173)" as DashBuild
+    }
+    node "backend container «python:3.13-slim»\n«server» ASGP Backend · 1.3 – 1.10" as Backend {
+      artifact "alembic upgrade head\n(0001–0008), then\nuvicorn app.main:app :8000" as App
+    }
+    node "postgres container «postgres:17-alpine»\n1.11 Data Store" as Postgres {
+      database "asgp DB\n(volume asgp_postgres_data)" as Db
+    }
+    node "ollama container «ollama/ollama»\nLocal LLM (profile: judge, optional)" as Ollama {
+      artifact "qwen2.5:3b\n(volume asgp_ollama_models)" as Model
+    }
+    node "demo-agent container «Dockerfile.demo»\n1.1 Agent Integration (profile: demo, optional)" as Demo {
+      artifact "demo.run_agent" as DemoAgent
+    }
+  }
+  node "Agent process (Python)\nAI Agent: framework agent + 1.1 Agent Integration" as AgentProc {
+    artifact "agent framework +\nasgp_sdk adapter (ToolGuard)" as Sdk
+    artifact "Protected Tool:\nlocal function tools" as LocalTools
+  }
+  node "MCP client process (Claude Desktop / Cursor)\nAI Agent: MCP client app" as Mcp {
+    artifact "1.1 Agent Integration:\nasgp-gateway (child process, stdio)" as Gw
+    artifact "Protected Tool: upstream MCP servers\n(stdio child processes or URL)" as Upstream
+  }
+}
+Browser --> Frontend : HTTP :4173
+DashApp --> Backend : REST /api/v1 :8000\n(X-ASGP-Key: user / admin)\nI.0, I.1, I.2, I.4, I.5
+DemoAgent --> Backend : REST http://backend:8000
+Sdk --> Backend : REST :8000 (agent key +\nintent token) · I.0, I.3
+Sdk --> LocalTools : in-process call · I.7
+Gw --> Backend : REST :8000 (agent key; admin key only\nfor optional tool registration) · I.0, I.3
+Gw --> Upstream : MCP · I.7
+Backend --> Postgres : TCP :5432 (psycopg)
+Backend ..> Ollama : HTTP :11434 /api/chat\n(ASGP_JUDGE=ollama) · I.6
+@enduml

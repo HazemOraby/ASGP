@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2090" height="1130" viewBox="0 0 2090 1130">
+<defs><marker id="arrow-1f2933" markerWidth="10" markerHeight="8" refX="9.2" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,4 L0,8 z" fill="#1f2933"/></marker></defs>
+<rect width="2090" height="1130" fill="#ffffff"/>
+<rect x="910.0" y="50.0" width="250.0" height="930.0" rx="14" fill="#eaf2fb" stroke="#1f4e79" stroke-width="1.8" />
+<path d="M910.0,78.0 L1160.0,78.0" fill="none" stroke="#1f4e79" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="1035.0" y="69.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="13.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f4e79">1.7</text>
+<text x="1035.0" y="525.2" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Verification</text>
+<text x="1035.0" y="542.8" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Pipeline</text>
+<rect x="40.0" y="50.0" width="220.0" height="104.0" rx="14" fill="#eaf2fb" stroke="#1f4e79" stroke-width="1.8" />
+<path d="M40.0,78.0 L260.0,78.0" fill="none" stroke="#1f4e79" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="150.0" y="69.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="13.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f4e79">1.8</text>
+<text x="150.0" y="112.2" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Content</text>
+<text x="150.0" y="129.8" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Scanner</text>
+<rect x="40.0" y="240.0" width="220.0" height="150.0" rx="14" fill="#eaf2fb" stroke="#1f4e79" stroke-width="1.8" />
+<path d="M40.0,268.0 L260.0,268.0" fill="none" stroke="#1f4e79" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="150.0" y="259.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="13.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f4e79">1.5</text>
+<text x="150.0" y="325.2" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Intent &amp; Session</text>
+<text x="150.0" y="342.8" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Manager</text>
+<rect x="40.0" y="460.0" width="220.0" height="370.0" rx="14" fill="#eaf2fb" stroke="#1f4e79" stroke-width="1.8" />
+<path d="M40.0,488.0 L260.0,488.0" fill="none" stroke="#1f4e79" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="150.0" y="479.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="13.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f4e79">1.9</text>
+<text x="150.0" y="655.2" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Registry &amp;</text>
+<text x="150.0" y="672.8" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Policies</text>
+<rect x="1830.0" y="110.0" width="220.0" height="450.0" rx="14" fill="#eaf2fb" stroke="#1f4e79" stroke-width="1.8" />
+<path d="M1830.0,138.0 L2050.0,138.0" fill="none" stroke="#1f4e79" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="1940.0" y="129.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="13.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f4e79">1.10</text>
+<text x="1940.0" y="345.2" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Audit &amp;</text>
+<text x="1940.0" y="362.8" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Monitoring</text>
+<rect x="1830.0" y="610.0" width="220.0" height="170.0" rx="14" fill="#eaf2fb" stroke="#1f4e79" stroke-width="1.8" />
+<path d="M1830.0,638.0 L2050.0,638.0" fill="none" stroke="#1f4e79" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="1940.0" y="629.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="13.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f4e79">1.6</text>
+<text x="1940.0" y="705.2" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Approval</text>
+<text x="1940.0" y="722.8" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Manager</text>
+<rect x="420" y="100" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M720.0,100.0 L420.0,100.0 L420.0,146.0 L720.0,146.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M464.0,100.0 L464.0,146.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="442.0" y="127.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D1</text>
+<text x="474.0" y="127.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">sessions, intent_anchors</text>
+<rect x="420" y="340" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M720.0,340.0 L420.0,340.0 L420.0,386.0 L720.0,386.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M464.0,340.0 L464.0,386.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="442.0" y="367.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D2</text>
+<text x="474.0" y="367.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">intent_drafts</text>
+<rect x="420" y="470" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M720.0,470.0 L420.0,470.0 L420.0,516.0 L720.0,516.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M464.0,470.0 L464.0,516.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="442.0" y="497.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D3</text>
+<text x="474.0" y="497.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">tools</text>
+<rect x="420" y="620" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M720.0,620.0 L420.0,620.0 L420.0,666.0 L720.0,666.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M464.0,620.0 L464.0,666.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="442.0" y="647.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D4</text>
+<text x="474.0" y="647.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">agents</text>
+<rect x="420" y="760" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M720.0,760.0 L420.0,760.0 L420.0,806.0 L720.0,806.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M464.0,760.0 L464.0,806.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="442.0" y="787.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D5</text>
+<text x="474.0" y="787.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">policies</text>
+<rect x="420" y="900" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M720.0,900.0 L420.0,900.0 L420.0,946.0 L720.0,946.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M464.0,900.0 L464.0,946.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="442.0" y="927.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D6</text>
+<text x="474.0" y="927.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">request_nonces</text>
+<rect x="1340" y="130" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M1640.0,130.0 L1340.0,130.0 L1340.0,176.0 L1640.0,176.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M1384.0,130.0 L1384.0,176.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="1362.0" y="157.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D7</text>
+<text x="1394.0" y="157.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">actions, decisions</text>
+<rect x="1340" y="260" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M1640.0,260.0 L1340.0,260.0 L1340.0,306.0 L1640.0,306.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M1384.0,260.0 L1384.0,306.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="1362.0" y="287.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D9</text>
+<text x="1394.0" y="287.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">security_findings, risk_changes</text>
+<rect x="1340" y="390" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M1640.0,390.0 L1340.0,390.0 L1340.0,436.0 L1640.0,436.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M1384.0,390.0 L1384.0,436.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="1362.0" y="417.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D10</text>
+<text x="1394.0" y="417.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">audit_events, audit_heads</text>
+<rect x="1340" y="540" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M1640.0,540.0 L1340.0,540.0 L1340.0,586.0 L1640.0,586.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M1384.0,540.0 L1384.0,586.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<path d="M1347.0,540.0 L1347.0,586.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="1365.0" y="567.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D1</text>
+<text x="1394.0" y="567.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">sessions, intent_anchors</text>
+<rect x="1340" y="690" width="300" height="46" fill="#fff8e6" stroke="none"/>
+<path d="M1640.0,690.0 L1340.0,690.0 L1340.0,736.0 L1640.0,736.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M1384.0,690.0 L1384.0,736.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="1362.0" y="717.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">D8</text>
+<text x="1394.0" y="717.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">approvals</text>
+<path d="M720.0,112.0 L910.0,112.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="760.8" y="92.2" width="108.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="815.0" y="105.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">session + scope</text>
+<path d="M910.0,134.0 L720.0,134.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="755.5" y="138.2" width="119.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="815.0" y="151.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">risk score, revoke</text>
+<path d="M720.0,493.0 L910.0,493.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="800.5" y="473.2" width="29.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="815.0" y="486.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">tool</text>
+<path d="M720.0,632.0 L910.0,632.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="781.8" y="612.2" width="66.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="815.0" y="625.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">agent key</text>
+<path d="M910.0,654.0 L720.0,654.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="768.2" y="658.2" width="93.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="815.0" y="671.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">last sequence</text>
+<path d="M720.0,772.0 L910.0,772.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="769.8" y="752.2" width="90.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="815.0" y="765.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">deny policies</text>
+<path d="M720.0,794.0 L910.0,794.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="768.2" y="799.4" width="93.5" height="34.0" fill="#ffffff" opacity="0.93"/>
+<text x="815.0" y="812.2" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">owner rules,</text>
+<text x="815.0" y="827.8" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">pre-approvals</text>
+<path d="M910.0,912.0 L720.0,912.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="773.7" y="892.2" width="82.6" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="815.0" y="905.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">nonce claim</text>
+<path d="M720.0,934.0 L910.0,934.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="772.0" y="938.2" width="86.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="815.0" y="951.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">replay check</text>
+<path d="M1160.0,142.0 L1340.0,142.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1196.5" y="122.2" width="107.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1250.0" y="135.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">action, decision</text>
+<path d="M1340.0,164.0 L1160.0,164.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1201.8" y="168.2" width="96.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1250.0" y="181.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">recent activity</text>
+<path d="M1160.0,283.0 L1340.0,283.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1180.8" y="263.2" width="138.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1250.0" y="276.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">findings, risk change</text>
+<path d="M1160.0,413.0 L1340.0,413.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1173.2" y="393.2" width="153.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1250.0" y="406.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">audit event, chain head</text>
+<path d="M1160.0,713.0 L1340.0,713.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1193.5" y="693.2" width="113.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1250.0" y="706.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">pending approval</text>
+<path d="M420.0,112.0 L260.0,112.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="291.0" y="92.2" width="98.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="340.0" y="105.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">session exists</text>
+<path d="M260.0,262.0 L450.0,262.0 L450.0,146.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="279.7" y="242.2" width="156.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="357.9" y="255.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">session, anchor version</text>
+<path d="M260.0,284.0 L520.0,284.0 L520.0,146.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="325.7" y="265.2" width="43.6" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="347.6" y="278.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">owner</text>
+<path d="M590.0,146.0 L590.0,308.0 L260.0,308.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="370.5" y="289.2" width="54.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="397.8" y="302.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">session</text>
+<path d="M260.0,352.0 L420.0,352.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="323.2" y="332.2" width="33.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="340.0" y="345.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">draft</text>
+<path d="M420.0,374.0 L260.0,374.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="323.2" y="378.2" width="33.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="340.0" y="391.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">draft</text>
+<path d="M480.0,470.0 L480.0,424.0 L200.0,424.0 L200.0,390.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="323.2" y="404.2" width="81.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="364.0" y="417.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">tool registry</text>
+<path d="M260.0,482.0 L420.0,482.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="293.2" y="462.2" width="93.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="340.0" y="475.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">tool definition</text>
+<path d="M260.0,504.0 L420.0,504.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="293.2" y="508.2" width="93.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="340.0" y="521.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">preapprovable</text>
+<path d="M480.0,516.0 L480.0,552.0 L260.0,552.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="339.0" y="556.2" width="36.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="357.3" y="569.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">tools</text>
+<path d="M260.0,632.0 L420.0,632.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="294.0" y="612.2" width="92.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="340.0" y="625.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">agent identity</text>
+<path d="M420.0,654.0 L260.0,654.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="320.2" y="658.2" width="39.5" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="340.0" y="671.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">agent</text>
+<path d="M480.0,760.0 L480.0,728.0 L260.0,728.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="332.8" y="708.2" width="56.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="360.8" y="721.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">policies</text>
+<path d="M260.0,772.0 L420.0,772.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="318.0" y="752.2" width="44.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="340.0" y="765.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">policy</text>
+<path d="M260.0,796.0 L420.0,796.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="278.4" y="801.4" width="123.1" height="34.0" fill="#ffffff" opacity="0.93"/>
+<text x="340.0" y="814.2" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">owner, expires_at,</text>
+<text x="340.0" y="829.8" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">preapprove</text>
+<path d="M1640.0,153.0 L1830.0,153.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1673.4" y="133.2" width="123.1" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1735.0" y="146.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">decisions, timings</text>
+<path d="M1640.0,283.0 L1830.0,283.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1666.5" y="263.2" width="137.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1735.0" y="276.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">findings, risk history</text>
+<path d="M1640.0,413.0 L1830.0,413.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1672.5" y="393.2" width="125.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1735.0" y="406.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">events, chain head</text>
+<path d="M1640.0,552.0 L1830.0,552.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1686.2" y="532.2" width="97.6" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1735.0" y="545.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">session owner</text>
+<path d="M1640.0,576.0 L1770.0,576.0 L1770.0,640.0 L1830.0,640.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1664.0" y="580.2" width="97.6" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1712.8" y="593.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">session owner</text>
+<path d="M1830.0,702.0 L1640.0,702.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1664.4" y="682.2" width="141.1" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1735.0" y="695.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">resolution, consumed</text>
+<path d="M1640.0,724.0 L1830.0,724.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<rect x="1705.5" y="728.2" width="59.0" height="18.4" fill="#ffffff" opacity="0.93"/>
+<text x="1735.0" y="741.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="middle" fill="#1f2933">approval</text>
+<rect x="1340.0" y="820.0" width="372.0" height="244.0" rx="5" fill="#ffffff" stroke="#b0bec5" stroke-width="1.2" />
+<text x="1354.0" y="842.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="start" fill="#1f2933">Notation (Gane–Sarson)</text>
+<rect x="1354.0" y="858.0" width="74.0" height="46.0" rx="14" fill="#eaf2fb" stroke="#1f4e79" stroke-width="1.8" />
+<path d="M1354.0,886.0 L1428.0,886.0" fill="none" stroke="#1f4e79" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="1391.0" y="877.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="13.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f4e79">n</text>
+<text x="1391.0" y="900.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933"></text>
+<text x="1444.0" y="878.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">Process: transforms data</text>
+<text x="1444.0" y="893.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="10.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#52606d">(numbered after Level 1)</text>
+<rect x="1354" y="916" width="74" height="26" fill="#fff8e6" stroke="none"/>
+<path d="M1428.0,916.0 L1354.0,916.0 L1354.0,942.0 L1428.0,942.0" fill="none" stroke="#1f2933" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M1398.0,916.0 L1398.0,942.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="1376.0" y="933.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933">Dn</text>
+<text x="1408.0" y="933.5" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933"></text>
+<text x="1444.0" y="933.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">Data store (database tables)</text>
+<rect x="1354.0" y="954.0" width="74.0" height="28.0" rx="0" fill="#eef1f4" stroke="#1f2933" stroke-width="1.4" />
+<path d="M1354.0,982.0 L1354.0,954.0 L1428.0,954.0" fill="none" stroke="#1f2933" stroke-width="4.2" stroke-linejoin="round"/>
+<text x="1391.0" y="973.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="14" font-weight="bold" font-style="normal" text-anchor="middle" fill="#1f2933"></text>
+<text x="1444.0" y="972.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">External entity</text>
+<path d="M1354.0,1000.0 L1428.0,1000.0" fill="none" stroke="#1f2933" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-1f2933)"/>
+<text x="1444.0" y="1004.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">Data flow (named)</text>
+<path d="M1360.0,1028.0 L1382.0,1012.0" fill="none" stroke="#1f2933" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="1444.0" y="1026.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" text-anchor="start" fill="#1f2933">Corner / bar mark: duplicate symbol</text>
+<text x="40.0" y="1040.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12" font-weight="normal" font-style="normal" text-anchor="start" fill="#52606d">1.1 Agent Integration and 1.3 Authentication &amp; Roles use no data store: 1.1 keeps its decision cache in memory;</text>
+<text x="40.0" y="1059.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12" font-weight="normal" font-style="normal" text-anchor="start" fill="#52606d">1.3 reads the API keys from configuration (ASGP_API_KEYS).</text>
+<text x="40.0" y="1078.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12" font-weight="normal" font-style="normal" text-anchor="start" fill="#52606d">Store names are the table names in backend/app/db/models.py. D1 is drawn twice (bar mark = duplicate symbol).</text>
+<text x="40.0" y="1097.0" font-family="DejaVu Sans, Verdana, sans-serif" font-size="12" font-weight="normal" font-style="normal" text-anchor="start" fill="#52606d">The evaluation report is written to files (evaluation/latest/*), not to a table.</text>
+</svg>

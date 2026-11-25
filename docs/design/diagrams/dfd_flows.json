@@ -1,0 +1,815 @@
+{
+ "level0": [
+  {
+   "flow": "agent identities",
+   "source": "Administrator",
+   "destination": "0 ASGP",
+   "content": "Tool definitions (sensitivity, category, boundary parameters), agent public keys, global deny policies",
+   "planned": false
+  },
+  {
+   "flow": "evaluation run",
+   "source": "Administrator",
+   "destination": "0 ASGP",
+   "content": "python -m demo.evaluate (95 labelled cases, full and policy-only)",
+   "planned": false
+  },
+  {
+   "flow": "key configuration",
+   "source": "Administrator",
+   "destination": "0 ASGP",
+   "content": "ASGP_API_KEYS: role:name:key entries (configuration, not an API call)",
+   "planned": false
+  },
+  {
+   "flow": "policies (global)",
+   "source": "Administrator",
+   "destination": "0 ASGP",
+   "content": "Tool definitions (sensitivity, category, boundary parameters), agent public keys, global deny policies",
+   "planned": false
+  },
+  {
+   "flow": "tool registrations",
+   "source": "Administrator",
+   "destination": "0 ASGP",
+   "content": "Tool definitions (sensitivity, category, boundary parameters), agent public keys, global deny policies",
+   "planned": false
+  },
+  {
+   "flow": "evaluation report",
+   "source": "0 ASGP",
+   "destination": "Administrator",
+   "content": "results.json, results.csv, REPORT.md; Research view",
+   "planned": false
+  },
+  {
+   "flow": "API key",
+   "source": "AI Agent",
+   "destination": "0 ASGP",
+   "content": "X-ASGP-Key (agent key), sent with every agent request",
+   "planned": false
+  },
+  {
+   "flow": "intent request",
+   "source": "AI Agent",
+   "destination": "0 ASGP",
+   "content": "Intent text, candidate tools, paths, destinations",
+   "planned": false
+  },
+  {
+   "flow": "proposed tool call + token",
+   "source": "AI Agent",
+   "destination": "0 ASGP",
+   "content": "Tool name, arguments, call id and the intent token; fetched text or tool output to scan",
+   "planned": false
+  },
+  {
+   "flow": "untrusted content",
+   "source": "AI Agent",
+   "destination": "0 ASGP",
+   "content": "Tool name, arguments, call id and the intent token; fetched text or tool output to scan",
+   "planned": false
+  },
+  {
+   "flow": "approval status",
+   "source": "0 ASGP",
+   "destination": "AI Agent",
+   "content": "ALLOW / BLOCK / ESCALATE with reason codes (“Blocked by ASGP: …”); the tool output; pending / approved / rejected; clean text or quarantine notice",
+   "planned": false
+  },
+  {
+   "flow": "draft scope",
+   "source": "0 ASGP",
+   "destination": "AI Agent",
+   "content": "The pending draft (summary for the human)",
+   "planned": false
+  },
+  {
+   "flow": "scan result",
+   "source": "0 ASGP",
+   "destination": "AI Agent",
+   "content": "ALLOW / BLOCK / ESCALATE with reason codes (“Blocked by ASGP: …”); the tool output; pending / approved / rejected; clean text or quarantine notice",
+   "planned": false
+  },
+  {
+   "flow": "tool result",
+   "source": "0 ASGP",
+   "destination": "AI Agent",
+   "content": "ALLOW / BLOCK / ESCALATE with reason codes (“Blocked by ASGP: …”); the tool output; pending / approved / rejected; clean text or quarantine notice",
+   "planned": false
+  },
+  {
+   "flow": "verdict + reasons",
+   "source": "0 ASGP",
+   "destination": "AI Agent",
+   "content": "ALLOW / BLOCK / ESCALATE with reason codes (“Blocked by ASGP: …”); the tool output; pending / approved / rejected; clean text or quarantine notice",
+   "planned": false
+  },
+  {
+   "flow": "JSON draft",
+   "source": "Local LLM",
+   "destination": "0 ASGP",
+   "content": "{tools: [...]} — the tool names the task needs",
+   "planned": false
+  },
+  {
+   "flow": "JSON verdict",
+   "source": "Local LLM",
+   "destination": "0 ASGP",
+   "content": "{verdict: allow | block | escalate, reason}",
+   "planned": false
+  },
+  {
+   "flow": "drafter request",
+   "source": "0 ASGP",
+   "destination": "Local LLM",
+   "content": "The user's request and the tool registry",
+   "planned": false
+  },
+  {
+   "flow": "judge request",
+   "source": "0 ASGP",
+   "destination": "Local LLM",
+   "content": "Signed scope, tool metadata, arguments, prior call names and arguments; never untrusted content",
+   "planned": false
+  },
+  {
+   "flow": "tool result",
+   "source": "Protected Tool",
+   "destination": "0 ASGP",
+   "content": "Tool output (untrusted)",
+   "planned": false
+  },
+  {
+   "flow": "allowed tool call",
+   "source": "0 ASGP",
+   "destination": "Protected Tool",
+   "content": "The unchanged call, only after ALLOW or an approved and consumed ESCALATE",
+   "planned": false
+  },
+  {
+   "flow": "API key",
+   "source": "User / Approver",
+   "destination": "0 ASGP",
+   "content": "X-ASGP-Key or Authorization: Bearer (user or admin key)",
+   "planned": false
+  },
+  {
+   "flow": "approval decision",
+   "source": "User / Approver",
+   "destination": "0 ASGP",
+   "content": "approved | rejected for one approval",
+   "planned": false
+  },
+  {
+   "flow": "confirmation / edits",
+   "source": "User / Approver",
+   "destination": "0 ASGP",
+   "content": "Intent text and candidate tools; confirm, edit or reject a draft; create a session directly, update the intent, re-issue the token, revoke",
+   "planned": false
+  },
+  {
+   "flow": "intent request",
+   "source": "User / Approver",
+   "destination": "0 ASGP",
+   "content": "Intent text and candidate tools; confirm, edit or reject a draft; create a session directly, update the intent, re-issue the token, revoke",
+   "planned": false
+  },
+  {
+   "flow": "own policies",
+   "source": "User / Approver",
+   "destination": "0 ASGP",
+   "content": "Per-user deny rules and pre-approvals",
+   "planned": false
+  },
+  {
+   "flow": "session request",
+   "source": "User / Approver",
+   "destination": "0 ASGP",
+   "content": "Intent text and candidate tools; confirm, edit or reject a draft; create a session directly, update the intent, re-issue the token, revoke",
+   "planned": false
+  },
+  {
+   "flow": "approval request",
+   "source": "0 ASGP",
+   "destination": "User / Approver",
+   "content": "Pending approvals: tool, reasons, expiry",
+   "planned": false
+  },
+  {
+   "flow": "audit / risk / findings views",
+   "source": "0 ASGP",
+   "destination": "User / Approver",
+   "content": "Audit events and chain verification result, risk history, findings, aggregate pipeline metrics",
+   "planned": false
+  },
+  {
+   "flow": "draft scope",
+   "source": "0 ASGP",
+   "destination": "User / Approver",
+   "content": "Allowed / forbidden / approval-required tools with reasons; the Ed25519 intent token; session status, risk and anchor version",
+   "planned": false
+  },
+  {
+   "flow": "intent token",
+   "source": "0 ASGP",
+   "destination": "User / Approver",
+   "content": "Allowed / forbidden / approval-required tools with reasons; the Ed25519 intent token; session status, risk and anchor version",
+   "planned": false
+  },
+  {
+   "flow": "registry listing",
+   "source": "0 ASGP",
+   "destination": "User / Approver",
+   "content": "Registered tools, policies, an agent identity (tools are also listed to agents)",
+   "planned": false
+  },
+  {
+   "flow": "session details",
+   "source": "0 ASGP",
+   "destination": "User / Approver",
+   "content": "Allowed / forbidden / approval-required tools with reasons; the Ed25519 intent token; session status, risk and anchor version",
+   "planned": false
+  }
+ ],
+ "level1": [
+  {
+   "id": "X1",
+   "flow": "API key",
+   "source": "User / Approver",
+   "destination": "1.3 Authentication & Roles",
+   "content": "X-ASGP-Key or Authorization: Bearer (user or admin key)",
+   "planned": false
+  },
+  {
+   "id": "X2",
+   "flow": "intent request · confirmation / edits · session request",
+   "source": "User / Approver",
+   "destination": "1.5 Intent & Session Manager",
+   "content": "Intent text and candidate tools; confirm, edit or reject a draft; create a session directly, update the intent, re-issue the token, revoke",
+   "planned": false
+  },
+  {
+   "id": "X3",
+   "flow": "draft scope · intent token · session details",
+   "source": "1.5 Intent & Session Manager",
+   "destination": "User / Approver",
+   "content": "Allowed / forbidden / approval-required tools with reasons; the Ed25519 intent token; session status, risk and anchor version",
+   "planned": false
+  },
+  {
+   "id": "X4",
+   "flow": "approval request",
+   "source": "1.6 Approval Manager",
+   "destination": "User / Approver",
+   "content": "Pending approvals: tool, reasons, expiry",
+   "planned": false
+  },
+  {
+   "id": "X5",
+   "flow": "approval decision",
+   "source": "User / Approver",
+   "destination": "1.6 Approval Manager",
+   "content": "approved | rejected for one approval",
+   "planned": false
+  },
+  {
+   "id": "X6",
+   "flow": "audit / risk / findings views",
+   "source": "1.10 Audit & Monitoring",
+   "destination": "User / Approver",
+   "content": "Audit events and chain verification result, risk history, findings, aggregate pipeline metrics",
+   "planned": false
+  },
+  {
+   "id": "X7",
+   "flow": "own policies",
+   "source": "User / Approver",
+   "destination": "1.9 Registry & Policies",
+   "content": "Per-user deny rules and pre-approvals",
+   "planned": false
+  },
+  {
+   "id": "X8",
+   "flow": "registry listing",
+   "source": "1.9 Registry & Policies",
+   "destination": "User / Approver",
+   "content": "Registered tools, policies, an agent identity (tools are also listed to agents)",
+   "planned": false
+  },
+  {
+   "id": "X9",
+   "flow": "key configuration",
+   "source": "Administrator",
+   "destination": "1.3 Authentication & Roles",
+   "content": "ASGP_API_KEYS: role:name:key entries (configuration, not an API call)",
+   "planned": false
+  },
+  {
+   "id": "X10",
+   "flow": "tool registrations · agent identities · policies (global)",
+   "source": "Administrator",
+   "destination": "1.9 Registry & Policies",
+   "content": "Tool definitions (sensitivity, category, boundary parameters), agent public keys, global deny policies",
+   "planned": false
+  },
+  {
+   "id": "X11",
+   "flow": "evaluation run",
+   "source": "Administrator",
+   "destination": "1.10 Audit & Monitoring",
+   "content": "python -m demo.evaluate (95 labelled cases, full and policy-only)",
+   "planned": false
+  },
+  {
+   "id": "X12",
+   "flow": "evaluation report",
+   "source": "1.10 Audit & Monitoring",
+   "destination": "Administrator",
+   "content": "results.json, results.csv, REPORT.md; Research view",
+   "planned": false
+  },
+  {
+   "id": "X13",
+   "flow": "API key",
+   "source": "AI Agent",
+   "destination": "1.3 Authentication & Roles",
+   "content": "X-ASGP-Key (agent key), sent with every agent request",
+   "planned": false
+  },
+  {
+   "id": "X14",
+   "flow": "intent request",
+   "source": "AI Agent",
+   "destination": "1.5 Intent & Session Manager",
+   "content": "Intent text, candidate tools, paths, destinations",
+   "planned": false
+  },
+  {
+   "id": "X15",
+   "flow": "draft scope",
+   "source": "1.5 Intent & Session Manager",
+   "destination": "AI Agent",
+   "content": "The pending draft (summary for the human)",
+   "planned": false
+  },
+  {
+   "id": "X16",
+   "flow": "proposed tool call + token · untrusted content",
+   "source": "AI Agent",
+   "destination": "1.1 Agent Integration (ToolGuard)",
+   "content": "Tool name, arguments, call id and the intent token; fetched text or tool output to scan",
+   "planned": false
+  },
+  {
+   "id": "X17",
+   "flow": "verdict + reasons · tool result · approval status · scan result",
+   "source": "1.1 Agent Integration (ToolGuard)",
+   "destination": "AI Agent",
+   "content": "ALLOW / BLOCK / ESCALATE with reason codes (“Blocked by ASGP: …”); the tool output; pending / approved / rejected; clean text or quarantine notice",
+   "planned": false
+  },
+  {
+   "id": "X18",
+   "flow": "allowed tool call",
+   "source": "1.1 Agent Integration (ToolGuard)",
+   "destination": "Protected Tool",
+   "content": "The unchanged call, only after ALLOW or an approved and consumed ESCALATE",
+   "planned": false
+  },
+  {
+   "id": "X19",
+   "flow": "tool result",
+   "source": "Protected Tool",
+   "destination": "1.1 Agent Integration (ToolGuard)",
+   "content": "Tool output (untrusted)",
+   "planned": false
+  },
+  {
+   "id": "X20",
+   "flow": "judge request",
+   "source": "1.7 Verification Pipeline",
+   "destination": "Local LLM",
+   "content": "Signed scope, tool metadata, arguments, prior call names and arguments; never untrusted content",
+   "planned": false
+  },
+  {
+   "id": "X21",
+   "flow": "JSON verdict",
+   "source": "Local LLM",
+   "destination": "1.7 Verification Pipeline",
+   "content": "{verdict: allow | block | escalate, reason}",
+   "planned": false
+  },
+  {
+   "id": "X22",
+   "flow": "drafter request",
+   "source": "1.5 Intent & Session Manager",
+   "destination": "Local LLM",
+   "content": "The user's request and the tool registry",
+   "planned": false
+  },
+  {
+   "id": "X23",
+   "flow": "JSON draft",
+   "source": "Local LLM",
+   "destination": "1.5 Intent & Session Manager",
+   "content": "{tools: [...]} — the tool names the task needs",
+   "planned": false
+  },
+  {
+   "id": "P1",
+   "flow": "proposed tool call + token",
+   "source": "1.1 Agent Integration (ToolGuard)",
+   "destination": "1.7 Verification Pipeline",
+   "content": "ActionRequest sent unchanged to POST /actions/verify",
+   "planned": false
+  },
+  {
+   "id": "P2",
+   "flow": "verdict + reasons",
+   "source": "1.7 Verification Pipeline",
+   "destination": "1.1 Agent Integration (ToolGuard)",
+   "content": "ActionVerification: outcome, reason codes, approval id, decided_by",
+   "planned": false
+  },
+  {
+   "id": "P3",
+   "flow": "approval consume",
+   "source": "1.1 Agent Integration (ToolGuard)",
+   "destination": "1.6 Approval Manager",
+   "content": "approval id + action id (POST /approvals/{id}/consume)",
+   "planned": false
+  },
+  {
+   "id": "P4",
+   "flow": "approval status",
+   "source": "1.6 Approval Manager",
+   "destination": "1.1 Agent Integration (ToolGuard)",
+   "content": "pending | approved | rejected | expired | consumed",
+   "planned": false
+  },
+  {
+   "id": "P5",
+   "flow": "untrusted content",
+   "source": "1.1 Agent Integration (ToolGuard)",
+   "destination": "1.8 Content Scanner",
+   "content": "Text to scan (POST /content/ingress)",
+   "planned": false
+  },
+  {
+   "id": "P6",
+   "flow": "scan result",
+   "source": "1.8 Content Scanner",
+   "destination": "1.1 Agent Integration (ToolGuard)",
+   "content": "clean + safe content, or quarantined + findings",
+   "planned": false
+  },
+  {
+   "id": "P7",
+   "flow": "call arguments",
+   "source": "1.7 Verification Pipeline",
+   "destination": "1.8 Content Scanner",
+   "content": "String values of the proposed call's arguments",
+   "planned": false
+  },
+  {
+   "id": "P8",
+   "flow": "injection findings",
+   "source": "1.8 Content Scanner",
+   "destination": "1.7 Verification Pipeline",
+   "content": "Prompt-injection findings with risk deltas",
+   "planned": false
+  },
+  {
+   "id": "P9",
+   "flow": "intent token",
+   "source": "1.7 Verification Pipeline",
+   "destination": "1.5 Intent & Session Manager",
+   "content": "The token sent with the call, plus the session",
+   "planned": false
+  },
+  {
+   "id": "P10",
+   "flow": "token check",
+   "source": "1.5 Intent & Session Manager",
+   "destination": "1.7 Verification Pipeline",
+   "content": "INTENT_TOKEN_VALID or an INTENT_TOKEN_* failure code",
+   "planned": false
+  },
+  {
+   "id": "P11",
+   "flow": "labelled cases",
+   "source": "1.10 Audit & Monitoring",
+   "destination": "1.7 Verification Pipeline",
+   "content": "Evaluation scenarios as proposed tool calls",
+   "planned": false
+  },
+  {
+   "id": "P12",
+   "flow": "verdicts",
+   "source": "1.7 Verification Pipeline",
+   "destination": "1.10 Audit & Monitoring",
+   "content": "Decisions for the labelled cases",
+   "planned": false
+  },
+  {
+   "id": "P13",
+   "flow": "principal + role",
+   "source": "1.3 Authentication & Roles",
+   "destination": "1.5 Intent & Session Manager, 1.6 Approval Manager, 1.7 Verification Pipeline, 1.8 Content Scanner, 1.9 Registry & Policies, 1.10 Audit & Monitoring",
+   "content": "Authenticated caller name and role (one flow, forked to every server process)",
+   "planned": false
+  }
+ ],
+ "stores": [
+  {
+   "id": "S1",
+   "flow": "session, anchor version",
+   "source": "1.5 Intent & Session Manager",
+   "destination": "D1 sessions, intent_anchors",
+   "content": "New session and anchor v1; later anchor versions; revoke",
+   "planned": false
+  },
+  {
+   "id": "S1b",
+   "flow": "owner",
+   "source": "1.5 Intent & Session Manager",
+   "destination": "D1 sessions, intent_anchors",
+   "content": "sessions.owner — the creating / confirming user",
+   "planned": false
+  },
+  {
+   "id": "S2",
+   "flow": "session",
+   "source": "D1 sessions, intent_anchors",
+   "destination": "1.5 Intent & Session Manager",
+   "content": "Session with its latest anchor",
+   "planned": false
+  },
+  {
+   "id": "S3",
+   "flow": "draft",
+   "source": "1.5 Intent & Session Manager",
+   "destination": "D2 intent_drafts",
+   "content": "New draft; confirmed / rejected / expired status; session link",
+   "planned": false
+  },
+  {
+   "id": "S4",
+   "flow": "draft",
+   "source": "D2 intent_drafts",
+   "destination": "1.5 Intent & Session Manager",
+   "content": "Pending draft",
+   "planned": false
+  },
+  {
+   "id": "S5",
+   "flow": "tool registry",
+   "source": "D3 tools",
+   "destination": "1.5 Intent & Session Manager",
+   "content": "Tool definitions for the scope drafter",
+   "planned": false
+  },
+  {
+   "id": "S6",
+   "flow": "tool definition",
+   "source": "1.9 Registry & Policies",
+   "destination": "D3 tools",
+   "content": "Register or update a tool",
+   "planned": false
+  },
+  {
+   "id": "S6b",
+   "flow": "preapprovable",
+   "source": "1.9 Registry & Policies",
+   "destination": "D3 tools",
+   "content": "tools.preapprovable flag (administrator only)",
+   "planned": false
+  },
+  {
+   "id": "S7",
+   "flow": "tools",
+   "source": "D3 tools",
+   "destination": "1.9 Registry & Policies",
+   "content": "Tool list",
+   "planned": false
+  },
+  {
+   "id": "S8",
+   "flow": "agent identity",
+   "source": "1.9 Registry & Policies",
+   "destination": "D4 agents",
+   "content": "Agent name, public key, status",
+   "planned": false
+  },
+  {
+   "id": "S9",
+   "flow": "agent",
+   "source": "D4 agents",
+   "destination": "1.9 Registry & Policies",
+   "content": "Agent identity",
+   "planned": false
+  },
+  {
+   "id": "S10",
+   "flow": "policy",
+   "source": "1.9 Registry & Policies",
+   "destination": "D5 policies",
+   "content": "Global deny policy",
+   "planned": false
+  },
+  {
+   "id": "S10b",
+   "flow": "owner, expires_at, preapprove",
+   "source": "1.9 Registry & Policies",
+   "destination": "D5 policies",
+   "content": "Per-user deny rules and pre-approvals",
+   "planned": false
+  },
+  {
+   "id": "S11",
+   "flow": "policies",
+   "source": "D5 policies",
+   "destination": "1.9 Registry & Policies",
+   "content": "Policy list",
+   "planned": false
+  },
+  {
+   "id": "S12",
+   "flow": "session + scope",
+   "source": "D1 sessions, intent_anchors",
+   "destination": "1.7 Verification Pipeline",
+   "content": "Status, risk score, allowed / forbidden tools, paths, destinations, anchor hash",
+   "planned": false
+  },
+  {
+   "id": "S13",
+   "flow": "risk score, revoke",
+   "source": "1.7 Verification Pipeline",
+   "destination": "D1 sessions, intent_anchors",
+   "content": "New session risk; revoke at the block limit",
+   "planned": false
+  },
+  {
+   "id": "S14",
+   "flow": "tool",
+   "source": "D3 tools",
+   "destination": "1.7 Verification Pipeline",
+   "content": "Sensitivity, category, boundary parameters, signature flag",
+   "planned": false
+  },
+  {
+   "id": "S15",
+   "flow": "agent key",
+   "source": "D4 agents",
+   "destination": "1.7 Verification Pipeline",
+   "content": "Public key and status for signed requests",
+   "planned": false
+  },
+  {
+   "id": "S16",
+   "flow": "last sequence",
+   "source": "1.7 Verification Pipeline",
+   "destination": "D4 agents",
+   "content": "Sequence number of the accepted signed request",
+   "planned": false
+  },
+  {
+   "id": "S17",
+   "flow": "deny policies",
+   "source": "D5 policies",
+   "destination": "1.7 Verification Pipeline",
+   "content": "Enabled deny policies",
+   "planned": false
+  },
+  {
+   "id": "S17b",
+   "flow": "owner rules, pre-approvals",
+   "source": "D5 policies",
+   "destination": "1.7 Verification Pipeline",
+   "content": "The session owner's deny rules and pre-approvals",
+   "planned": false
+  },
+  {
+   "id": "S18",
+   "flow": "nonce claim",
+   "source": "1.7 Verification Pipeline",
+   "destination": "D6 request_nonces",
+   "content": "agent id + nonce (unique)",
+   "planned": false
+  },
+  {
+   "id": "S19",
+   "flow": "replay check",
+   "source": "D6 request_nonces",
+   "destination": "1.7 Verification Pipeline",
+   "content": "Duplicate nonce → REPLAY_DETECTED",
+   "planned": false
+  },
+  {
+   "id": "S20",
+   "flow": "action, decision",
+   "source": "1.7 Verification Pipeline",
+   "destination": "D7 actions, decisions",
+   "content": "Redacted action and its decision",
+   "planned": false
+  },
+  {
+   "id": "S21",
+   "flow": "recent activity",
+   "source": "D7 actions, decisions",
+   "destination": "1.7 Verification Pipeline",
+   "content": "Recent calls and outcomes; block count",
+   "planned": false
+  },
+  {
+   "id": "S22",
+   "flow": "pending approval",
+   "source": "1.7 Verification Pipeline",
+   "destination": "D8 approvals",
+   "content": "Created on ESCALATE, bound to the action digest, with expiry",
+   "planned": false
+  },
+  {
+   "id": "S23",
+   "flow": "findings, risk change",
+   "source": "1.7 Verification Pipeline",
+   "destination": "D9 security_findings, risk_changes",
+   "content": "Security findings and the risk change of this decision",
+   "planned": false
+  },
+  {
+   "id": "S24",
+   "flow": "audit event, chain head",
+   "source": "1.7 Verification Pipeline",
+   "destination": "D10 audit_events, audit_heads",
+   "content": "Hash-chained event and the new head",
+   "planned": false
+  },
+  {
+   "id": "S25",
+   "flow": "resolution, consumed",
+   "source": "1.6 Approval Manager",
+   "destination": "D8 approvals",
+   "content": "approved / rejected, resolved_by; consumed; expired",
+   "planned": false
+  },
+  {
+   "id": "S26",
+   "flow": "approval",
+   "source": "D8 approvals",
+   "destination": "1.6 Approval Manager",
+   "content": "Approval record",
+   "planned": false
+  },
+  {
+   "id": "S27",
+   "flow": "decisions, timings",
+   "source": "D7 actions, decisions",
+   "destination": "1.10 Audit & Monitoring",
+   "content": "Outcomes and stage timings for pipeline metrics",
+   "planned": false
+  },
+  {
+   "id": "S28",
+   "flow": "findings, risk history",
+   "source": "D9 security_findings, risk_changes",
+   "destination": "1.10 Audit & Monitoring",
+   "content": "Per-session findings and risk changes",
+   "planned": false
+  },
+  {
+   "id": "S29",
+   "flow": "events, chain head",
+   "source": "D10 audit_events, audit_heads",
+   "destination": "1.10 Audit & Monitoring",
+   "content": "Events to list and verify",
+   "planned": false
+  },
+  {
+   "id": "S30",
+   "flow": "session exists",
+   "source": "D1 sessions, intent_anchors",
+   "destination": "1.8 Content Scanner",
+   "content": "Content ingress refuses unknown sessions (404)",
+   "planned": false
+  },
+  {
+   "id": "S31",
+   "flow": "session owner",
+   "source": "D1 sessions, intent_anchors",
+   "destination": "1.6 Approval Manager",
+   "content": "Owner check for approvals",
+   "planned": false
+  },
+  {
+   "id": "S32",
+   "flow": "session owner",
+   "source": "D1 sessions, intent_anchors",
+   "destination": "1.10 Audit & Monitoring",
+   "content": "Owner check for audit, risk and findings",
+   "planned": false
+  }
+ ]
+}

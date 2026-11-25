@@ -1,0 +1,21 @@
+@startuml
+!include style.iuml
+hide empty description
+title Approval lifecycle — owner resolves (1.6 Approval Manager · table approvals)
+left to right direction
+[*] --> Pending : decision = ESCALATE\n/ bind action digest,\nset expires_at
+Pending --> Approved : resolve(approved)\n[session owner, before expiry]\n/ resolved_by, resolved_at
+Pending --> Rejected : resolve(rejected)\n[session owner]
+Pending --> Expired : read after expires_at
+Approved --> Consumed : consume(action_id)\n[agent key, same action_id,\nbefore expires_at]\n/ tool runs once
+Approved --> Expired : expires_at passes\nbefore consume
+Consumed --> [*]
+Rejected --> [*]
+Expired --> [*]
+note bottom of Approved
+  An approval that is not used by expires_at expires,
+  whether it is still pending or already approved, and
+  consume refuses it (409). This closes the open point
+  of version 3. Rejected, consumed and expired are final.
+end note
+@enduml

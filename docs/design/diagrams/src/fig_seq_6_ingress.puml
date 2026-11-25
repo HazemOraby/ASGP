@@ -1,0 +1,36 @@
+@startuml
+!include style.iuml
+title Untrusted content ingress (UC-10 Scan / Quarantine Untrusted Content)
+hide footbox
+autonumber "<b>0."
+participant "AI Agent" as Agent
+participant "1.1 Agent Integration\n(guard_content /\nToolGuard.scan_result)" as Sdk
+participant "1.4 REST API\n/content/ingress" as Api
+participant "1.8 Content Scanner\n(InjectionDetector)" as Scan
+database "1.11 Data Store" as DB
+participant "LLM context\n(model input)" as Ctx
+
+Agent -> Sdk : fetched e-mail / web page / file / tool output
+Sdk -> Api : POST {session_id, content (≤ 100 000 chars), source} · I.3
+Api -> DB : session must exist (404 otherwise)
+Api -> Scan : scan_text(content)
+Scan --> Api : findings (INSTRUCTION_OVERRIDE, AUTHORITY_IMPERSONATION,\nDATA_EXFILTRATION_INSTRUCTION, HIDDEN_ACTION_REQUEST,\nLONG_ENCODED_PAYLOAD) + max confidence
+alt no suspicious pattern
+  Api --> Sdk : disposition = clean, safe_content
+  Sdk -> Ctx : original text
+else suspicious
+  Api --> Sdk : disposition = quarantined, safe_content = null
+  alt guard_content()
+    Sdk -> Agent : raise ContentQuarantined(codes)
+  else ToolGuard.scan_result()
+    Sdk -> Ctx : "[ASGP quarantined this tool output: <codes>]"
+  end
+else server error (scan_result)
+  Sdk -> Ctx : "[ASGP withheld this tool output: content scanning unavailable]"
+end
+note over Sdk, Ctx
+  Fail closed: unscanned text never reaches the model.
+  Known limitation: benign quotes of attack phrases are quarantined too,
+  and instructions that match none of the five patterns pass as clean.
+end note
+@enduml
