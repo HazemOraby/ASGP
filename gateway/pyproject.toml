@@ -14,6 +14,9 @@ dependencies = [
     "pydantic>=2.10,<3",
 ]
 
+[project.scripts]
+asgp-gateway = "asgp_gateway.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["asgp_gateway*"]

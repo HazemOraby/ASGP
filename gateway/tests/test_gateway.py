@@ -1,17 +1,20 @@
 """Branch Phase 4: MCP gateway in front of real (in-memory) MCP servers, real ASGP pipeline."""
 
+import json
 from pathlib import Path
 
 import anyio
 import httpx
 import mcp_types as types
 import pytest
+from asgp_gateway.cli import build_guard, register_tools
+from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway
 from asgp_sdk import ToolGuard
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
-from tests_support.harness import ADMIN, USER, InProcessClient, gateway, h, resolve
+from tests_support.harness import ADMIN, AGENT, USER, InProcessClient, gateway, h, resolve
 
 
 class Upstream:
@@ -199,3 +202,64 @@ def test_gateway_prefixes_clashing_tool_names(tmp_path: Path) -> None:
     assert {"work__read_email", "personal__read_email"} <= names
     assert personal.calls == ["read_email"] and work.calls == []
     assert not result.is_error
+
+
+def test_config_validation_and_tool_registration(tmp_path: Path, monkeypatch) -> None:
+    with pytest.raises(ValueError):
+        GatewayConfig.model_validate({"upstreams": [{"name": "x"}]})
+    with pytest.raises(ValueError):
+        GatewayConfig.model_validate(
+            {"upstreams": [{"name": "a", "url": "http://a"}, {"name": "a", "url": "http://b"}]}
+        )
+    path = tmp_path / "gateway.json"
+    path.write_text(
+        json.dumps(
+            {
+                "asgp": {"base_url": "http://asgp.test"},
+                "upstreams": [{"name": "mail", "command": "python", "args": ["server.py"]}],
+                "register_tools": True,
+                "tools": {"send_email": {"sensitivity": "high", "category": "external"}},
+            }
+        )
+    )
+    config = GatewayConfig.load(path)
+    with pytest.raises(SystemExit):
+        build_guard(config)  # no agent key in the environment
+    monkeypatch.setenv("ASGP_AGENT_KEY", AGENT)
+    monkeypatch.setenv("ASGP_SESSION_ID", "00000000-0000-0000-0000-000000000003")
+    monkeypatch.setenv("ASGP_INTENT_TOKEN", "v1.token.sig")
+    guard = build_guard(config)
+    assert guard.intent_token == "v1.token.sig" and guard.content_guard is not None
+
+    upstream = Upstream()
+    with gateway(tmp_path) as client:
+
+        def post(url, json, headers, timeout):
+            return client.post(url.replace("http://asgp.test", ""), json=json, headers=headers)
+
+        monkeypatch.setattr(httpx, "post", post)
+        monkeypatch.setenv("ASGP_ADMIN_KEY", ADMIN)
+
+        async def discover():
+            async with Client(upstream.server) as up:
+                gw = ASGPGateway(guard, {"mail": up})
+                await gw.discover()
+                return gw
+
+        gw = anyio.run(discover)
+        registered = register_tools(config, gw)
+        tools = client.get("/api/v1/tools", headers=h(USER)).json()
+
+    assert registered == ["send_email"]  # only explicitly configured tools are registered
+    assert tools == [
+        {
+            "name": "send_email",
+            "description": "Send an email.",
+            "sensitivity": "high",
+            "requires_signature": False,
+            "category": "external",
+            "path_parameters": None,
+            "destination_parameters": None,
+            "preapprovable": False,  # design v4: never set by the gateway
+        }
+    ]
