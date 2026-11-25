@@ -2,7 +2,7 @@ import os
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class Settings(BaseModel):
@@ -16,11 +16,20 @@ class Settings(BaseModel):
         "http://localhost:4173",
         "http://127.0.0.1:4173",
     )
+    # Authentication (Phase 1.1)
+    auth_mode: Literal["required", "disabled"] = "required"
+    api_keys: str = ""
 
     @field_validator("api_prefix")
     @classmethod
     def normalize_api_prefix(cls, value: str) -> str:
         return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def production_requires_auth(self) -> "Settings":
+        if self.environment == "production" and self.auth_mode == "disabled":
+            raise ValueError("ASGP_AUTH_MODE=disabled is not allowed in production")
+        return self
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -41,6 +50,8 @@ class Settings(BaseModel):
                 ).split(",")
                 if origin.strip()
             ),
+            auth_mode=os.getenv("ASGP_AUTH_MODE", "required").lower(),
+            api_keys=os.getenv("ASGP_API_KEYS", ""),
         )
 
 

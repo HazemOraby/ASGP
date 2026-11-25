@@ -20,6 +20,8 @@ services:
     environment:
       ASGP_DATABASE_URL: postgresql+psycopg://asgp:change-me@postgres:5432/asgp
       ASGP_ALLOWED_ORIGINS: http://localhost:4173,http://127.0.0.1:4173
+      # Development keys only. Replace for any shared environment (role:name:key).
+      ASGP_API_KEYS: ${ASGP_API_KEYS:-admin:ops:dev-admin-key-change-me,user:reviewer:dev-user-key-change-me,agent:demo-agent:dev-agent-key-change-me}
     ports:
       - "8000:8000"
     depends_on:
@@ -40,6 +42,10 @@ services:
       dockerfile: Dockerfile.demo
     depends_on:
       - backend
+    environment:
+      ASGP_DEMO_ADMIN_KEY: dev-admin-key-change-me
+      ASGP_DEMO_USER_KEY: dev-user-key-change-me
+      ASGP_DEMO_AGENT_KEY: dev-agent-key-change-me
     command: ["python", "-m", "demo.run_agent", "--base-url", "http://backend:8000"]
 
 volumes:

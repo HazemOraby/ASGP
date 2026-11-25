@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from app.api.dependencies import get_container
+from app.core.auth import AgentCaller
 from app.domain.actions import ActionRequest, ActionVerification
 from app.services.container import ServiceContainer
 
@@ -11,5 +12,7 @@ Services = Annotated[ServiceContainer, Depends(get_container)]
 
 
 @router.post("/verify", response_model=ActionVerification)
-async def verify_action(action: ActionRequest, services: Services) -> ActionVerification:
+async def verify_action(
+    action: ActionRequest, services: Services, _: AgentCaller
+) -> ActionVerification:
     return services.governance.verify(action)
