@@ -23,6 +23,7 @@ from app.core.logging import configure_logging
 from app.services.ai import AIProvider
 from app.services.container import PipelineOptions, build_container
 from app.services.intent import ScopeDrafter
+from app.services.judge import Judge
 
 
 @asynccontextmanager
@@ -42,6 +43,7 @@ def create_app(
     api_keys: str | None = None,
     max_blocks_per_session: int | None = None,
     pipeline: PipelineOptions | None = None,
+    judge: Judge | None = None,
     drafter: ScopeDrafter | None = None,
 ) -> FastAPI:
     settings = get_settings()
@@ -74,10 +76,17 @@ def create_app(
         max_blocks_per_session=max_blocks_per_session or settings.max_blocks_per_session,
         options=pipeline
         or PipelineOptions(
+            alignment_provider=settings.alignment_provider,
+            embedding_model=settings.embedding_model,
+            judge=settings.judge,
+            ollama_url=settings.ollama_url,
+            judge_model=settings.judge_model,
+            judge_timeout_seconds=settings.judge_timeout_seconds,
             require_intent_token=settings.require_intent_token,
             intent_signing_key=settings.intent_signing_key,
             intent_token_ttl_seconds=settings.intent_token_ttl_seconds,
         ),
+        judge=judge,
         drafter=drafter,
     )
     application.state.auth = auth
