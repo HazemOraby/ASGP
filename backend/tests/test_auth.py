@@ -153,14 +153,15 @@ def test_agent_cannot_change_scope_or_administer() -> None:
             json={"session_id": session_id, "tool_name": "send_report", "parameters": {}},
             headers=h(USER),
         )
-        agent_reads_own_session = client.get(f"/api/v1/sessions/{session_id}", headers=h(AGENT))
+        agent_reads_session = client.get(f"/api/v1/sessions/{session_id}", headers=h(AGENT))
 
     assert {name: response.status_code for name, response in attempts.items()} == {
         name: 403 for name in attempts
     }
     assert user_register.status_code == 403  # tool registry is admin-only
     assert user_verify.status_code == 403  # humans do not submit tool calls
-    assert agent_reads_own_session.status_code == 200
+    # Design v4 (FR-3.3): a session is viewed only by its owner, so agent keys are refused.
+    assert agent_reads_session.status_code == 403
 
 
 def test_disabled_auth_is_refused_in_production() -> None:

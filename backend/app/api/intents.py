@@ -1,10 +1,9 @@
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ValidationError
 
-from app.api.dependencies import get_container
+from app.api.dependencies import OwnedSession, Services
 from app.core.auth import AgentOrUser, HumanUser
 from app.domain.intents import (
     ConfirmedIntent,
@@ -13,11 +12,9 @@ from app.domain.intents import (
     IntentDraftCreate,
     IntentToken,
 )
-from app.services.container import ServiceContainer
 from app.services.intent_service import DraftNotFound
 
 router = APIRouter(prefix="/intents", tags=["intents"])
-Services = Annotated[ServiceContainer, Depends(get_container)]
 
 
 class PublicKey(BaseModel):
@@ -68,11 +65,8 @@ def reject_draft(draft_id: UUID, services: Services, principal: HumanUser) -> In
 
 
 @router.post("/sessions/{session_id}/token", response_model=IntentToken)
-def issue_token(session_id: UUID, services: Services, _: HumanUser) -> IntentToken:
-    """Re-issue a token for the session's current anchor (e.g. after an intent update)."""
-    session = services.store.get_session(session_id)
-    if session is None:
-        raise HTTPException(status_code=404, detail="Session not found")
+def issue_token(session: OwnedSession, services: Services) -> IntentToken:
+    """Re-issue a token for the session's current anchor (owner only, FR-2.7)."""
     return services.intent_tokens.issue(session)
 
 
