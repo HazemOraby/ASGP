@@ -81,7 +81,9 @@ def test_only_administrators_can_set_the_flag(client: TestClient) -> None:
 def test_model_rule_and_high_sensitivity_boundary() -> None:
     # High sensitivity is allowed to carry the flag; critical is not.
     assert ToolDefinition(
-        name="send_email", category=ToolCategory.EXTERNAL, sensitivity=ToolSensitivity.HIGH,
+        name="send_email",
+        category=ToolCategory.EXTERNAL,
+        sensitivity=ToolSensitivity.HIGH,
         preapprovable=True,
     ).preapprovable
     with pytest.raises(ValidationError):

@@ -9,8 +9,7 @@ AGENT = "agent-key-0123456789abcdef"
 # A human key whose *name* is the one the auth-disabled mode uses internally.
 LOOKALIKE = "lookalike-key-0123456789abc"
 KEYS = (
-    f"admin:ops:{ADMIN},user:alice:{USER},agent:test-agent:{AGENT},"
-    f"admin:auth-disabled:{LOOKALIKE}"
+    f"admin:ops:{ADMIN},user:alice:{USER},agent:test-agent:{AGENT},admin:auth-disabled:{LOOKALIKE}"
 )
 API = "/api/v1"
 
