@@ -10,6 +10,7 @@ from app.services.ai import IntentAlignmentService
 from app.services.behavior import BehavioralAnalyzer
 from app.services.crypto import RequestCryptoVerifier
 from app.services.injection import InjectionDetector
+from app.services.intent_tokens import IntentTokenService
 from app.services.policy import PermissionPolicy
 from app.services.risk import RiskAssessment, RiskEngine
 from app.services.store import DatabaseStore
@@ -21,8 +22,9 @@ TERMINATION_REASON = "SESSION_TERMINATED_REPEATED_BLOCKS"
 class GovernanceService:
     """Orchestrates the verification pipeline for one proposed tool call.
 
-    Order: session → tool registry → request signature → rules (scope, boundaries, policies)
-    → signals (alignment, injection, behavior) → risk score → floors (high impact, session).
+    Order: session → signed intent token → tool registry → request signature → rules (scope,
+    boundaries, policies) → signals (alignment, injection, behavior) → risk score → floors
+    (high impact, session) → human approval (ESCALATE).
     Hard-rule failures BLOCK and nothing later can override them.
     """
 
@@ -38,6 +40,8 @@ class GovernanceService:
         approval_ttl_seconds: int,
         *,
         max_blocks_per_session: int = 5,
+        intent_tokens: IntentTokenService | None = None,
+        require_intent_token: bool = False,
     ) -> None:
         self.store = store
         self.policy = policy
@@ -48,6 +52,8 @@ class GovernanceService:
         self.behavior = behavior
         self.approval_ttl_seconds = approval_ttl_seconds
         self.max_blocks_per_session = max_blocks_per_session
+        self.intent_tokens = intent_tokens
+        self.require_intent_token = require_intent_token
 
     def verify(self, action: ActionRequest, *, actor: str | None = None) -> ActionVerification:
         timer = PipelineTimer()
@@ -57,6 +63,21 @@ class GovernanceService:
             return self._hard_block(action, None, "UNKNOWN_SESSION", timer, actor)
         if session.status is not SessionStatus.ACTIVE:
             return self._hard_block(action, session, "SESSION_NOT_ACTIVE", timer, actor)
+        needs_token = (
+            session.requires_intent_token
+            or self.require_intent_token
+            or action.intent_token is not None
+        )
+        if needs_token:
+            with timer.stage("intent_token"):
+                check = (
+                    self.intent_tokens.verify(action.intent_token, session)
+                    if self.intent_tokens is not None
+                    else None
+                )
+            if check is None or not check.valid:
+                code = check.code if check else "INTENT_TOKEN_UNVERIFIABLE"
+                return self._hard_block(action, session, code, timer, actor)
         with timer.stage("tool_registry"):
             tool = self.store.get_tool(action.tool_name)
         if tool is None:
@@ -90,16 +111,16 @@ class GovernanceService:
                 signal_delta=sum(finding.risk_delta for finding in findings),
                 signal_reasons=tuple(finding.code for finding in findings),
             )
-        reason_code = (
-            policy_result.code
+        reason_codes = (
+            (policy_result.code,)
             if assessment.outcome is DecisionType.ALLOW
-            else assessment.reason_code
+            else (assessment.reason_code,)
         )
         return self._record(
             action,
             session,
             assessment,
-            (reason_code,),
+            reason_codes,
             intent_alignment=alignment_score,
             findings=findings,
             timer=timer,
