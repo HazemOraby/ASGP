@@ -4,6 +4,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+AlignmentProviderName = Literal["lexical", "hashing", "sentence-transformers"]
+JudgeName = Literal["none", "ollama"]
+
 
 class Settings(BaseModel):
     environment: Literal["development", "test", "production"] = "development"
@@ -21,7 +24,13 @@ class Settings(BaseModel):
     api_keys: str = ""
     # Risk / run termination (Phase 1.3)
     max_blocks_per_session: int = Field(default=5, ge=1, le=1000)
-    # Signed intent tokens (Phase 2)
+    # Hybrid pipeline (Phase 2)
+    alignment_provider: AlignmentProviderName = "lexical"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    judge: JudgeName = "none"
+    ollama_url: str = "http://127.0.0.1:11434"
+    judge_model: str = "qwen2.5:3b"
+    judge_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
     require_intent_token: bool = False
     intent_signing_key: str = ""
     intent_token_ttl_seconds: int = Field(default=3600, ge=60, le=7 * 24 * 3600)
@@ -60,6 +69,14 @@ class Settings(BaseModel):
             auth_mode=env("ASGP_AUTH_MODE", "required").lower(),
             api_keys=env("ASGP_API_KEYS", ""),
             max_blocks_per_session=int(env("ASGP_MAX_BLOCKS_PER_SESSION", "5")),
+            alignment_provider=env("ASGP_ALIGNMENT_PROVIDER", "lexical").lower(),
+            embedding_model=env(
+                "ASGP_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
+            ),
+            judge=env("ASGP_JUDGE", "none").lower(),
+            ollama_url=env("ASGP_OLLAMA_URL", "http://127.0.0.1:11434"),
+            judge_model=env("ASGP_JUDGE_MODEL", "qwen2.5:3b"),
+            judge_timeout_seconds=float(env("ASGP_JUDGE_TIMEOUT_SECONDS", "10")),
             require_intent_token=env("ASGP_REQUIRE_INTENT_TOKEN", "false").lower()
             in {"1", "true", "yes"},
             intent_signing_key=env("ASGP_INTENT_SIGNING_KEY", ""),
