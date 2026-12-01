@@ -135,7 +135,30 @@ def require_roles(*roles: Role) -> Callable[[Principal], Principal]:
     return dependency
 
 
+def require_agent(
+    request: Request,
+    principal: Annotated[Principal, Depends(current_principal)],
+) -> Principal:
+    """Agent-only endpoints (verify, consume): every human key is refused (FR-1.4, NFR-04).
+
+    Unlike ``require_roles`` there is no administrator pass-through: a person must not be able
+    to submit a tool call or consume an approval, whatever their role.
+
+    One exception: the built-in principal of ``auth_mode=disabled``. That mode has no keys at
+    all, is for development and tests only, and is refused in production by ``Settings``.
+    """
+    if principal.role is Role.AGENT:
+        return principal
+    config: AuthConfig = request.app.state.auth
+    if config.mode == "disabled" and principal is DEV_PRINCIPAL:
+        return principal
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=f"Role '{principal.role.value}' may not perform this operation: agent keys only",
+    )
+
+
 AdminOnly = Annotated[Principal, Depends(require_roles(Role.ADMIN))]
 HumanUser = Annotated[Principal, Depends(require_roles(Role.USER))]
-AgentCaller = Annotated[Principal, Depends(require_roles(Role.AGENT))]
+AgentOnly = Annotated[Principal, Depends(require_agent)]
 AgentOrUser = Annotated[Principal, Depends(require_roles(Role.AGENT, Role.USER))]

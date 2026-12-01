@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 
 from app.api.dependencies import OwnedApproval, Services, is_owner
-from app.core.auth import AgentCaller, AgentOrUser, HumanUser, Role
+from app.core.auth import AgentOnly, AgentOrUser, HumanUser, Role
 from app.domain.approvals import Approval, ApprovalConsume, ApprovalResolve
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
@@ -47,7 +47,7 @@ async def resolve_approval(
 
 @router.post("/{approval_id}/consume", response_model=Approval)
 async def consume_approval(
-    approval_id: UUID, request: ApprovalConsume, services: Services, _: AgentCaller
+    approval_id: UUID, request: ApprovalConsume, services: Services, _: AgentOnly
 ) -> Approval:
     try:
         return services.store.consume_approval(approval_id, request.action_id)
