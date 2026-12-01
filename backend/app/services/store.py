@@ -424,6 +424,7 @@ class DatabaseStore:
                     enabled=policy.enabled,
                     document=policy.model_dump(mode="json"),
                     owner=owner,
+                    expires_at=policy.expires_at,
                 )
             )
             db.commit()
@@ -449,8 +450,13 @@ class DatabaseStore:
 
     @staticmethod
     def _to_policy(record: PolicyRecord) -> Policy:
-        # The owner column is the source of truth, not the stored document.
-        return Policy.model_validate({**record.document, "owner": record.owner})
+        # The owner and expiry columns are the source of truth, not the stored document.
+        expires_at = record.expires_at
+        if expires_at is not None and expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        return Policy.model_validate(
+            {**record.document, "owner": record.owner, "expires_at": expires_at}
+        )
 
     def record_decision(
         self,

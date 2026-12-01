@@ -1,9 +1,11 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import Services
 from app.core.auth import HumanUser, Role
-from app.domain.policies import Policy, PolicyCreate, PolicyScope
+from app.domain.policies import Policy, PolicyCreate, PolicyEffect, PolicyScope
 
 router = APIRouter(prefix="/policies", tags=["policies"])
 
@@ -15,13 +17,26 @@ async def create_policy(
     principal: HumanUser,
     scope: PolicyScope | None = None,
 ) -> Policy:
-    """Create a deny policy.
+    """Create a deny policy or a pre-approval.
 
-    An administrator's policy is global unless ``scope=own`` is given (FR-6.2). A user's rule is
-    always their own and applies only to their own sessions (FR-6.3). The owner comes from the
-    caller's key, never from the request body.
+    Deny: an administrator's policy is global unless ``scope=own`` is given (FR-6.2). A user's
+    rule is always their own and applies only to their own sessions (FR-6.3).
+
+    Pre-approval: always the caller's own, only for a tool the administrator marked
+    pre-approvable, and with an expiry in the future (FR-6.4); otherwise 422.
+
+    The owner comes from the caller's key, never from the request body.
     """
-    if scope is None:
+    if request.effect is PolicyEffect.PREAPPROVE:
+        if scope is PolicyScope.GLOBAL:
+            raise HTTPException(status_code=422, detail="A pre-approval is never global")
+        tool = services.store.get_tool(request.tool_name or "")
+        if tool is None or not tool.preapprovable:
+            raise HTTPException(status_code=422, detail="This tool is not pre-approvable")
+        if request.expires_at is None or request.expires_at <= datetime.now(UTC):
+            raise HTTPException(status_code=422, detail="expires_at must be in the future")
+        scope = PolicyScope.OWN
+    elif scope is None:
         scope = PolicyScope.GLOBAL if principal.role is Role.ADMIN else PolicyScope.OWN
     if scope is PolicyScope.GLOBAL and principal.role is not Role.ADMIN:
         raise HTTPException(

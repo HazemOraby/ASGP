@@ -4,6 +4,7 @@ from app.core.canonical import action_digest
 from app.core.logging import redact
 from app.domain.actions import ActionRequest, ActionVerification
 from app.domain.decisions import DecisionType
+from app.domain.policies import Policy
 from app.domain.security import FindingKind, FindingSeverity, SecurityFinding
 from app.domain.sessions import Session, SessionStatus
 from app.domain.tools import ToolDefinition
@@ -19,6 +20,11 @@ from app.services.store import DatabaseStore
 from app.services.timing import PipelineTimer
 
 TERMINATION_REASON = "SESSION_TERMINATED_REPEATED_BLOCKS"
+PREAPPROVED_REASON = "USER_PREAPPROVED"
+# With any of these findings a pre-approval is not used and the human is asked as usual.
+PREAPPROVAL_BLOCKING_FINDINGS = frozenset(
+    {FindingKind.PROMPT_INJECTION, FindingKind.BEHAVIOR, FindingKind.PROVIDER_FAILURE}
+)
 
 
 class GovernanceService:
@@ -26,9 +32,11 @@ class GovernanceService:
 
     Order: session → signed intent token → tool registry → request signature → rules (scope,
     boundaries, policies) → signals (alignment, injection, behavior) → risk score → floors
-    (high impact, session) → local LLM judge (gray zone only) → human approval (ESCALATE).
+    (high impact, session) → owner pre-approval → local LLM judge (gray zone only) → human
+    approval (ESCALATE).
     Hard-rule failures BLOCK and nothing later can override them; the judge can only tighten,
-    or relax an ESCALATE to ALLOW for non-high-impact calls in a non-suspicious session.
+    or relax an ESCALATE to ALLOW for non-high-impact calls in a non-suspicious session. An
+    owner pre-approval can only relax an ESCALATE that the high-impact floor alone caused.
     """
 
     def __init__(
@@ -94,9 +102,8 @@ class GovernanceService:
             return self._hard_block(action, session, crypto_result.code, timer, actor)
 
         with timer.stage("policy_evaluation"):
-            policy_result = self.policy.evaluate(
-                session, action, self.store.policies_for_session(session), tool
-            )
+            policies = self.store.policies_for_session(session)
+            policy_result = self.policy.evaluate(session, action, policies, tool)
         if not policy_result.allowed:
             return self._hard_block(action, session, policy_result.code, timer, actor)
 
@@ -121,6 +128,14 @@ class GovernanceService:
             if assessment.outcome is DecisionType.ALLOW
             else (assessment.reason_code,)
         )
+        # Owner pre-approval: after the floors, before the judge (FR-7.1, FR-7.10).
+        with timer.stage("owner_preapproval"):
+            preapproval = self._apply_preapproval(
+                session, action, tool, assessment, policies, findings
+            )
+        if preapproval is not assessment:
+            assessment = preapproval
+            reason_codes = (assessment.reason_code,)
         if assessment.outcome is DecisionType.ESCALATE and self.judge is not None:
             assessment, reason_codes, judge_finding = self._consult_judge(
                 session, action, tool, assessment, timer, findings
@@ -135,6 +150,46 @@ class GovernanceService:
             findings=findings,
             timer=timer,
             actor=actor,
+        )
+
+    def _apply_preapproval(
+        self,
+        session: Session,
+        action: ActionRequest,
+        tool: ToolDefinition,
+        assessment: RiskAssessment,
+        policies: list[Policy],
+        findings: tuple[SecurityFinding, ...],
+    ) -> RiskAssessment:
+        """A pre-approval of the session owner may turn a high-impact-only ESCALATE into ALLOW.
+
+        Every condition must hold, otherwise the assessment is returned unchanged:
+
+        - the only reason a human was asked is the high-impact floor (never a BLOCK, a score
+          escalation or a suspicious session);
+        - the administrator marked the tool pre-approvable;
+        - session risk is below the review threshold, before and after this call;
+        - there is no injection or behaviour finding, and no signal provider failed;
+        - the owner has a live pre-approval for this tool whose pattern matches every
+          destination of the call.
+        """
+        if (
+            assessment.outcome is not DecisionType.ESCALATE
+            or assessment.decided_by != DecisionLayer.HIGH_IMPACT
+            or not tool.preapprovable
+            or max(session.risk_score, assessment.current) >= self.risk.SESSION_REVIEW_AT
+            or any(finding.kind in PREAPPROVAL_BLOCKING_FINDINGS for finding in findings)
+        ):
+            return assessment
+        policy = self.policy.preapproved(session, action, tool, policies)
+        if policy is None:
+            return assessment
+        return replace(
+            assessment,
+            outcome=DecisionType.ALLOW,
+            reason_code=PREAPPROVED_REASON,
+            reason=f"{assessment.reason}; pre-approved by the session owner ({policy.name})",
+            decided_by=DecisionLayer.USER_POLICY,
         )
 
     def _consult_judge(
