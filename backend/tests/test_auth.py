@@ -99,12 +99,15 @@ def test_agent_cannot_approve_its_own_escalation_but_user_can() -> None:
             json={"action_id": decision["action_id"]},
             headers=h(AGENT),
         )
+        audit = client.get(f"/api/v1/audit/{decision['session_id']}", headers=h(USER)).json()
 
     assert decision["outcome"] == "ESCALATE"
     assert by_agent.status_code == 403
     assert by_user.status_code == 200
+    assert by_user.json()["resolved_by"] == "alice"
     assert consumed_by_user.status_code == 403  # only the agent runtime consumes
     assert consumed_by_agent.json()["status"] == "consumed"
+    assert audit[0]["actor"] == "demo-agent"
 
 
 def test_agent_cannot_change_scope_or_administer() -> None:

@@ -19,6 +19,8 @@ class Settings(BaseModel):
     # Authentication (Phase 1.1)
     auth_mode: Literal["required", "disabled"] = "required"
     api_keys: str = ""
+    # Risk / run termination (Phase 1.3)
+    max_blocks_per_session: int = Field(default=5, ge=1, le=1000)
 
     @field_validator("api_prefix")
     @classmethod
@@ -33,25 +35,27 @@ class Settings(BaseModel):
 
     @classmethod
     def from_environment(cls) -> "Settings":
+        env = os.getenv
         return cls(
-            environment=os.getenv("ASGP_ENVIRONMENT", "development"),
-            log_level=os.getenv("ASGP_LOG_LEVEL", "INFO").upper(),
-            api_prefix=os.getenv("ASGP_API_PREFIX", "/api/v1"),
-            database_url=os.getenv(
+            environment=env("ASGP_ENVIRONMENT", "development"),
+            log_level=env("ASGP_LOG_LEVEL", "INFO").upper(),
+            api_prefix=env("ASGP_API_PREFIX", "/api/v1"),
+            database_url=env(
                 "ASGP_DATABASE_URL",
                 "postgresql+psycopg://asgp:change-me@127.0.0.1:5432/asgp",
             ),
             allowed_origins=tuple(
                 origin.strip()
-                for origin in os.getenv(
+                for origin in env(
                     "ASGP_ALLOWED_ORIGINS",
                     "http://localhost:5173,http://127.0.0.1:5173,"
                     "http://localhost:4173,http://127.0.0.1:4173",
                 ).split(",")
                 if origin.strip()
             ),
-            auth_mode=os.getenv("ASGP_AUTH_MODE", "required").lower(),
-            api_keys=os.getenv("ASGP_API_KEYS", ""),
+            auth_mode=env("ASGP_AUTH_MODE", "required").lower(),
+            api_keys=env("ASGP_API_KEYS", ""),
+            max_blocks_per_session=int(env("ASGP_MAX_BLOCKS_PER_SESSION", "5")),
         )
 
 
