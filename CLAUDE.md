@@ -5,6 +5,7 @@ ASGP (Agent Security Governance Platform) is a graduation project: middleware th
 ## Read before working
 
 - `docs/context/DESIGN.md` — final design, literature, known errors in older docs. **The design in §5–11 is settled.**
+- `docs/design/` — Analysis & Design document v4 (PDF), diagram sources, change log and gap report.
 - `docs/plan/IMPLEMENTATION_PLAN.md` — phases, acceptance criteria, current status. Pick the next unchecked item.
 - `docs/context/IMPLEMENTATION_REVIEW.md`, `docs/context/DESIGN_DOC_REVIEW.md` — known gaps.
 - `docs/context/papers/` — paper summaries (read the banner on each; some contain known errors).
@@ -28,7 +29,8 @@ python -m demo.evaluate             # regenerate evaluation/latest/*
 ## Rules (do not break)
 
 - **Fail closed** everywhere: errors/timeouts/invalid output → BLOCK or ESCALATE, never ALLOW.
-- Hard rules beat scores; automation can only tighten; the LLM judge never approves high/critical actions alone and **never sees untrusted content**.
+- Hard rules beat scores; automation can only tighten; the LLM judge never approves high/critical actions alone and **never sees untrusted content**. A user relaxes a decision only through their own pre-approval of a tool the administrator marked pre-approvable (design v4, `docs/design/`); it never overrides a block.
+- Owner-only access: a session and its approvals, audit, risk and findings answer 404 to every key but the owner's, admin keys included. Verify and consume accept agent keys only.
 - Adapters never edit tool arguments.
 - Local models only — never add external AI API calls.
 - **Never fabricate results.** Numbers only from real runs; report the false-positive rate next to accuracy.

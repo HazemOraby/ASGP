@@ -1,0 +1,50 @@
+@startuml
+!include style.iuml
+title Backend components — «server» ASGP Backend, layered API → service → data (component IDs and names as in Level 1)
+skinparam nodesep 40
+skinparam ranksep 46
+component "1.1 Agent Integration (ToolGuard)\n«client» · sdk/asgp_sdk, gateway/asgp_gateway" as C11 #F3F8F2
+component "1.2 Web Dashboard\n«client» · frontend (React)" as C12 #F3F8F2
+component "Local LLM\n(Ollama, optional)" as LLM #EEF1F4
+package "«server» ASGP Backend (FastAPI app, backend/app)" as Server {
+  package "API layer" as ApiLayer #F4F8FD {
+    component "1.4 REST API\napi/*.py · main.py · api/dependencies.py\n/intents · /sessions · /actions/verify · /approvals · /content\n/tools · /agents · /policies · /audit · /risk · /findings · /metrics" as C14
+    component "1.3 Authentication & Roles\ncore/auth.py\nAPI key → principal, role;\nagent-only guard on verify / consume" as C13
+  }
+  package "Service layer" as ServiceLayer #FBF9F1 {
+    component "1.5 Intent & Session Manager\nservices/intent.py, intent_service.py,\nintent_tokens.py, judge.py (OllamaScopeDrafter)" as C15
+    component "1.6 Approval Manager\napi/approvals.py +\nDatabaseStore approval methods" as C16
+    component "1.7 Verification Pipeline\nservices/governance.py, policy.py, ai.py, embeddings.py,\nbehavior.py, risk.py, crypto.py, judge.py (OllamaJudge)\n(includes the owner pre-approval step)" as C17
+    component "1.8 Content Scanner\nservices/injection.py" as C18
+    component "1.9 Registry & Policies\napi/tools.py, agents.py, policies.py;\nservices/policy.py\n(global policies, per-user rules, pre-approvals)" as C19
+    component "1.10 Audit & Monitoring\napi/audit.py, risk.py, security.py, metrics.py;\nDatabaseStore.verify_audit_chain; demo/evaluate.py" as C110
+  }
+  package "Data layer" as DataLayer #F7F4FA {
+    component "1.11 Data Store\nservices/store.py (DatabaseStore), db/models.py, db/session.py,\nAlembic migrations 0001–0008 · PostgreSQL" as C111
+  }
+}
+C11 -down-> C14 : client requests\nI.0, I.3 (X-ASGP-Key: agent)
+C12 -down-> C14 : client requests\nI.0, I.1, I.2, I.4, I.5
+C14 -right-> C13 : auth
+C14 -down-> C15 : service calls
+C14 -down-> C16
+C14 -down-> C17
+C14 -down-> C18
+C14 -down-> C19
+C14 -down-> C110
+C17 --> C15 : token check
+C17 --> C16 : ESCALATE
+C17 --> C19 : rules
+C17 --> C18 : injection analysis
+C15 -down-> C111 : persistence
+C16 -down-> C111
+C17 -down-> C111
+C19 -down-> C111
+C110 -down-> C111
+C15 ..> LLM : I.6 scope drafter
+C17 ..> LLM : I.6 judge
+legend right
+  Solid arrow = call inside the server or a client request; dashed arrow = optional HTTP call to the Local LLM.
+  1.6, 1.9 and 1.10 have no service class: their routers call DatabaseStore (1.11) directly.
+endlegend
+@enduml

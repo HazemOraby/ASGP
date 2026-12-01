@@ -1,0 +1,149 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Client tier — 1.1 Agent Integration (ToolGuard): SDK wire contracts (sdk/asgp_sdk/contracts.py)
+package "1.1 Agent Integration (ToolGuard)" <<client>> #F3F8F2 {
+  class "ActionRequest" as SdkActionRequest <<model · contracts.py>> {
+    {field} +action_id: UUID
+    {field} +session_id: UUID
+    {field} +tool_name: str
+    {field} +parameters: dict[str, Any]
+    {field} +agent_id: UUID | None
+    {field} +intent_anchor_hash: str | None
+    {field} +scope: str | None
+    {field} +timestamp: datetime | None
+    {field} +expires_at: datetime | None
+    {field} +nonce: str | None
+    {field} +sequence: int | None
+    {field} +signature: str | None
+    {field} +intent_token: str | None
+  }
+  class VerificationResult <<model · contracts.py>> {
+    {field} +action_id: UUID
+    {field} +outcome: DecisionOutcome
+    {field} +reason_codes: tuple[str, ...]
+    {field} +approval_id: UUID | None
+    {field} +risk_before: int
+    {field} +risk_delta: int
+    {field} +risk_after: int
+    {field} +intent_alignment: float | None
+    {field} +findings: tuple['SecurityFindingResult', ...]
+    {field} +stage_timings_ms: dict[str, float]
+    {field} +total_latency_ms: float
+    {field} +action_risk: int
+    {field} +decided_by: str
+    {field} +intent_anchor_version: int | None
+    {method} +validate_approval_reference(): VerificationResult
+  }
+  enum DecisionOutcome <<contracts.py>> {
+    ALLOW = 'ALLOW'
+    BLOCK = 'BLOCK'
+    ESCALATE = 'ESCALATE'
+  }
+  class ApprovalResult <<model · contracts.py>> {
+    {field} +approval_id: UUID
+    {field} +action_id: UUID
+    {field} +status: ApprovalState
+  }
+  enum ApprovalState <<contracts.py>> {
+    PENDING = 'pending'
+    APPROVED = 'approved'
+    REJECTED = 'rejected'
+    EXPIRED = 'expired'
+    CONSUMED = 'consumed'
+  }
+  class ContentIngressRequest <<model · contracts.py>> {
+    {field} +session_id: UUID
+    {field} +content: str
+    {field} +source: str
+  }
+  class ContentIngressResult <<model · contracts.py>> {
+    {field} +disposition: ContentDisposition
+    {field} +safe_content: str | None
+    {field} +max_confidence: float
+    {field} +findings: tuple['SecurityFindingResult', ...]
+  }
+  enum ContentDisposition <<contracts.py>> {
+    CLEAN = 'clean'
+    QUARANTINED = 'quarantined'
+  }
+  class SecurityFindingResult <<model · contracts.py>> {
+    {field} +code: str
+    {field} +kind: str
+    {field} +severity: str
+    {field} +confidence: float
+    {field} +evidence: str
+    {field} +risk_delta: int
+  }
+}
+VerificationResult --> DecisionOutcome : outcome
+ApprovalResult --> ApprovalState : status
+ContentIngressResult --> ContentDisposition : disposition
+ContentIngressResult *--> "0..*" SecurityFindingResult : findings
+SdkActionRequest -[hidden]right- VerificationResult
+VerificationResult -[hidden]right- ContentIngressRequest
+ContentIngressRequest -[hidden]right- ContentIngressResult
+ApprovalResult -[hidden]right- DecisionOutcome
+DecisionOutcome -[hidden]right- ContentDisposition
+ContentDisposition -[hidden]right- SecurityFindingResult
+SdkActionRequest -[hidden]down- ApprovalResult
+package "1.1 Agent Integration (ToolGuard)" {
+  note bottom of SdkActionRequest
+    Client-side mirror of the server model
+    app.domain.actions.ActionRequest (1.7).
+    intent_token carries the Ed25519 intent token.
+  end note
+  note bottom of ApprovalResult
+    VerificationResult mirrors ActionVerification (1.7).
+    decided_by is a plain string: rules, score, high_impact,
+    session, judge, or user_policy (reason USER_PREAPPROVED)
+    when an owner pre-approval allowed the call.
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

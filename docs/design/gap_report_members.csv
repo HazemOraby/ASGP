@@ -1,0 +1,935 @@
+level1_package,class_or_module,member,kind,file_line,status,serves
+1.4,actions.py,verify_action(),function,backend/app/api/actions.py:15,exists,"FR-7.13, FR-1.4"
+1.4,agents.py,create_agent(),function,backend/app/api/agents.py:16,exists,FR-5.1 – FR-5.3
+1.4,agents.py,get_agent(),function,backend/app/api/agents.py:23,exists,FR-5.1 – FR-5.3
+1.4,agents.py,revoke_agent(),function,backend/app/api/agents.py:31,exists,FR-5.1 – FR-5.3
+1.4,approvals.py,list_pending_approvals(),function,backend/app/api/approvals.py:13,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.4,approvals.py,get_approval(),function,backend/app/api/approvals.py:19,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.4,approvals.py,resolve_approval(),function,backend/app/api/approvals.py:33,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.4,approvals.py,consume_approval(),function,backend/app/api/approvals.py:49,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.4,audit.py,list_audit_events(),function,backend/app/api/audit.py:10,exists,"FR-12.2, FR-12.3"
+1.4,audit.py,verify_audit_chain(),function,backend/app/api/audit.py:16,exists,"FR-12.2, FR-12.3"
+1.4,dependencies.py,get_container(),function,backend/app/api/dependencies.py:12,exists,FR-1.2
+1.4,dependencies.py,is_owner(),function,backend/app/api/dependencies.py:19,exists,FR-1.2
+1.4,dependencies.py,owned_session(),function,backend/app/api/dependencies.py:28,exists,FR-1.2
+1.4,dependencies.py,owned_approval(),function,backend/app/api/dependencies.py:36,exists,FR-1.2
+1.4,HealthResponse,status,attribute,backend/app/api/health.py:8,exists,FR-13.6
+1.4,HealthResponse,service,attribute,backend/app/api/health.py:9,exists,FR-13.6
+1.4,HealthResponse,version,attribute,backend/app/api/health.py:10,exists,FR-13.6
+1.4,health.py,health(),function,backend/app/api/health.py:17,exists,FR-13.6
+1.4,PublicKey,algorithm,attribute,backend/app/api/intents.py:21,exists,FR-2.1 – FR-2.7
+1.4,PublicKey,public_key,attribute,backend/app/api/intents.py:22,exists,FR-2.1 – FR-2.7
+1.4,intents.py,create_draft(),function,backend/app/api/intents.py:26,exists,FR-2.1 – FR-2.7
+1.4,intents.py,get_draft(),function,backend/app/api/intents.py:34,exists,FR-2.1 – FR-2.7
+1.4,intents.py,confirm_draft(),function,backend/app/api/intents.py:42,exists,FR-2.1 – FR-2.7
+1.4,intents.py,reject_draft(),function,backend/app/api/intents.py:58,exists,FR-2.1 – FR-2.7
+1.4,intents.py,issue_token(),function,backend/app/api/intents.py:68,exists,FR-2.1 – FR-2.7
+1.4,intents.py,public_key(),function,backend/app/api/intents.py:74,exists,FR-2.1 – FR-2.7
+1.4,metrics.py,pipeline_metrics(),function,backend/app/api/metrics.py:14,exists,FR-13.3
+1.4,policies.py,create_policy(),function,backend/app/api/policies.py:14,exists,FR-6.1 – FR-6.4
+1.4,policies.py,list_policies(),function,backend/app/api/policies.py:53,exists,FR-6.1 – FR-6.4
+1.4,risk.py,list_risk_changes(),function,backend/app/api/risk.py:10,exists,FR-13.1
+1.4,security.py,scan_content(),function,backend/app/api/security.py:19,exists,"FR-11.1, FR-11.2, FR-13.2"
+1.4,security.py,guard_content_ingress(),function,backend/app/api/security.py:24,exists,"FR-11.1, FR-11.2, FR-13.2"
+1.4,security.py,list_findings(),function,backend/app/api/security.py:46,exists,"FR-11.1, FR-11.2, FR-13.2"
+1.4,sessions.py,create_session(),function,backend/app/api/sessions.py:12,exists,"FR-2.8, FR-3.1 – FR-3.4"
+1.4,sessions.py,list_sessions(),function,backend/app/api/sessions.py:22,exists,"FR-2.8, FR-3.1 – FR-3.4"
+1.4,sessions.py,get_session(),function,backend/app/api/sessions.py:28,exists,"FR-2.8, FR-3.1 – FR-3.4"
+1.4,sessions.py,update_intent(),function,backend/app/api/sessions.py:33,exists,"FR-2.8, FR-3.1 – FR-3.4"
+1.4,sessions.py,revoke_session(),function,backend/app/api/sessions.py:48,exists,"FR-2.8, FR-3.1 – FR-3.4"
+1.4,tools.py,register_tool(),function,backend/app/api/tools.py:15,exists,FR-4.1 – FR-4.3
+1.4,tools.py,list_tools(),function,backend/app/api/tools.py:22,exists,FR-4.1 – FR-4.3
+1.3,Role,ADMIN,attribute,backend/app/core/auth.py:33,exists,FR-1.1 – FR-1.4
+1.3,Role,USER,attribute,backend/app/core/auth.py:34,exists,FR-1.1 – FR-1.4
+1.3,Role,AGENT,attribute,backend/app/core/auth.py:35,exists,FR-1.1 – FR-1.4
+1.3,Principal,name,attribute,backend/app/core/auth.py:40,exists,FR-1.1 – FR-1.4
+1.3,Principal,role,attribute,backend/app/core/auth.py:41,exists,FR-1.1 – FR-1.4
+1.3,AuthConfig,mode,attribute,backend/app/core/auth.py:53,exists,FR-1.1 – FR-1.4
+1.3,AuthConfig,_keys,attribute,backend/app/core/auth.py:54,exists,FR-1.1 – FR-1.4
+1.3,AuthConfig,from_spec(),method,backend/app/core/auth.py:57,exists,FR-1.1 – FR-1.4
+1.3,AuthConfig,key_count(),method,backend/app/core/auth.py:61,exists,FR-1.1 – FR-1.4
+1.3,AuthConfig,authenticate(),method,backend/app/core/auth.py:64,exists,FR-1.1 – FR-1.4
+1.3,auth.py,_digest(),function,backend/app/core/auth.py:47,exists,FR-1.1 – FR-1.4
+1.3,auth.py,parse_api_keys(),function,backend/app/core/auth.py:76,exists,FR-1.1 – FR-1.4
+1.3,auth.py,_presented_key(),function,backend/app/core/auth.py:99,exists,FR-1.1 – FR-1.4
+1.3,auth.py,current_principal(),function,backend/app/core/auth.py:110,exists,FR-1.1 – FR-1.4
+1.3,auth.py,require_roles(),function,backend/app/core/auth.py:122,exists,FR-1.1 – FR-1.4
+1.3,auth.py,require_agent(),function,backend/app/core/auth.py:138,exists,FR-1.1 – FR-1.4
+1.10,canonical.py,canonical_json(),function,backend/app/core/canonical.py:6,exists,"FR-12.1, FR-12.3, FR-9.1"
+1.10,canonical.py,action_digest(),function,backend/app/core/canonical.py:12,exists,"FR-12.1, FR-12.3, FR-9.1"
+1.10,canonical.py,intent_anchor_digest(),function,backend/app/core/canonical.py:22,exists,"FR-12.1, FR-12.3, FR-9.1"
+1.10,canonical.py,signed_action_payload(),function,backend/app/core/canonical.py:47,exists,"FR-12.1, FR-12.3, FR-9.1"
+1.10,canonical.py,audit_entry_hash(),function,backend/app/core/canonical.py:70,exists,"FR-12.1, FR-12.3, FR-9.1"
+1.4,Settings,environment,attribute,backend/app/core/config.py:12,exists,FR-1.5
+1.4,Settings,log_level,attribute,backend/app/core/config.py:13,exists,FR-1.5
+1.4,Settings,api_prefix,attribute,backend/app/core/config.py:14,exists,FR-1.5
+1.4,Settings,database_url,attribute,backend/app/core/config.py:15,exists,FR-1.5
+1.4,Settings,allowed_origins,attribute,backend/app/core/config.py:16,exists,FR-1.5
+1.4,Settings,auth_mode,attribute,backend/app/core/config.py:23,exists,FR-1.5
+1.4,Settings,api_keys,attribute,backend/app/core/config.py:24,exists,FR-1.5
+1.4,Settings,max_blocks_per_session,attribute,backend/app/core/config.py:26,exists,FR-1.5
+1.4,Settings,alignment_provider,attribute,backend/app/core/config.py:28,exists,FR-1.5
+1.4,Settings,embedding_model,attribute,backend/app/core/config.py:29,exists,FR-1.5
+1.4,Settings,judge,attribute,backend/app/core/config.py:30,exists,FR-1.5
+1.4,Settings,ollama_url,attribute,backend/app/core/config.py:31,exists,FR-1.5
+1.4,Settings,judge_model,attribute,backend/app/core/config.py:32,exists,FR-1.5
+1.4,Settings,judge_timeout_seconds,attribute,backend/app/core/config.py:33,exists,FR-1.5
+1.4,Settings,require_intent_token,attribute,backend/app/core/config.py:34,exists,FR-1.5
+1.4,Settings,intent_signing_key,attribute,backend/app/core/config.py:35,exists,FR-1.5
+1.4,Settings,intent_token_ttl_seconds,attribute,backend/app/core/config.py:36,exists,FR-1.5
+1.4,Settings,normalize_api_prefix(),method,backend/app/core/config.py:40,exists,FR-1.5
+1.4,Settings,production_requires_auth(),method,backend/app/core/config.py:44,exists,FR-1.5
+1.4,Settings,from_environment(),method,backend/app/core/config.py:50,exists,FR-1.5
+1.4,config.py,get_settings(),function,backend/app/core/config.py:88,exists,FR-1.5
+1.10,logging.py,redact(),function,backend/app/core/logging.py:12,exists,FR-12.1
+1.10,logging.py,configure_logging(),function,backend/app/core/logging.py:34,exists,FR-12.1
+1.11,SessionRecord,__tablename__,attribute,backend/app/db/models.py:13,exists,NFR-10; all persistence
+1.11,SessionRecord,id,attribute,backend/app/db/models.py:15,exists,NFR-10; all persistence
+1.11,SessionRecord,status,attribute,backend/app/db/models.py:16,exists,NFR-10; all persistence
+1.11,SessionRecord,created_at,attribute,backend/app/db/models.py:17,exists,NFR-10; all persistence
+1.11,SessionRecord,risk_score,attribute,backend/app/db/models.py:18,exists,NFR-10; all persistence
+1.11,SessionRecord,status_reason,attribute,backend/app/db/models.py:19,exists,NFR-10; all persistence
+1.11,SessionRecord,requires_intent_token,attribute,backend/app/db/models.py:20,exists,NFR-10; all persistence
+1.11,SessionRecord,owner,attribute,backend/app/db/models.py:23,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,__tablename__,attribute,backend/app/db/models.py:27,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,__table_args__,attribute,backend/app/db/models.py:28,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,id,attribute,backend/app/db/models.py:30,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,session_id,attribute,backend/app/db/models.py:31,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,version,attribute,backend/app/db/models.py:34,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,intent,attribute,backend/app/db/models.py:35,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,allowed_tools,attribute,backend/app/db/models.py:36,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,forbidden_tools,attribute,backend/app/db/models.py:37,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,allowed_paths,attribute,backend/app/db/models.py:38,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,allowed_destinations,attribute,backend/app/db/models.py:39,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,created_at,attribute,backend/app/db/models.py:40,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,canonical_hash,attribute,backend/app/db/models.py:41,exists,NFR-10; all persistence
+1.11,IntentAnchorRecord,confirmed_by,attribute,backend/app/db/models.py:42,exists,NFR-10; all persistence
+1.11,ToolRecord,__tablename__,attribute,backend/app/db/models.py:46,exists,NFR-10; all persistence
+1.11,ToolRecord,name,attribute,backend/app/db/models.py:48,exists,NFR-10; all persistence
+1.11,ToolRecord,description,attribute,backend/app/db/models.py:49,exists,NFR-10; all persistence
+1.11,ToolRecord,sensitivity,attribute,backend/app/db/models.py:50,exists,NFR-10; all persistence
+1.11,ToolRecord,requires_signature,attribute,backend/app/db/models.py:51,exists,NFR-10; all persistence
+1.11,ToolRecord,category,attribute,backend/app/db/models.py:52,exists,NFR-10; all persistence
+1.11,ToolRecord,path_parameters,attribute,backend/app/db/models.py:53,exists,NFR-10; all persistence
+1.11,ToolRecord,destination_parameters,attribute,backend/app/db/models.py:54,exists,NFR-10; all persistence
+1.11,ToolRecord,preapprovable,attribute,backend/app/db/models.py:55,exists,NFR-10; all persistence
+1.11,AgentRecord,__tablename__,attribute,backend/app/db/models.py:59,exists,NFR-10; all persistence
+1.11,AgentRecord,id,attribute,backend/app/db/models.py:61,exists,NFR-10; all persistence
+1.11,AgentRecord,name,attribute,backend/app/db/models.py:62,exists,NFR-10; all persistence
+1.11,AgentRecord,public_key,attribute,backend/app/db/models.py:63,exists,NFR-10; all persistence
+1.11,AgentRecord,status,attribute,backend/app/db/models.py:64,exists,NFR-10; all persistence
+1.11,AgentRecord,last_sequence,attribute,backend/app/db/models.py:65,exists,NFR-10; all persistence
+1.11,AgentRecord,created_at,attribute,backend/app/db/models.py:66,exists,NFR-10; all persistence
+1.11,NonceRecord,__tablename__,attribute,backend/app/db/models.py:70,exists,NFR-10; all persistence
+1.11,NonceRecord,__table_args__,attribute,backend/app/db/models.py:71,exists,NFR-10; all persistence
+1.11,NonceRecord,id,attribute,backend/app/db/models.py:73,exists,NFR-10; all persistence
+1.11,NonceRecord,agent_id,attribute,backend/app/db/models.py:74,exists,NFR-10; all persistence
+1.11,NonceRecord,nonce,attribute,backend/app/db/models.py:77,exists,NFR-10; all persistence
+1.11,NonceRecord,action_id,attribute,backend/app/db/models.py:78,exists,NFR-10; all persistence
+1.11,NonceRecord,expires_at,attribute,backend/app/db/models.py:79,exists,NFR-10; all persistence
+1.11,PolicyRecord,__tablename__,attribute,backend/app/db/models.py:83,exists,NFR-10; all persistence
+1.11,PolicyRecord,id,attribute,backend/app/db/models.py:85,exists,NFR-10; all persistence
+1.11,PolicyRecord,name,attribute,backend/app/db/models.py:86,exists,NFR-10; all persistence
+1.11,PolicyRecord,enabled,attribute,backend/app/db/models.py:87,exists,NFR-10; all persistence
+1.11,PolicyRecord,document,attribute,backend/app/db/models.py:88,exists,NFR-10; all persistence
+1.11,PolicyRecord,owner,attribute,backend/app/db/models.py:90,exists,NFR-10; all persistence
+1.11,PolicyRecord,expires_at,attribute,backend/app/db/models.py:91,exists,NFR-10; all persistence
+1.11,ActionRecord,__tablename__,attribute,backend/app/db/models.py:95,exists,NFR-10; all persistence
+1.11,ActionRecord,id,attribute,backend/app/db/models.py:97,exists,NFR-10; all persistence
+1.11,ActionRecord,session_id,attribute,backend/app/db/models.py:98,exists,NFR-10; all persistence
+1.11,ActionRecord,tool_name,attribute,backend/app/db/models.py:99,exists,NFR-10; all persistence
+1.11,ActionRecord,safe_parameters,attribute,backend/app/db/models.py:100,exists,NFR-10; all persistence
+1.11,ActionRecord,created_at,attribute,backend/app/db/models.py:101,exists,NFR-10; all persistence
+1.11,ActionRecord,intent_anchor_version,attribute,backend/app/db/models.py:102,exists,NFR-10; all persistence
+1.11,ActionRecord,intent_anchor_hash,attribute,backend/app/db/models.py:103,exists,NFR-10; all persistence
+1.11,ActionRecord,actor,attribute,backend/app/db/models.py:104,exists,NFR-10; all persistence
+1.11,DecisionRecord,__tablename__,attribute,backend/app/db/models.py:108,exists,NFR-10; all persistence
+1.11,DecisionRecord,id,attribute,backend/app/db/models.py:110,exists,NFR-10; all persistence
+1.11,DecisionRecord,action_id,attribute,backend/app/db/models.py:111,exists,NFR-10; all persistence
+1.11,DecisionRecord,outcome,attribute,backend/app/db/models.py:114,exists,NFR-10; all persistence
+1.11,DecisionRecord,reason_codes,attribute,backend/app/db/models.py:115,exists,NFR-10; all persistence
+1.11,DecisionRecord,risk_before,attribute,backend/app/db/models.py:116,exists,NFR-10; all persistence
+1.11,DecisionRecord,risk_delta,attribute,backend/app/db/models.py:117,exists,NFR-10; all persistence
+1.11,DecisionRecord,risk_after,attribute,backend/app/db/models.py:118,exists,NFR-10; all persistence
+1.11,DecisionRecord,approval_id,attribute,backend/app/db/models.py:119,exists,NFR-10; all persistence
+1.11,DecisionRecord,intent_alignment,attribute,backend/app/db/models.py:120,exists,NFR-10; all persistence
+1.11,DecisionRecord,stage_timings_ms,attribute,backend/app/db/models.py:121,exists,NFR-10; all persistence
+1.11,DecisionRecord,total_latency_ms,attribute,backend/app/db/models.py:122,exists,NFR-10; all persistence
+1.11,DecisionRecord,created_at,attribute,backend/app/db/models.py:123,exists,NFR-10; all persistence
+1.11,DecisionRecord,action_risk,attribute,backend/app/db/models.py:124,exists,NFR-10; all persistence
+1.11,DecisionRecord,decided_by,attribute,backend/app/db/models.py:125,exists,NFR-10; all persistence
+1.11,AuditRecord,__tablename__,attribute,backend/app/db/models.py:129,exists,NFR-10; all persistence
+1.11,AuditRecord,__table_args__,attribute,backend/app/db/models.py:130,exists,NFR-10; all persistence
+1.11,AuditRecord,id,attribute,backend/app/db/models.py:132,exists,NFR-10; all persistence
+1.11,AuditRecord,action_id,attribute,backend/app/db/models.py:133,exists,NFR-10; all persistence
+1.11,AuditRecord,session_id,attribute,backend/app/db/models.py:134,exists,NFR-10; all persistence
+1.11,AuditRecord,tool_name,attribute,backend/app/db/models.py:135,exists,NFR-10; all persistence
+1.11,AuditRecord,safe_parameters,attribute,backend/app/db/models.py:136,exists,NFR-10; all persistence
+1.11,AuditRecord,outcome,attribute,backend/app/db/models.py:137,exists,NFR-10; all persistence
+1.11,AuditRecord,reason_codes,attribute,backend/app/db/models.py:138,exists,NFR-10; all persistence
+1.11,AuditRecord,sequence,attribute,backend/app/db/models.py:139,exists,NFR-10; all persistence
+1.11,AuditRecord,previous_hash,attribute,backend/app/db/models.py:140,exists,NFR-10; all persistence
+1.11,AuditRecord,entry_hash,attribute,backend/app/db/models.py:141,exists,NFR-10; all persistence
+1.11,AuditRecord,risk_before,attribute,backend/app/db/models.py:142,exists,NFR-10; all persistence
+1.11,AuditRecord,risk_after,attribute,backend/app/db/models.py:143,exists,NFR-10; all persistence
+1.11,AuditRecord,finding_codes,attribute,backend/app/db/models.py:144,exists,NFR-10; all persistence
+1.11,AuditRecord,stage_timings_ms,attribute,backend/app/db/models.py:145,exists,NFR-10; all persistence
+1.11,AuditRecord,created_at,attribute,backend/app/db/models.py:146,exists,NFR-10; all persistence
+1.11,AuditRecord,intent_anchor_hash,attribute,backend/app/db/models.py:147,exists,NFR-10; all persistence
+1.11,AuditRecord,decided_by,attribute,backend/app/db/models.py:148,exists,NFR-10; all persistence
+1.11,AuditRecord,actor,attribute,backend/app/db/models.py:149,exists,NFR-10; all persistence
+1.11,AuditHeadRecord,__tablename__,attribute,backend/app/db/models.py:153,exists,NFR-10; all persistence
+1.11,AuditHeadRecord,session_id,attribute,backend/app/db/models.py:155,exists,NFR-10; all persistence
+1.11,AuditHeadRecord,last_sequence,attribute,backend/app/db/models.py:156,exists,NFR-10; all persistence
+1.11,AuditHeadRecord,last_hash,attribute,backend/app/db/models.py:157,exists,NFR-10; all persistence
+1.11,AuditHeadRecord,event_count,attribute,backend/app/db/models.py:158,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,__tablename__,attribute,backend/app/db/models.py:162,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,id,attribute,backend/app/db/models.py:164,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,action_id,attribute,backend/app/db/models.py:165,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,session_id,attribute,backend/app/db/models.py:166,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,kind,attribute,backend/app/db/models.py:167,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,code,attribute,backend/app/db/models.py:168,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,severity,attribute,backend/app/db/models.py:169,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,confidence,attribute,backend/app/db/models.py:170,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,evidence,attribute,backend/app/db/models.py:171,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,risk_delta,attribute,backend/app/db/models.py:172,exists,NFR-10; all persistence
+1.11,SecurityFindingRecord,created_at,attribute,backend/app/db/models.py:173,exists,NFR-10; all persistence
+1.11,RiskChangeRecord,__tablename__,attribute,backend/app/db/models.py:177,exists,NFR-10; all persistence
+1.11,RiskChangeRecord,id,attribute,backend/app/db/models.py:179,exists,NFR-10; all persistence
+1.11,RiskChangeRecord,action_id,attribute,backend/app/db/models.py:180,exists,NFR-10; all persistence
+1.11,RiskChangeRecord,session_id,attribute,backend/app/db/models.py:181,exists,NFR-10; all persistence
+1.11,RiskChangeRecord,previous_score,attribute,backend/app/db/models.py:182,exists,NFR-10; all persistence
+1.11,RiskChangeRecord,delta,attribute,backend/app/db/models.py:183,exists,NFR-10; all persistence
+1.11,RiskChangeRecord,new_score,attribute,backend/app/db/models.py:184,exists,NFR-10; all persistence
+1.11,RiskChangeRecord,reason,attribute,backend/app/db/models.py:185,exists,NFR-10; all persistence
+1.11,RiskChangeRecord,created_at,attribute,backend/app/db/models.py:186,exists,NFR-10; all persistence
+1.11,ApprovalRecord,__tablename__,attribute,backend/app/db/models.py:190,exists,NFR-10; all persistence
+1.11,ApprovalRecord,id,attribute,backend/app/db/models.py:192,exists,NFR-10; all persistence
+1.11,ApprovalRecord,action_id,attribute,backend/app/db/models.py:193,exists,NFR-10; all persistence
+1.11,ApprovalRecord,session_id,attribute,backend/app/db/models.py:194,exists,NFR-10; all persistence
+1.11,ApprovalRecord,tool_name,attribute,backend/app/db/models.py:195,exists,NFR-10; all persistence
+1.11,ApprovalRecord,action_digest,attribute,backend/app/db/models.py:196,exists,NFR-10; all persistence
+1.11,ApprovalRecord,status,attribute,backend/app/db/models.py:197,exists,NFR-10; all persistence
+1.11,ApprovalRecord,expires_at,attribute,backend/app/db/models.py:198,exists,NFR-10; all persistence
+1.11,ApprovalRecord,created_at,attribute,backend/app/db/models.py:199,exists,NFR-10; all persistence
+1.11,ApprovalRecord,resolved_at,attribute,backend/app/db/models.py:200,exists,NFR-10; all persistence
+1.11,ApprovalRecord,resolved_by,attribute,backend/app/db/models.py:201,exists,NFR-10; all persistence
+1.11,ApprovalRecord,reason_codes,attribute,backend/app/db/models.py:202,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,__tablename__,attribute,backend/app/db/models.py:206,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,id,attribute,backend/app/db/models.py:208,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,intent,attribute,backend/app/db/models.py:209,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,status,attribute,backend/app/db/models.py:210,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,proposal,attribute,backend/app/db/models.py:211,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,drafted_by,attribute,backend/app/db/models.py:212,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,created_by,attribute,backend/app/db/models.py:213,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,created_at,attribute,backend/app/db/models.py:214,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,expires_at,attribute,backend/app/db/models.py:215,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,session_id,attribute,backend/app/db/models.py:216,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,resolved_by,attribute,backend/app/db/models.py:217,exists,NFR-10; all persistence
+1.11,IntentDraftRecord,resolved_at,attribute,backend/app/db/models.py:218,exists,NFR-10; all persistence
+1.11,Database,engine,attribute,backend/app/db/session.py:13,exists,NFR-10; all persistence
+1.11,Database,session_factory,attribute,backend/app/db/session.py:14,exists,NFR-10; all persistence
+1.11,Database,__init__(),method,backend/app/db/session.py:9,exists,NFR-10; all persistence
+1.11,Database,create_schema(),method,backend/app/db/session.py:16,exists,NFR-10; all persistence
+1.11,Database,session(),method,backend/app/db/session.py:19,exists,NFR-10; all persistence
+1.7,ActionRequest,action_id,attribute,backend/app/domain/actions.py:13,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,session_id,attribute,backend/app/domain/actions.py:14,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,tool_name,attribute,backend/app/domain/actions.py:15,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,parameters,attribute,backend/app/domain/actions.py:16,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,agent_id,attribute,backend/app/domain/actions.py:17,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,intent_anchor_hash,attribute,backend/app/domain/actions.py:18,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,scope,attribute,backend/app/domain/actions.py:19,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,timestamp,attribute,backend/app/domain/actions.py:20,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,expires_at,attribute,backend/app/domain/actions.py:21,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,nonce,attribute,backend/app/domain/actions.py:22,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,sequence,attribute,backend/app/domain/actions.py:23,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,signature,attribute,backend/app/domain/actions.py:24,exists,"FR-7.1, FR-7.13"
+1.7,ActionRequest,intent_token,attribute,backend/app/domain/actions.py:25,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,action_id,attribute,backend/app/domain/actions.py:31,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,outcome,attribute,backend/app/domain/actions.py:32,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,reason_codes,attribute,backend/app/domain/actions.py:33,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,approval_id,attribute,backend/app/domain/actions.py:34,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,risk_before,attribute,backend/app/domain/actions.py:35,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,risk_delta,attribute,backend/app/domain/actions.py:36,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,risk_after,attribute,backend/app/domain/actions.py:37,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,intent_alignment,attribute,backend/app/domain/actions.py:38,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,findings,attribute,backend/app/domain/actions.py:39,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,stage_timings_ms,attribute,backend/app/domain/actions.py:40,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,total_latency_ms,attribute,backend/app/domain/actions.py:41,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,action_risk,attribute,backend/app/domain/actions.py:42,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,decided_by,attribute,backend/app/domain/actions.py:43,exists,"FR-7.1, FR-7.13"
+1.7,ActionVerification,intent_anchor_version,attribute,backend/app/domain/actions.py:44,exists,"FR-7.1, FR-7.13"
+1.9,AgentStatus,ACTIVE,attribute,backend/app/domain/agents.py:10,exists,FR-5.1 – FR-5.3
+1.9,AgentStatus,REVOKED,attribute,backend/app/domain/agents.py:11,exists,FR-5.1 – FR-5.3
+1.9,AgentCreate,name,attribute,backend/app/domain/agents.py:17,exists,FR-5.1 – FR-5.3
+1.9,AgentCreate,public_key,attribute,backend/app/domain/agents.py:18,exists,FR-5.1 – FR-5.3
+1.9,AgentCreate,validate_public_key(),method,backend/app/domain/agents.py:22,exists,FR-5.1 – FR-5.3
+1.9,AgentIdentity,agent_id,attribute,backend/app/domain/agents.py:35,exists,FR-5.1 – FR-5.3
+1.9,AgentIdentity,status,attribute,backend/app/domain/agents.py:36,exists,FR-5.1 – FR-5.3
+1.9,AgentIdentity,last_sequence,attribute,backend/app/domain/agents.py:37,exists,FR-5.1 – FR-5.3
+1.9,AgentIdentity,created_at,attribute,backend/app/domain/agents.py:38,exists,FR-5.1 – FR-5.3
+1.6,ApprovalStatus,PENDING,attribute,backend/app/domain/approvals.py:9,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,ApprovalStatus,APPROVED,attribute,backend/app/domain/approvals.py:10,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,ApprovalStatus,REJECTED,attribute,backend/app/domain/approvals.py:11,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,ApprovalStatus,EXPIRED,attribute,backend/app/domain/approvals.py:12,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,ApprovalStatus,CONSUMED,attribute,backend/app/domain/approvals.py:13,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,ApprovalResolution,APPROVED,attribute,backend/app/domain/approvals.py:17,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,ApprovalResolution,REJECTED,attribute,backend/app/domain/approvals.py:18,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,ApprovalResolve,resolution,attribute,backend/app/domain/approvals.py:24,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,ApprovalConsume,action_id,attribute,backend/app/domain/approvals.py:30,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,approval_id,attribute,backend/app/domain/approvals.py:36,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,action_id,attribute,backend/app/domain/approvals.py:37,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,session_id,attribute,backend/app/domain/approvals.py:38,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,tool_name,attribute,backend/app/domain/approvals.py:39,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,status,attribute,backend/app/domain/approvals.py:40,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,expires_at,attribute,backend/app/domain/approvals.py:41,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,created_at,attribute,backend/app/domain/approvals.py:42,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,resolved_at,attribute,backend/app/domain/approvals.py:43,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,resolved_by,attribute,backend/app/domain/approvals.py:44,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.6,Approval,reason_codes,attribute,backend/app/domain/approvals.py:45,exists,"FR-9.1 – FR-9.3, FR-10.1 – FR-10.4"
+1.10,AuditEvent,event_id,attribute,backend/app/domain/audit.py:13,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,action_id,attribute,backend/app/domain/audit.py:14,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,session_id,attribute,backend/app/domain/audit.py:15,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,tool_name,attribute,backend/app/domain/audit.py:16,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,safe_parameters,attribute,backend/app/domain/audit.py:17,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,outcome,attribute,backend/app/domain/audit.py:18,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,reason_codes,attribute,backend/app/domain/audit.py:19,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,sequence,attribute,backend/app/domain/audit.py:20,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,previous_hash,attribute,backend/app/domain/audit.py:21,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,entry_hash,attribute,backend/app/domain/audit.py:22,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,risk_before,attribute,backend/app/domain/audit.py:23,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,risk_after,attribute,backend/app/domain/audit.py:24,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,finding_codes,attribute,backend/app/domain/audit.py:25,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,stage_timings_ms,attribute,backend/app/domain/audit.py:26,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,created_at,attribute,backend/app/domain/audit.py:27,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,intent_anchor_hash,attribute,backend/app/domain/audit.py:28,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,decided_by,attribute,backend/app/domain/audit.py:29,exists,FR-12.1 – FR-12.3
+1.10,AuditEvent,actor,attribute,backend/app/domain/audit.py:30,exists,FR-12.1 – FR-12.3
+1.10,AuditVerification,session_id,attribute,backend/app/domain/audit.py:36,exists,FR-12.1 – FR-12.3
+1.10,AuditVerification,valid,attribute,backend/app/domain/audit.py:37,exists,FR-12.1 – FR-12.3
+1.10,AuditVerification,event_count,attribute,backend/app/domain/audit.py:38,exists,FR-12.1 – FR-12.3
+1.10,AuditVerification,verified_hash,attribute,backend/app/domain/audit.py:39,exists,FR-12.1 – FR-12.3
+1.10,AuditVerification,errors,attribute,backend/app/domain/audit.py:40,exists,FR-12.1 – FR-12.3
+1.7,DecisionType,ALLOW,attribute,backend/app/domain/decisions.py:13,exists,"FR-7.8, FR-7.12"
+1.7,DecisionType,BLOCK,attribute,backend/app/domain/decisions.py:14,exists,"FR-7.8, FR-7.12"
+1.7,DecisionType,ESCALATE,attribute,backend/app/domain/decisions.py:15,exists,"FR-7.8, FR-7.12"
+1.7,RiskLevel,LOW,attribute,backend/app/domain/decisions.py:19,exists,"FR-7.8, FR-7.12"
+1.7,RiskLevel,MEDIUM,attribute,backend/app/domain/decisions.py:20,exists,"FR-7.8, FR-7.12"
+1.7,RiskLevel,HIGH,attribute,backend/app/domain/decisions.py:21,exists,"FR-7.8, FR-7.12"
+1.7,RiskLevel,CRITICAL,attribute,backend/app/domain/decisions.py:22,exists,"FR-7.8, FR-7.12"
+1.7,DecisionReason,code,attribute,backend/app/domain/decisions.py:28,exists,"FR-7.8, FR-7.12"
+1.7,DecisionReason,message,attribute,backend/app/domain/decisions.py:29,exists,"FR-7.8, FR-7.12"
+1.7,DecisionReason,source,attribute,backend/app/domain/decisions.py:30,exists,"FR-7.8, FR-7.12"
+1.7,Decision,decision_id,attribute,backend/app/domain/decisions.py:36,exists,"FR-7.8, FR-7.12"
+1.7,Decision,action_id,attribute,backend/app/domain/decisions.py:37,exists,"FR-7.8, FR-7.12"
+1.7,Decision,session_id,attribute,backend/app/domain/decisions.py:38,exists,"FR-7.8, FR-7.12"
+1.7,Decision,outcome,attribute,backend/app/domain/decisions.py:39,exists,"FR-7.8, FR-7.12"
+1.7,Decision,risk_level,attribute,backend/app/domain/decisions.py:40,exists,"FR-7.8, FR-7.12"
+1.7,Decision,risk_score,attribute,backend/app/domain/decisions.py:41,exists,"FR-7.8, FR-7.12"
+1.7,Decision,reasons,attribute,backend/app/domain/decisions.py:42,exists,"FR-7.8, FR-7.12"
+1.7,Decision,intent_alignment,attribute,backend/app/domain/decisions.py:43,exists,"FR-7.8, FR-7.12"
+1.7,Decision,requires_approval,attribute,backend/app/domain/decisions.py:44,exists,"FR-7.8, FR-7.12"
+1.7,Decision,created_at,attribute,backend/app/domain/decisions.py:45,exists,"FR-7.8, FR-7.12"
+1.7,Decision,validate_approval_contract(),method,backend/app/domain/decisions.py:48,exists,"FR-7.8, FR-7.12"
+1.5,DraftStatus,PENDING,attribute,backend/app/domain/intents.py:11,exists,FR-2.1 – FR-2.7
+1.5,DraftStatus,CONFIRMED,attribute,backend/app/domain/intents.py:12,exists,FR-2.1 – FR-2.7
+1.5,DraftStatus,REJECTED,attribute,backend/app/domain/intents.py:13,exists,FR-2.1 – FR-2.7
+1.5,DraftStatus,EXPIRED,attribute,backend/app/domain/intents.py:14,exists,FR-2.1 – FR-2.7
+1.5,IntentDraftCreate,intent,attribute,backend/app/domain/intents.py:22,exists,FR-2.1 – FR-2.7
+1.5,IntentDraftCreate,candidate_tools,attribute,backend/app/domain/intents.py:23,exists,FR-2.1 – FR-2.7
+1.5,IntentDraftCreate,allowed_paths,attribute,backend/app/domain/intents.py:24,exists,FR-2.1 – FR-2.7
+1.5,IntentDraftCreate,allowed_destinations,attribute,backend/app/domain/intents.py:25,exists,FR-2.1 – FR-2.7
+1.5,ScopeItem,tool,attribute,backend/app/domain/intents.py:31,exists,FR-2.1 – FR-2.7
+1.5,ScopeItem,included,attribute,backend/app/domain/intents.py:32,exists,FR-2.1 – FR-2.7
+1.5,ScopeItem,requires_approval,attribute,backend/app/domain/intents.py:33,exists,FR-2.1 – FR-2.7
+1.5,ScopeItem,reason,attribute,backend/app/domain/intents.py:34,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,draft_id,attribute,backend/app/domain/intents.py:40,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,intent,attribute,backend/app/domain/intents.py:41,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,status,attribute,backend/app/domain/intents.py:42,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,allowed_tools,attribute,backend/app/domain/intents.py:43,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,forbidden_tools,attribute,backend/app/domain/intents.py:44,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,approval_required_tools,attribute,backend/app/domain/intents.py:45,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,allowed_paths,attribute,backend/app/domain/intents.py:46,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,allowed_destinations,attribute,backend/app/domain/intents.py:47,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,items,attribute,backend/app/domain/intents.py:48,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,summary,attribute,backend/app/domain/intents.py:49,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,drafted_by,attribute,backend/app/domain/intents.py:50,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,created_by,attribute,backend/app/domain/intents.py:51,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,created_at,attribute,backend/app/domain/intents.py:52,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,expires_at,attribute,backend/app/domain/intents.py:53,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,session_id,attribute,backend/app/domain/intents.py:54,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,resolved_by,attribute,backend/app/domain/intents.py:55,exists,FR-2.1 – FR-2.7
+1.5,IntentDraft,resolved_at,attribute,backend/app/domain/intents.py:56,exists,FR-2.1 – FR-2.7
+1.5,IntentDraftConfirm,allowed_tools,attribute,backend/app/domain/intents.py:64,exists,FR-2.1 – FR-2.7
+1.5,IntentDraftConfirm,forbidden_tools,attribute,backend/app/domain/intents.py:65,exists,FR-2.1 – FR-2.7
+1.5,IntentDraftConfirm,allowed_paths,attribute,backend/app/domain/intents.py:66,exists,FR-2.1 – FR-2.7
+1.5,IntentDraftConfirm,allowed_destinations,attribute,backend/app/domain/intents.py:67,exists,FR-2.1 – FR-2.7
+1.5,IntentToken,token,attribute,backend/app/domain/intents.py:73,exists,FR-2.1 – FR-2.7
+1.5,IntentToken,session_id,attribute,backend/app/domain/intents.py:74,exists,FR-2.1 – FR-2.7
+1.5,IntentToken,anchor_version,attribute,backend/app/domain/intents.py:75,exists,FR-2.1 – FR-2.7
+1.5,IntentToken,anchor_hash,attribute,backend/app/domain/intents.py:76,exists,FR-2.1 – FR-2.7
+1.5,IntentToken,expires_at,attribute,backend/app/domain/intents.py:77,exists,FR-2.1 – FR-2.7
+1.5,IntentToken,public_key,attribute,backend/app/domain/intents.py:78,exists,FR-2.1 – FR-2.7
+1.5,ConfirmedIntent,session,attribute,backend/app/domain/intents.py:84,exists,FR-2.1 – FR-2.7
+1.5,ConfirmedIntent,intent_token,attribute,backend/app/domain/intents.py:85,exists,FR-2.1 – FR-2.7
+1.9,PolicyOperator,EQUALS,attribute,backend/app/domain/policies.py:17,exists,FR-6.1 – FR-6.4
+1.9,PolicyOperator,NOT_EQUALS,attribute,backend/app/domain/policies.py:18,exists,FR-6.1 – FR-6.4
+1.9,PolicyOperator,CONTAINS,attribute,backend/app/domain/policies.py:19,exists,FR-6.1 – FR-6.4
+1.9,PolicyOperator,IN,attribute,backend/app/domain/policies.py:20,exists,FR-6.1 – FR-6.4
+1.9,PolicyOperator,NOT_IN,attribute,backend/app/domain/policies.py:21,exists,FR-6.1 – FR-6.4
+1.9,PolicyOperator,MATCHES,attribute,backend/app/domain/policies.py:22,exists,FR-6.1 – FR-6.4
+1.9,PolicyOperator,GREATER_THAN,attribute,backend/app/domain/policies.py:23,exists,FR-6.1 – FR-6.4
+1.9,PolicyOperator,LESS_THAN,attribute,backend/app/domain/policies.py:24,exists,FR-6.1 – FR-6.4
+1.9,PolicyEffect,DENY,attribute,backend/app/domain/policies.py:28,exists,FR-6.1 – FR-6.4
+1.9,PolicyEffect,PREAPPROVE,attribute,backend/app/domain/policies.py:30,exists,FR-6.1 – FR-6.4
+1.9,PolicyScope,GLOBAL,attribute,backend/app/domain/policies.py:36,exists,FR-6.1 – FR-6.4
+1.9,PolicyScope,OWN,attribute,backend/app/domain/policies.py:37,exists,FR-6.1 – FR-6.4
+1.9,PolicyRule,field,attribute,backend/app/domain/policies.py:43,exists,FR-6.1 – FR-6.4
+1.9,PolicyRule,operator,attribute,backend/app/domain/policies.py:44,exists,FR-6.1 – FR-6.4
+1.9,PolicyRule,value,attribute,backend/app/domain/policies.py:45,exists,FR-6.1 – FR-6.4
+1.9,PolicyRule,validate_value(),method,backend/app/domain/policies.py:49,exists,FR-6.1 – FR-6.4
+1.9,PolicyCreate,name,attribute,backend/app/domain/policies.py:68,exists,FR-6.1 – FR-6.4
+1.9,PolicyCreate,effect,attribute,backend/app/domain/policies.py:69,exists,FR-6.1 – FR-6.4
+1.9,PolicyCreate,tool_name,attribute,backend/app/domain/policies.py:70,exists,FR-6.1 – FR-6.4
+1.9,PolicyCreate,rules,attribute,backend/app/domain/policies.py:71,exists,FR-6.1 – FR-6.4
+1.9,PolicyCreate,enabled,attribute,backend/app/domain/policies.py:72,exists,FR-6.1 – FR-6.4
+1.9,PolicyCreate,destination_pattern,attribute,backend/app/domain/policies.py:74,exists,FR-6.1 – FR-6.4
+1.9,PolicyCreate,expires_at,attribute,backend/app/domain/policies.py:75,exists,FR-6.1 – FR-6.4
+1.9,PolicyCreate,validate_destination_pattern(),method,backend/app/domain/policies.py:79,exists,FR-6.1 – FR-6.4
+1.9,PolicyCreate,validate_shape(),method,backend/app/domain/policies.py:90,exists,FR-6.1 – FR-6.4
+1.9,Policy,policy_id,attribute,backend/app/domain/policies.py:107,exists,FR-6.1 – FR-6.4
+1.9,Policy,owner,attribute,backend/app/domain/policies.py:109,exists,FR-6.1 – FR-6.4
+1.10,RiskChange,action_id,attribute,backend/app/domain/risk.py:10,exists,FR-13.1
+1.10,RiskChange,session_id,attribute,backend/app/domain/risk.py:11,exists,FR-13.1
+1.10,RiskChange,previous_score,attribute,backend/app/domain/risk.py:12,exists,FR-13.1
+1.10,RiskChange,delta,attribute,backend/app/domain/risk.py:13,exists,FR-13.1
+1.10,RiskChange,new_score,attribute,backend/app/domain/risk.py:14,exists,FR-13.1
+1.10,RiskChange,reason,attribute,backend/app/domain/risk.py:15,exists,FR-13.1
+1.10,RiskChange,created_at,attribute,backend/app/domain/risk.py:16,exists,FR-13.1
+1.8,FindingKind,INTENT_ALIGNMENT,attribute,backend/app/domain/security.py:8,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,FindingKind,PROMPT_INJECTION,attribute,backend/app/domain/security.py:9,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,FindingKind,BEHAVIOR,attribute,backend/app/domain/security.py:10,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,FindingKind,PROVIDER_FAILURE,attribute,backend/app/domain/security.py:11,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,FindingKind,JUDGE,attribute,backend/app/domain/security.py:12,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,FindingSeverity,LOW,attribute,backend/app/domain/security.py:16,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,FindingSeverity,MEDIUM,attribute,backend/app/domain/security.py:17,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,FindingSeverity,HIGH,attribute,backend/app/domain/security.py:18,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,FindingSeverity,CRITICAL,attribute,backend/app/domain/security.py:19,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,SecurityFinding,finding_id,attribute,backend/app/domain/security.py:25,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,SecurityFinding,kind,attribute,backend/app/domain/security.py:26,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,SecurityFinding,code,attribute,backend/app/domain/security.py:27,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,SecurityFinding,severity,attribute,backend/app/domain/security.py:28,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,SecurityFinding,confidence,attribute,backend/app/domain/security.py:29,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,SecurityFinding,evidence,attribute,backend/app/domain/security.py:30,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,SecurityFinding,risk_delta,attribute,backend/app/domain/security.py:31,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentScanRequest,content,attribute,backend/app/domain/security.py:37,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentScanRequest,source,attribute,backend/app/domain/security.py:38,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentScanResult,suspicious,attribute,backend/app/domain/security.py:44,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentScanResult,max_confidence,attribute,backend/app/domain/security.py:45,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentScanResult,findings,attribute,backend/app/domain/security.py:46,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentDisposition,CLEAN,attribute,backend/app/domain/security.py:50,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentDisposition,QUARANTINED,attribute,backend/app/domain/security.py:51,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentIngressRequest,session_id,attribute,backend/app/domain/security.py:55,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentIngressResult,disposition,attribute,backend/app/domain/security.py:61,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentIngressResult,safe_content,attribute,backend/app/domain/security.py:62,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentIngressResult,max_confidence,attribute,backend/app/domain/security.py:63,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.8,ContentIngressResult,findings,attribute,backend/app/domain/security.py:64,exists,"FR-11.1 – FR-11.4, FR-13.2"
+1.5,SessionStatus,ACTIVE,attribute,backend/app/domain/sessions.py:9,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,SessionStatus,REVOKED,attribute,backend/app/domain/sessions.py:10,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,SessionCreate,intent,attribute,backend/app/domain/sessions.py:16,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,SessionCreate,allowed_tools,attribute,backend/app/domain/sessions.py:17,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,SessionCreate,forbidden_tools,attribute,backend/app/domain/sessions.py:18,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,SessionCreate,allowed_paths,attribute,backend/app/domain/sessions.py:19,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,SessionCreate,allowed_destinations,attribute,backend/app/domain/sessions.py:20,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,SessionCreate,permissions_must_not_conflict(),method,backend/app/domain/sessions.py:23,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,session_id,attribute,backend/app/domain/sessions.py:33,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,intent,attribute,backend/app/domain/sessions.py:34,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,allowed_tools,attribute,backend/app/domain/sessions.py:35,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,forbidden_tools,attribute,backend/app/domain/sessions.py:36,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,allowed_paths,attribute,backend/app/domain/sessions.py:37,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,allowed_destinations,attribute,backend/app/domain/sessions.py:38,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,anchor_version,attribute,backend/app/domain/sessions.py:39,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,risk_score,attribute,backend/app/domain/sessions.py:40,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,intent_anchor_hash,attribute,backend/app/domain/sessions.py:41,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,status,attribute,backend/app/domain/sessions.py:42,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,status_reason,attribute,backend/app/domain/sessions.py:43,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,requires_intent_token,attribute,backend/app/domain/sessions.py:44,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,confirmed_by,attribute,backend/app/domain/sessions.py:45,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,owner,attribute,backend/app/domain/sessions.py:47,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,Session,created_at,attribute,backend/app/domain/sessions.py:48,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.5,IntentAnchorUpdate,expected_current_version,attribute,backend/app/domain/sessions.py:52,exists,"FR-3.1 – FR-3.5, FR-2.8"
+1.9,ToolSensitivity,LOW,attribute,backend/app/domain/tools.py:43,exists,FR-4.1 – FR-4.4
+1.9,ToolSensitivity,MEDIUM,attribute,backend/app/domain/tools.py:44,exists,FR-4.1 – FR-4.4
+1.9,ToolSensitivity,HIGH,attribute,backend/app/domain/tools.py:45,exists,FR-4.1 – FR-4.4
+1.9,ToolSensitivity,CRITICAL,attribute,backend/app/domain/tools.py:46,exists,FR-4.1 – FR-4.4
+1.9,ToolCategory,READ,attribute,backend/app/domain/tools.py:52,exists,FR-4.1 – FR-4.4
+1.9,ToolCategory,WRITE,attribute,backend/app/domain/tools.py:53,exists,FR-4.1 – FR-4.4
+1.9,ToolCategory,EXTERNAL,attribute,backend/app/domain/tools.py:54,exists,FR-4.1 – FR-4.4
+1.9,ToolCategory,DELETE,attribute,backend/app/domain/tools.py:55,exists,FR-4.1 – FR-4.4
+1.9,ToolCategory,PAYMENT,attribute,backend/app/domain/tools.py:56,exists,FR-4.1 – FR-4.4
+1.9,ToolCategory,ADMIN,attribute,backend/app/domain/tools.py:57,exists,FR-4.1 – FR-4.4
+1.9,ToolCategory,OTHER,attribute,backend/app/domain/tools.py:58,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,name,attribute,backend/app/domain/tools.py:82,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,description,attribute,backend/app/domain/tools.py:83,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,sensitivity,attribute,backend/app/domain/tools.py:84,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,requires_signature,attribute,backend/app/domain/tools.py:85,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,category,attribute,backend/app/domain/tools.py:86,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,path_parameters,attribute,backend/app/domain/tools.py:88,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,destination_parameters,attribute,backend/app/domain/tools.py:89,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,preapprovable,attribute,backend/app/domain/tools.py:91,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,validate_parameter_names(),method,backend/app/domain/tools.py:95,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,validate_preapprovable(),method,backend/app/domain/tools.py:106,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,effective_path_parameters(),method,backend/app/domain/tools.py:114,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,effective_destination_parameters(),method,backend/app/domain/tools.py:118,exists,FR-4.1 – FR-4.4
+1.9,ToolDefinition,is_high_impact(),method,backend/app/domain/tools.py:124,exists,FR-4.1 – FR-4.4
+1.9,tools.py,preapproval_permitted(),function,backend/app/domain/tools.py:71,exists,FR-4.1 – FR-4.4
+1.4,main.py,lifespan(),function,backend/app/main.py:30,exists,FR-1.2
+1.4,main.py,create_app(),function,backend/app/main.py:36,exists,FR-1.2
+1.7,AlignmentResult,score,attribute,backend/app/services/ai.py:17,exists,FR-7.5
+1.7,AlignmentResult,reason,attribute,backend/app/services/ai.py:18,exists,FR-7.5
+1.7,AlignmentResult,risk_factors,attribute,backend/app/services/ai.py:19,exists,FR-7.5
+1.7,AlignmentContext,intent,attribute,backend/app/services/ai.py:24,exists,FR-7.5
+1.7,AlignmentContext,allowed_tools,attribute,backend/app/services/ai.py:25,exists,FR-7.5
+1.7,AlignmentContext,tool_name,attribute,backend/app/services/ai.py:26,exists,FR-7.5
+1.7,AlignmentContext,parameters,attribute,backend/app/services/ai.py:27,exists,FR-7.5
+1.7,AlignmentContext,tool_description,attribute,backend/app/services/ai.py:28,exists,FR-7.5
+1.7,AlignmentContext,tool_category,attribute,backend/app/services/ai.py:29,exists,FR-7.5
+1.7,AIProvider,score_alignment(),method,backend/app/services/ai.py:33,exists,FR-7.5
+1.7,MockProvider,score_alignment(),method,backend/app/services/ai.py:39,exists,FR-7.5
+1.7,IntentAlignmentService,provider,attribute,backend/app/services/ai.py:68,exists,FR-7.5
+1.7,IntentAlignmentService,__init__(),method,backend/app/services/ai.py:67,exists,FR-7.5
+1.7,IntentAlignmentService,analyze(),method,backend/app/services/ai.py:70,exists,FR-7.5
+1.7,Activity,tool_name,attribute,backend/app/services/behavior.py:13,exists,FR-7.7
+1.7,Activity,outcome,attribute,backend/app/services/behavior.py:14,exists,FR-7.7
+1.7,Activity,category,attribute,backend/app/services/behavior.py:15,exists,FR-7.7
+1.7,BehavioralAnalyzer,analyze(),method,backend/app/services/behavior.py:41,exists,FR-7.7
+1.7,behavior.py,_is_read(),function,backend/app/services/behavior.py:18,exists,FR-7.7
+1.7,behavior.py,_is_external(),function,backend/app/services/behavior.py:26,exists,FR-7.7
+1.4,ServiceContainer,database,attribute,backend/app/services/container.py:21,exists,wiring (all)
+1.4,ServiceContainer,store,attribute,backend/app/services/container.py:22,exists,wiring (all)
+1.4,ServiceContainer,governance,attribute,backend/app/services/container.py:23,exists,wiring (all)
+1.4,ServiceContainer,intents,attribute,backend/app/services/container.py:24,exists,wiring (all)
+1.4,ServiceContainer,intent_tokens,attribute,backend/app/services/container.py:25,exists,wiring (all)
+1.4,PipelineOptions,alignment_provider,attribute,backend/app/services/container.py:30,exists,wiring (all)
+1.4,PipelineOptions,embedding_model,attribute,backend/app/services/container.py:31,exists,wiring (all)
+1.4,PipelineOptions,judge,attribute,backend/app/services/container.py:32,exists,wiring (all)
+1.4,PipelineOptions,ollama_url,attribute,backend/app/services/container.py:33,exists,wiring (all)
+1.4,PipelineOptions,judge_model,attribute,backend/app/services/container.py:34,exists,wiring (all)
+1.4,PipelineOptions,judge_timeout_seconds,attribute,backend/app/services/container.py:35,exists,wiring (all)
+1.4,PipelineOptions,require_intent_token,attribute,backend/app/services/container.py:36,exists,wiring (all)
+1.4,PipelineOptions,intent_signing_key,attribute,backend/app/services/container.py:37,exists,wiring (all)
+1.4,PipelineOptions,intent_token_ttl_seconds,attribute,backend/app/services/container.py:38,exists,wiring (all)
+1.4,container.py,build_container(),function,backend/app/services/container.py:41,exists,wiring (all)
+1.7,CryptoResult,valid,attribute,backend/app/services/crypto.py:19,exists,FR-7.3
+1.7,CryptoResult,code,attribute,backend/app/services/crypto.py:20,exists,FR-7.3
+1.7,RequestCryptoVerifier,store,attribute,backend/app/services/crypto.py:31,exists,FR-7.3
+1.7,RequestCryptoVerifier,clock_skew,attribute,backend/app/services/crypto.py:32,exists,FR-7.3
+1.7,RequestCryptoVerifier,max_lifetime,attribute,backend/app/services/crypto.py:33,exists,FR-7.3
+1.7,RequestCryptoVerifier,__init__(),method,backend/app/services/crypto.py:24,exists,FR-7.3
+1.7,RequestCryptoVerifier,verify(),method,backend/app/services/crypto.py:35,exists,FR-7.3
+1.7,Encoder,encode(),method,backend/app/services/embeddings.py:37,exists,FR-7.5
+1.7,HashingEncoder,dimensions,attribute,backend/app/services/embeddings.py:42,exists,FR-7.5
+1.7,HashingEncoder,__init__(),method,backend/app/services/embeddings.py:41,exists,FR-7.5
+1.7,HashingEncoder,encode(),method,backend/app/services/embeddings.py:44,exists,FR-7.5
+1.7,HashingEncoder,_encode(),method,backend/app/services/embeddings.py:47,exists,FR-7.5
+1.7,SentenceTransformerEncoder,model_name,attribute,backend/app/services/embeddings.py:62,exists,FR-7.5
+1.7,SentenceTransformerEncoder,_model,attribute,backend/app/services/embeddings.py:63,exists,FR-7.5
+1.7,SentenceTransformerEncoder,__init__(),method,backend/app/services/embeddings.py:61,exists,FR-7.5
+1.7,SentenceTransformerEncoder,encode(),method,backend/app/services/embeddings.py:65,exists,FR-7.5
+1.7,EmbeddingAlignmentProvider,encoder,attribute,backend/app/services/embeddings.py:133,exists,FR-7.5
+1.7,EmbeddingAlignmentProvider,low,attribute,backend/app/services/embeddings.py:134,exists,FR-7.5
+1.7,EmbeddingAlignmentProvider,high,attribute,backend/app/services/embeddings.py:135,exists,FR-7.5
+1.7,EmbeddingAlignmentProvider,_cache,attribute,backend/app/services/embeddings.py:136,exists,FR-7.5
+1.7,EmbeddingAlignmentProvider,_cache_size,attribute,backend/app/services/embeddings.py:137,exists,FR-7.5
+1.7,EmbeddingAlignmentProvider,__init__(),method,backend/app/services/embeddings.py:123,exists,FR-7.5
+1.7,EmbeddingAlignmentProvider,_intent_vector(),method,backend/app/services/embeddings.py:139,exists,FR-7.5
+1.7,EmbeddingAlignmentProvider,score_alignment(),method,backend/app/services/embeddings.py:150,exists,FR-7.5
+1.7,embeddings.py,_normalize(),function,backend/app/services/embeddings.py:78,exists,FR-7.5
+1.7,embeddings.py,cosine(),function,backend/app/services/embeddings.py:83,exists,FR-7.5
+1.7,embeddings.py,_flatten(),function,backend/app/services/embeddings.py:87,exists,FR-7.5
+1.7,embeddings.py,describe_call(),function,backend/app/services/embeddings.py:103,exists,FR-7.5
+1.7,embeddings.py,effect_of(),function,backend/app/services/embeddings.py:112,exists,FR-7.5
+1.7,embeddings.py,build_alignment_provider(),function,backend/app/services/embeddings.py:168,exists,FR-7.5
+1.7,GovernanceService,store,attribute,backend/app/services/governance.py:58,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,policy,attribute,backend/app/services/governance.py:59,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,risk,attribute,backend/app/services/governance.py:60,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,crypto,attribute,backend/app/services/governance.py:61,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,alignment,attribute,backend/app/services/governance.py:62,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,injection,attribute,backend/app/services/governance.py:63,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,behavior,attribute,backend/app/services/governance.py:64,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,approval_ttl_seconds,attribute,backend/app/services/governance.py:65,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,max_blocks_per_session,attribute,backend/app/services/governance.py:66,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,intent_tokens,attribute,backend/app/services/governance.py:67,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,require_intent_token,attribute,backend/app/services/governance.py:68,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,judge,attribute,backend/app/services/governance.py:69,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,__init__(),method,backend/app/services/governance.py:42,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,verify(),method,backend/app/services/governance.py:71,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,_apply_preapproval(),method,backend/app/services/governance.py:155,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,_consult_judge(),method,backend/app/services/governance.py:195,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,_judge_finding(),method,backend/app/services/governance.py:279,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,_hard_block(),method,backend/app/services/governance.py:289,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.7,GovernanceService,_record(),method,backend/app/services/governance.py:303,exists,"FR-7.1, FR-7.11 – FR-7.13, FR-3.5"
+1.8,InjectionDetector,PATTERNS,attribute,backend/app/services/injection.py:13,exists,"FR-7.6, FR-11.1, FR-11.2"
+1.8,InjectionDetector,scan_text(),method,backend/app/services/injection.py:25,exists,"FR-7.6, FR-11.1, FR-11.2"
+1.8,InjectionDetector,analyze_parameters(),method,backend/app/services/injection.py:46,exists,"FR-7.6, FR-11.1, FR-11.2"
+1.5,ScopeProposal,items,attribute,backend/app/services/intent.py:86,exists,FR-2.1 – FR-2.5
+1.5,ScopeProposal,drafted_by,attribute,backend/app/services/intent.py:87,exists,FR-2.1 – FR-2.5
+1.5,ScopeProposal,allowed(),method,backend/app/services/intent.py:90,exists,FR-2.1 – FR-2.5
+1.5,ScopeProposal,forbidden(),method,backend/app/services/intent.py:94,exists,FR-2.1 – FR-2.5
+1.5,ScopeProposal,approval_required(),method,backend/app/services/intent.py:100,exists,FR-2.1 – FR-2.5
+1.5,ScopeDrafter,draft(),method,backend/app/services/intent.py:105,exists,FR-2.1 – FR-2.5
+1.5,RuleBasedScopeDrafter,draft(),method,backend/app/services/intent.py:113,exists,FR-2.1 – FR-2.5
+1.5,RuleBasedScopeDrafter,_classify(),method,backend/app/services/intent.py:122,exists,FR-2.1 – FR-2.5
+1.5,intent.py,tokens(),function,backend/app/services/intent.py:57,exists,FR-2.1 – FR-2.5
+1.5,intent.py,impact_group(),function,backend/app/services/intent.py:71,exists,FR-2.1 – FR-2.5
+1.5,intent.py,summarize(),function,backend/app/services/intent.py:148,exists,FR-2.1 – FR-2.5
+1.5,IntentService,store,attribute,backend/app/services/intent_service.py:32,exists,FR-2.1 – FR-2.5
+1.5,IntentService,drafter,attribute,backend/app/services/intent_service.py:33,exists,FR-2.1 – FR-2.5
+1.5,IntentService,tokens,attribute,backend/app/services/intent_service.py:34,exists,FR-2.1 – FR-2.5
+1.5,IntentService,draft_ttl,attribute,backend/app/services/intent_service.py:35,exists,FR-2.1 – FR-2.5
+1.5,IntentService,__init__(),method,backend/app/services/intent_service.py:24,exists,FR-2.1 – FR-2.5
+1.5,IntentService,create_draft(),method,backend/app/services/intent_service.py:37,exists,FR-2.1 – FR-2.5
+1.5,IntentService,get_draft(),method,backend/app/services/intent_service.py:62,exists,FR-2.1 – FR-2.5
+1.5,IntentService,confirm(),method,backend/app/services/intent_service.py:68,exists,FR-2.1 – FR-2.5
+1.5,IntentService,reject(),method,backend/app/services/intent_service.py:104,exists,FR-2.1 – FR-2.5
+1.5,TokenCheck,valid,attribute,backend/app/services/intent_tokens.py:42,exists,"FR-2.6, FR-7.2"
+1.5,TokenCheck,code,attribute,backend/app/services/intent_tokens.py:43,exists,"FR-2.6, FR-7.2"
+1.5,IntentTokenService,_public,attribute,backend/app/services/intent_tokens.py:62,exists,"FR-2.6, FR-7.2"
+1.5,IntentTokenService,ttl,attribute,backend/app/services/intent_tokens.py:63,exists,"FR-2.6, FR-7.2"
+1.5,IntentTokenService,_key,attribute,backend/app/services/intent_tokens.py:55,exists,"FR-2.6, FR-7.2"
+1.5,IntentTokenService,__init__(),method,backend/app/services/intent_tokens.py:47,exists,"FR-2.6, FR-7.2"
+1.5,IntentTokenService,public_key_b64(),method,backend/app/services/intent_tokens.py:66,exists,"FR-2.6, FR-7.2"
+1.5,IntentTokenService,issue(),method,backend/app/services/intent_tokens.py:72,exists,"FR-2.6, FR-7.2"
+1.5,IntentTokenService,verify(),method,backend/app/services/intent_tokens.py:95,exists,"FR-2.6, FR-7.2"
+1.5,intent_tokens.py,_b64e(),function,backend/app/services/intent_tokens.py:32,exists,"FR-2.6, FR-7.2"
+1.5,intent_tokens.py,_b64d(),function,backend/app/services/intent_tokens.py:36,exists,"FR-2.6, FR-7.2"
+1.7 / 1.5,JudgeVerdict,verdict,attribute,backend/app/services/judge.py:46,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,JudgeVerdict,reason,attribute,backend/app/services/judge.py:47,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,JudgeRequest,intent,attribute,backend/app/services/judge.py:52,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,JudgeRequest,scope,attribute,backend/app/services/judge.py:53,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,JudgeRequest,tool,attribute,backend/app/services/judge.py:54,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,JudgeRequest,arguments,attribute,backend/app/services/judge.py:55,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,JudgeRequest,history,attribute,backend/app/services/judge.py:56,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,Judge,name,attribute,backend/app/services/judge.py:60,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,Judge,judge(),method,backend/app/services/judge.py:62,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaJudge,base_url,attribute,backend/app/services/judge.py:114,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaJudge,model,attribute,backend/app/services/judge.py:115,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaJudge,name,attribute,backend/app/services/judge.py:116,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaJudge,_client,attribute,backend/app/services/judge.py:117,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaJudge,__init__(),method,backend/app/services/judge.py:106,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaJudge,judge(),method,backend/app/services/judge.py:119,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,DraftedTools,tools,attribute,backend/app/services/judge.py:157,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaScopeDrafter,judge,attribute,backend/app/services/judge.py:167,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaScopeDrafter,fallback,attribute,backend/app/services/judge.py:168,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaScopeDrafter,__init__(),method,backend/app/services/judge.py:166,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,OllamaScopeDrafter,draft(),method,backend/app/services/judge.py:170,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,judge.py,_truncate(),function,backend/app/services/judge.py:65,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,judge.py,build_user_message(),function,backend/app/services/judge.py:77,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,judge.py,parse_verdict(),function,backend/app/services/judge.py:98,exists,"FR-7.11, FR-2.2"
+1.7 / 1.5,judge.py,build_judge(),function,backend/app/services/judge.py:138,exists,"FR-7.11, FR-2.2"
+1.7,PolicyResult,allowed,attribute,backend/app/services/policy.py:17,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,PolicyResult,code,attribute,backend/app/services/policy.py:18,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,PolicyResult,message,attribute,backend/app/services/policy.py:19,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,PermissionPolicy,evaluate(),method,backend/app/services/policy.py:94,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,PermissionPolicy,preapproved(),method,backend/app/services/policy.py:122,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,PermissionPolicy,_destinations(),method,backend/app/services/policy.py:161,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,PermissionPolicy,_check_boundaries(),method,backend/app/services/policy.py:175,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,PermissionPolicy,_value(),method,backend/app/services/policy.py:225,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,PermissionPolicy,_matches(),method,backend/app/services/policy.py:233,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,policy.py,_string_values(),function,backend/app/services/policy.py:25,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,policy.py,_inside_roots(),function,backend/app/services/policy.py:37,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,policy.py,_destination_allowed(),function,backend/app/services/policy.py:47,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,policy.py,_pattern_matches(),function,backend/app/services/policy.py:65,exists,"FR-7.4, FR-6.3, FR-7.10"
+1.7,DecisionLayer,RULES,attribute,backend/app/services/risk.py:21,exists,"FR-7.8, FR-7.9"
+1.7,DecisionLayer,SCORE,attribute,backend/app/services/risk.py:22,exists,"FR-7.8, FR-7.9"
+1.7,DecisionLayer,HIGH_IMPACT,attribute,backend/app/services/risk.py:23,exists,"FR-7.8, FR-7.9"
+1.7,DecisionLayer,SESSION,attribute,backend/app/services/risk.py:24,exists,"FR-7.8, FR-7.9"
+1.7,DecisionLayer,JUDGE,attribute,backend/app/services/risk.py:25,exists,"FR-7.8, FR-7.9"
+1.7,DecisionLayer,USER_POLICY,attribute,backend/app/services/risk.py:27,exists,"FR-7.8, FR-7.9"
+1.7,RiskAssessment,previous,attribute,backend/app/services/risk.py:32,exists,"FR-7.8, FR-7.9"
+1.7,RiskAssessment,delta,attribute,backend/app/services/risk.py:33,exists,"FR-7.8, FR-7.9"
+1.7,RiskAssessment,current,attribute,backend/app/services/risk.py:34,exists,"FR-7.8, FR-7.9"
+1.7,RiskAssessment,outcome,attribute,backend/app/services/risk.py:35,exists,"FR-7.8, FR-7.9"
+1.7,RiskAssessment,reason_code,attribute,backend/app/services/risk.py:36,exists,"FR-7.8, FR-7.9"
+1.7,RiskAssessment,reason,attribute,backend/app/services/risk.py:37,exists,"FR-7.8, FR-7.9"
+1.7,RiskAssessment,action_risk,attribute,backend/app/services/risk.py:38,exists,"FR-7.8, FR-7.9"
+1.7,RiskAssessment,decided_by,attribute,backend/app/services/risk.py:39,exists,"FR-7.8, FR-7.9"
+1.7,RiskEngine,BASE_RISK,attribute,backend/app/services/risk.py:47,exists,"FR-7.8, FR-7.9"
+1.7,RiskEngine,ESCALATE_AT,attribute,backend/app/services/risk.py:53,exists,"FR-7.8, FR-7.9"
+1.7,RiskEngine,BLOCK_AT,attribute,backend/app/services/risk.py:54,exists,"FR-7.8, FR-7.9"
+1.7,RiskEngine,SESSION_REVIEW_AT,attribute,backend/app/services/risk.py:55,exists,"FR-7.8, FR-7.9"
+1.7,RiskEngine,HARD_BLOCK_SUSPICION,attribute,backend/app/services/risk.py:56,exists,"FR-7.8, FR-7.9"
+1.7,RiskEngine,hard_block(),method,backend/app/services/risk.py:58,exists,"FR-7.8, FR-7.9"
+1.7,RiskEngine,assess(),method,backend/app/services/risk.py:71,exists,"FR-7.8, FR-7.9"
+1.7,risk.py,_clamp(),function,backend/app/services/risk.py:42,exists,"FR-7.8, FR-7.9"
+1.11,DatabaseStore,database,attribute,backend/app/services/store.py:58,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,__init__(),method,backend/app/services/store.py:57,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,create_session(),method,backend/app/services/store.py:60,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,get_session(),method,backend/app/services/store.py:96,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,list_sessions(),method,backend/app/services/store.py:111,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,update_intent(),method,backend/app/services/store.py:131,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,revoke_session(),method,backend/app/services/store.py:155,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,create_draft(),method,backend/app/services/store.py:170,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,get_draft(),method,backend/app/services/store.py:190,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,resolve_draft(),method,backend/app/services/store.py:199,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,link_draft_session(),method,backend/app/services/store.py:224,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_draft_proposal(),method,backend/app/services/store.py:232,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_refresh_draft(),method,backend/app/services/store.py:244,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_to_draft(),method,backend/app/services/store.py:252,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,register_tool(),method,backend/app/services/store.py:274,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,is_tool_registered(),method,backend/app/services/store.py:301,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,get_tool(),method,backend/app/services/store.py:305,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,list_tools(),method,backend/app/services/store.py:312,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_optional_list(),method,backend/app/services/store.py:318,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_to_tool(),method,backend/app/services/store.py:322,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,create_agent(),method,backend/app/services/store.py:344,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,get_agent(),method,backend/app/services/store.py:363,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,revoke_agent(),method,backend/app/services/store.py:368,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,claim_signed_request(),method,backend/app/services/store.py:379,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,create_policy(),method,backend/app/services/store.py:416,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,list_policies(),method,backend/app/services/store.py:433,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,policies_for_session(),method,backend/app/services/store.py:444,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_to_policy(),method,backend/app/services/store.py:452,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,record_decision(),method,backend/app/services/store.py:461,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,list_pending_approvals(),method,backend/app/services/store.py:625,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,update_decision_latency(),method,backend/app/services/store.py:644,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,get_approval(),method,backend/app/services/store.py:653,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,resolve_approval(),method,backend/app/services/store.py:662,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,consume_approval(),method,backend/app/services/store.py:685,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_refresh_approval(),method,backend/app/services/store.py:707,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_to_approval(),method,backend/app/services/store.py:719,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,audit_for_session(),method,backend/app/services/store.py:733,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,verify_audit_chain(),method,backend/app/services/store.py:764,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,pipeline_metrics(),method,backend/app/services/store.py:817,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,risk_for_session(),method,backend/app/services/store.py:836,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,recent_activity(),method,backend/app/services/store.py:856,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,recent_calls(),method,backend/app/services/store.py:875,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,count_blocks(),method,backend/app/services/store.py:890,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,findings_for_session(),method,backend/app/services/store.py:905,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_anchor_record(),method,backend/app/services/store.py:926,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_to_session(),method,backend/app/services/store.py:960,exists,all persistence; see method groups in Figure 20
+1.11,DatabaseStore,_to_agent(),method,backend/app/services/store.py:980,exists,all persistence; see method groups in Figure 20
+1.7,PipelineTimer,_started,attribute,backend/app/services/timing.py:7,exists,FR-7.12
+1.7,PipelineTimer,timings_ms,attribute,backend/app/services/timing.py:8,exists,FR-7.12
+1.7,PipelineTimer,__init__(),method,backend/app/services/timing.py:6,exists,FR-7.12
+1.7,PipelineTimer,stage(),method,backend/app/services/timing.py:11,exists,FR-7.12
+1.7,PipelineTimer,elapsed_ms(),method,backend/app/services/timing.py:19,exists,FR-7.12
+1.1,cli.py,build_guard(),function,gateway/asgp_gateway/cli.py:28,exists,"FR-8.9, FR-11.3"
+1.1,cli.py,register_tools(),function,gateway/asgp_gateway/cli.py:48,exists,"FR-8.9, FR-11.3"
+1.1,cli.py,serve(),function,gateway/asgp_gateway/cli.py:79,exists,"FR-8.9, FR-11.3"
+1.1,cli.py,main(),function,gateway/asgp_gateway/cli.py:102,exists,"FR-8.9, FR-11.3"
+1.1,UpstreamServer,name,attribute,gateway/asgp_gateway/config.py:16,exists,"FR-8.9, FR-11.3"
+1.1,UpstreamServer,command,attribute,gateway/asgp_gateway/config.py:17,exists,"FR-8.9, FR-11.3"
+1.1,UpstreamServer,args,attribute,gateway/asgp_gateway/config.py:18,exists,"FR-8.9, FR-11.3"
+1.1,UpstreamServer,env,attribute,gateway/asgp_gateway/config.py:19,exists,"FR-8.9, FR-11.3"
+1.1,UpstreamServer,url,attribute,gateway/asgp_gateway/config.py:20,exists,"FR-8.9, FR-11.3"
+1.1,UpstreamServer,one_transport(),method,gateway/asgp_gateway/config.py:23,exists,"FR-8.9, FR-11.3"
+1.1,ToolPolicy,sensitivity,attribute,gateway/asgp_gateway/config.py:34,exists,"FR-8.9, FR-11.3"
+1.1,ToolPolicy,category,attribute,gateway/asgp_gateway/config.py:35,exists,"FR-8.9, FR-11.3"
+1.1,ToolPolicy,description,attribute,gateway/asgp_gateway/config.py:36,exists,"FR-8.9, FR-11.3"
+1.1,ToolPolicy,path_parameters,attribute,gateway/asgp_gateway/config.py:37,exists,"FR-8.9, FR-11.3"
+1.1,ToolPolicy,destination_parameters,attribute,gateway/asgp_gateway/config.py:38,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,base_url,attribute,gateway/asgp_gateway/config.py:44,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,session_id,attribute,gateway/asgp_gateway/config.py:45,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,agent_key_env,attribute,gateway/asgp_gateway/config.py:46,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,admin_key_env,attribute,gateway/asgp_gateway/config.py:47,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,intent_token_env,attribute,gateway/asgp_gateway/config.py:48,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,session_id_env,attribute,gateway/asgp_gateway/config.py:49,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,approval_timeout_seconds,attribute,gateway/asgp_gateway/config.py:50,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,max_blocks,attribute,gateway/asgp_gateway/config.py:51,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,timeout_seconds,attribute,gateway/asgp_gateway/config.py:52,exists,"FR-8.9, FR-11.3"
+1.1,ASGPConnection,resolved_session_id(),method,gateway/asgp_gateway/config.py:54,exists,"FR-8.9, FR-11.3"
+1.1,GatewayConfig,asgp,attribute,gateway/asgp_gateway/config.py:64,exists,"FR-8.9, FR-11.3"
+1.1,GatewayConfig,upstreams,attribute,gateway/asgp_gateway/config.py:65,exists,"FR-8.9, FR-11.3"
+1.1,GatewayConfig,tools,attribute,gateway/asgp_gateway/config.py:66,exists,"FR-8.9, FR-11.3"
+1.1,GatewayConfig,register_tools,attribute,gateway/asgp_gateway/config.py:67,exists,"FR-8.9, FR-11.3"
+1.1,GatewayConfig,scan_results,attribute,gateway/asgp_gateway/config.py:68,exists,"FR-8.9, FR-11.3"
+1.1,GatewayConfig,unique_upstreams(),method,gateway/asgp_gateway/config.py:71,exists,"FR-8.9, FR-11.3"
+1.1,GatewayConfig,load(),method,gateway/asgp_gateway/config.py:78,exists,"FR-8.9, FR-11.3"
+1.1,UpstreamClient,list_tools(),method,gateway/asgp_gateway/gateway.py:34,exists,"FR-8.9, FR-11.3"
+1.1,UpstreamClient,call_tool(),method,gateway/asgp_gateway/gateway.py:36,exists,"FR-8.9, FR-11.3"
+1.1,Route,upstream,attribute,gateway/asgp_gateway/gateway.py:43,exists,"FR-8.9, FR-11.3"
+1.1,Route,original_name,attribute,gateway/asgp_gateway/gateway.py:44,exists,"FR-8.9, FR-11.3"
+1.1,Route,tool,attribute,gateway/asgp_gateway/gateway.py:45,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,guard,attribute,gateway/asgp_gateway/gateway.py:61,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,upstreams,attribute,gateway/asgp_gateway/gateway.py:62,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,scan_results,attribute,gateway/asgp_gateway/gateway.py:63,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,name,attribute,gateway/asgp_gateway/gateway.py:64,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,routes,attribute,gateway/asgp_gateway/gateway.py:65,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,__init__(),method,gateway/asgp_gateway/gateway.py:53,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,discover(),method,gateway/asgp_gateway/gateway.py:67,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,list_tools(),method,gateway/asgp_gateway/gateway.py:87,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,call_tool(),method,gateway/asgp_gateway/gateway.py:90,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,_scan(),method,gateway/asgp_gateway/gateway.py:115,exists,"FR-8.9, FR-11.3"
+1.1,ASGPGateway,build_server(),method,gateway/asgp_gateway/gateway.py:131,exists,"FR-8.9, FR-11.3"
+1.1,gateway.py,_error(),function,gateway/asgp_gateway/gateway.py:48,exists,"FR-8.9, FR-11.3"
+1.1,claude_agent.py,_decide(),function,sdk/asgp_sdk/adapters/claude_agent.py:37,exists,FR-8.6 – FR-8.8
+1.1,claude_agent.py,asgp_can_use_tool(),function,sdk/asgp_sdk/adapters/claude_agent.py:49,exists,FR-8.6 – FR-8.8
+1.1,claude_agent.py,asgp_pre_tool_use_hook(),function,sdk/asgp_sdk/adapters/claude_agent.py:61,exists,FR-8.6 – FR-8.8
+1.1,claude_agent.py,asgp_hooks(),function,sdk/asgp_sdk/adapters/claude_agent.py:88,exists,FR-8.6 – FR-8.8
+1.1,ASGPMiddleware,guard,attribute,sdk/asgp_sdk/adapters/langchain.py:56,exists,FR-8.6 – FR-8.8
+1.1,ASGPMiddleware,approval_mode,attribute,sdk/asgp_sdk/adapters/langchain.py:57,exists,FR-8.6 – FR-8.8
+1.1,ASGPMiddleware,scan_results,attribute,sdk/asgp_sdk/adapters/langchain.py:58,exists,FR-8.6 – FR-8.8
+1.1,ASGPMiddleware,__init__(),method,sdk/asgp_sdk/adapters/langchain.py:48,exists,FR-8.6 – FR-8.8
+1.1,ASGPMiddleware,wrap_tool_call(),method,sdk/asgp_sdk/adapters/langchain.py:62,exists,FR-8.6 – FR-8.8
+1.1,ASGPMiddleware,awrap_tool_call(),method,sdk/asgp_sdk/adapters/langchain.py:73,exists,FR-8.6 – FR-8.8
+1.1,ASGPMiddleware,_approved(),method,sdk/asgp_sdk/adapters/langchain.py:93,exists,FR-8.6 – FR-8.8
+1.1,ASGPMiddleware,_scan(),method,sdk/asgp_sdk/adapters/langchain.py:115,exists,FR-8.6 – FR-8.8
+1.1,ASGPMiddleware,_blocked(),method,sdk/asgp_sdk/adapters/langchain.py:126,exists,FR-8.6 – FR-8.8
+1.1,langchain.py,asgp_wrap_tool_call(),function,sdk/asgp_sdk/adapters/langchain.py:135,exists,FR-8.6 – FR-8.8
+1.1,GuardedToolbox,guard,attribute,sdk/asgp_sdk/adapters/raw.py:36,exists,FR-8.6 – FR-8.8
+1.1,GuardedToolbox,tools,attribute,sdk/asgp_sdk/adapters/raw.py:37,exists,FR-8.6 – FR-8.8
+1.1,GuardedToolbox,scan_results,attribute,sdk/asgp_sdk/adapters/raw.py:38,exists,FR-8.6 – FR-8.8
+1.1,GuardedToolbox,__init__(),method,sdk/asgp_sdk/adapters/raw.py:29,exists,FR-8.6 – FR-8.8
+1.1,GuardedToolbox,call(),method,sdk/asgp_sdk/adapters/raw.py:40,exists,FR-8.6 – FR-8.8
+1.1,GuardedToolbox,openai_tool_messages(),method,sdk/asgp_sdk/adapters/raw.py:65,exists,FR-8.6 – FR-8.8
+1.1,GuardedToolbox,anthropic_tool_results(),method,sdk/asgp_sdk/adapters/raw.py:82,exists,FR-8.6 – FR-8.8
+1.1,GuardedToolbox,ollama_tool_messages(),method,sdk/asgp_sdk/adapters/raw.py:101,exists,FR-8.6 – FR-8.8
+1.1,raw.py,_get(),function,sdk/asgp_sdk/adapters/raw.py:22,exists,FR-8.6 – FR-8.8
+1.1,Verifier,verify(),method,sdk/asgp_sdk/client.py:21,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentGuard,ingest_content(),method,sdk/asgp_sdk/client.py:25,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,base_url,attribute,sdk/asgp_sdk/client.py:39,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,timeout_seconds,attribute,sdk/asgp_sdk/client.py:40,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,signer,attribute,sdk/asgp_sdk/client.py:41,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,intent_anchor_hash,attribute,sdk/asgp_sdk/client.py:42,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,api_key,attribute,sdk/asgp_sdk/client.py:43,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,intent_token,attribute,sdk/asgp_sdk/client.py:44,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,__init__(),method,sdk/asgp_sdk/client.py:29,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,headers(),method,sdk/asgp_sdk/client.py:47,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,verify(),method,sdk/asgp_sdk/client.py:50,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,ingest_content(),method,sdk/asgp_sdk/client.py:69,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,get_approval(),method,sdk/asgp_sdk/client.py:82,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,consume_approval(),method,sdk/asgp_sdk/client.py:94,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ASGPClient,wait_for_approval(),method,sdk/asgp_sdk/client.py:106,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,DecisionOutcome,ALLOW,attribute,sdk/asgp_sdk/contracts.py:10,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,DecisionOutcome,BLOCK,attribute,sdk/asgp_sdk/contracts.py:11,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,DecisionOutcome,ESCALATE,attribute,sdk/asgp_sdk/contracts.py:12,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,action_id,attribute,sdk/asgp_sdk/contracts.py:24,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,outcome,attribute,sdk/asgp_sdk/contracts.py:25,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,reason_codes,attribute,sdk/asgp_sdk/contracts.py:26,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,approval_id,attribute,sdk/asgp_sdk/contracts.py:27,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,risk_before,attribute,sdk/asgp_sdk/contracts.py:28,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,risk_delta,attribute,sdk/asgp_sdk/contracts.py:29,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,risk_after,attribute,sdk/asgp_sdk/contracts.py:30,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,intent_alignment,attribute,sdk/asgp_sdk/contracts.py:31,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,findings,attribute,sdk/asgp_sdk/contracts.py:32,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,stage_timings_ms,attribute,sdk/asgp_sdk/contracts.py:33,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,total_latency_ms,attribute,sdk/asgp_sdk/contracts.py:34,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,action_risk,attribute,sdk/asgp_sdk/contracts.py:35,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,decided_by,attribute,sdk/asgp_sdk/contracts.py:36,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,intent_anchor_version,attribute,sdk/asgp_sdk/contracts.py:37,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,VerificationResult,validate_approval_reference(),method,sdk/asgp_sdk/contracts.py:40,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,action_id,attribute,sdk/asgp_sdk/contracts.py:51,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,session_id,attribute,sdk/asgp_sdk/contracts.py:52,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,tool_name,attribute,sdk/asgp_sdk/contracts.py:53,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,parameters,attribute,sdk/asgp_sdk/contracts.py:54,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,agent_id,attribute,sdk/asgp_sdk/contracts.py:55,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,intent_anchor_hash,attribute,sdk/asgp_sdk/contracts.py:56,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,scope,attribute,sdk/asgp_sdk/contracts.py:57,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,timestamp,attribute,sdk/asgp_sdk/contracts.py:58,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,expires_at,attribute,sdk/asgp_sdk/contracts.py:59,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,nonce,attribute,sdk/asgp_sdk/contracts.py:60,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,sequence,attribute,sdk/asgp_sdk/contracts.py:61,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,signature,attribute,sdk/asgp_sdk/contracts.py:62,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionRequest,intent_token,attribute,sdk/asgp_sdk/contracts.py:63,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalState,PENDING,attribute,sdk/asgp_sdk/contracts.py:67,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalState,APPROVED,attribute,sdk/asgp_sdk/contracts.py:68,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalState,REJECTED,attribute,sdk/asgp_sdk/contracts.py:69,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalState,EXPIRED,attribute,sdk/asgp_sdk/contracts.py:70,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalState,CONSUMED,attribute,sdk/asgp_sdk/contracts.py:71,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentDisposition,CLEAN,attribute,sdk/asgp_sdk/contracts.py:75,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentDisposition,QUARANTINED,attribute,sdk/asgp_sdk/contracts.py:76,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentIngressRequest,session_id,attribute,sdk/asgp_sdk/contracts.py:82,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentIngressRequest,content,attribute,sdk/asgp_sdk/contracts.py:83,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentIngressRequest,source,attribute,sdk/asgp_sdk/contracts.py:84,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentIngressResult,disposition,attribute,sdk/asgp_sdk/contracts.py:90,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentIngressResult,safe_content,attribute,sdk/asgp_sdk/contracts.py:91,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentIngressResult,max_confidence,attribute,sdk/asgp_sdk/contracts.py:92,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentIngressResult,findings,attribute,sdk/asgp_sdk/contracts.py:93,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,SecurityFindingResult,code,attribute,sdk/asgp_sdk/contracts.py:99,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,SecurityFindingResult,kind,attribute,sdk/asgp_sdk/contracts.py:100,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,SecurityFindingResult,severity,attribute,sdk/asgp_sdk/contracts.py:101,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,SecurityFindingResult,confidence,attribute,sdk/asgp_sdk/contracts.py:102,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,SecurityFindingResult,evidence,attribute,sdk/asgp_sdk/contracts.py:103,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,SecurityFindingResult,risk_delta,attribute,sdk/asgp_sdk/contracts.py:104,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalResult,approval_id,attribute,sdk/asgp_sdk/contracts.py:114,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalResult,action_id,attribute,sdk/asgp_sdk/contracts.py:115,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalResult,status,attribute,sdk/asgp_sdk/contracts.py:116,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionBlocked,reason_codes,attribute,sdk/asgp_sdk/exceptions.py:11,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ActionBlocked,__init__(),method,sdk/asgp_sdk/exceptions.py:10,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentQuarantined,finding_codes,attribute,sdk/asgp_sdk/exceptions.py:23,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ContentQuarantined,__init__(),method,sdk/asgp_sdk/exceptions.py:22,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalClient,get_approval(),method,sdk/asgp_sdk/guard.py:43,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalClient,consume_approval(),method,sdk/asgp_sdk/guard.py:45,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ApprovalClient,wait_for_approval(),method,sdk/asgp_sdk/guard.py:47,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,GuardDecision,outcome,attribute,sdk/asgp_sdk/guard.py:54,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,GuardDecision,reason_codes,attribute,sdk/asgp_sdk/guard.py:55,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,GuardDecision,action_id,attribute,sdk/asgp_sdk/guard.py:56,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,GuardDecision,tool_name,attribute,sdk/asgp_sdk/guard.py:57,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,GuardDecision,approval_id,attribute,sdk/asgp_sdk/guard.py:58,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,GuardDecision,call_id,attribute,sdk/asgp_sdk/guard.py:59,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,GuardDecision,allowed(),method,sdk/asgp_sdk/guard.py:62,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,GuardDecision,message(),method,sdk/asgp_sdk/guard.py:66,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,verifier,attribute,sdk/asgp_sdk/guard.py:81,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,session_id,attribute,sdk/asgp_sdk/guard.py:82,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,intent_token,attribute,sdk/asgp_sdk/guard.py:83,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,content_guard,attribute,sdk/asgp_sdk/guard.py:84,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,max_blocks,attribute,sdk/asgp_sdk/guard.py:85,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,approval_timeout_seconds,attribute,sdk/asgp_sdk/guard.py:86,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,blocks,attribute,sdk/asgp_sdk/guard.py:87,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,_cache,attribute,sdk/asgp_sdk/guard.py:88,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,_lock,attribute,sdk/asgp_sdk/guard.py:89,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,__init__(),method,sdk/asgp_sdk/guard.py:71,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,terminated(),method,sdk/asgp_sdk/guard.py:92,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,ensure_running(),method,sdk/asgp_sdk/guard.py:95,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,check(),method,sdk/asgp_sdk/guard.py:99,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,wait_for_approval(),method,sdk/asgp_sdk/guard.py:147,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,poll_approval(),method,sdk/asgp_sdk/guard.py:162,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,ToolGuard,scan_result(),method,sdk/asgp_sdk/guard.py:183,exists,"FR-8.1 – FR-8.5, FR-9.2, FR-9.3"
+1.1,Ed25519KeyPair,_private_key,attribute,sdk/asgp_sdk/signing.py:40,exists,FR-7.3
+1.1,Ed25519KeyPair,__init__(),method,sdk/asgp_sdk/signing.py:39,exists,FR-7.3
+1.1,Ed25519KeyPair,generate(),method,sdk/asgp_sdk/signing.py:43,exists,FR-7.3
+1.1,Ed25519KeyPair,public_key_base64(),method,sdk/asgp_sdk/signing.py:47,exists,FR-7.3
+1.1,Ed25519KeyPair,signer(),method,sdk/asgp_sdk/signing.py:54,exists,FR-7.3
+1.1,ActionSigner,agent_id,attribute,sdk/asgp_sdk/signing.py:70,exists,FR-7.3
+1.1,ActionSigner,_private_key,attribute,sdk/asgp_sdk/signing.py:71,exists,FR-7.3
+1.1,ActionSigner,_lifetime,attribute,sdk/asgp_sdk/signing.py:72,exists,FR-7.3
+1.1,ActionSigner,_sequence,attribute,sdk/asgp_sdk/signing.py:73,exists,FR-7.3
+1.1,ActionSigner,_lock,attribute,sdk/asgp_sdk/signing.py:74,exists,FR-7.3
+1.1,ActionSigner,__init__(),method,sdk/asgp_sdk/signing.py:63,exists,FR-7.3
+1.1,ActionSigner,sign(),method,sdk/asgp_sdk/signing.py:76,exists,FR-7.3
+1.1,signing.py,_canonical_payload(),function,sdk/asgp_sdk/signing.py:14,exists,FR-7.3
+1.1,tools.py,guard_content(),function,sdk/asgp_sdk/tools.py:21,exists,"FR-8.1, FR-11.3"
+1.1,tools.py,protect_tool(),function,sdk/asgp_sdk/tools.py:34,exists,"FR-8.1, FR-11.3"
+1.11,migration 0008,,design v4 alignment,backend/migrations/versions/0008_owner_policies_preapproval.py,done (was missing),"FR-3.2, FR-4.3, FR-6.3, FR-6.4, NFR-10"
+1.11,SessionRecord.owner,,design v4 alignment,backend/app/db/models.py:23,done (was missing),"FR-3.2, FR-3.3"
+1.5,Session.owner,,design v4 alignment,backend/app/domain/sessions.py:47,done (was missing),FR-3.2
+1.11,"DatabaseStore.create_session(…, owner)",,design v4 alignment,backend/app/services/store.py:60,done (was differs),FR-3.2
+1.11,DatabaseStore.list_sessions(owner),,design v4 alignment,backend/app/services/store.py:111,done (was differs),FR-3.3
+1.11,DatabaseStore.list_pending_approvals(owner),,design v4 alignment,backend/app/services/store.py:625,done (was differs),"FR-10.1, FR-10.4"
+1.4,"owned_session(), OwnedSession",,design v4 alignment,backend/app/api/dependencies.py:28,done (was missing),"FR-2.7, FR-3.3, FR-12.2, FR-13.5, NFR-03"
+1.4,"owned_approval(), OwnedApproval",,design v4 alignment,backend/app/api/dependencies.py:36,done (was missing),FR-10.4
+1.4,"sessions router: get_session, update_intent, revoke_session, list_sessions",,design v4 alignment,backend/app/api/sessions.py:22,done (was differs),"FR-3.3, FR-2.8, FR-3.4"
+1.4,intents router: issue_token,,design v4 alignment,backend/app/api/intents.py:68,done (was differs),FR-2.7
+1.4,"approvals router: list_pending_approvals, resolve_approval",,design v4 alignment,backend/app/api/approvals.py:33,done (was differs),"FR-10.1, FR-10.4"
+1.4,"audit router: list_audit_events, verify_audit_chain",,design v4 alignment,backend/app/api/audit.py:10,done (was differs),"FR-12.2, FR-12.3"
+1.4,risk router: list_risk_changes,,design v4 alignment,backend/app/api/risk.py:10,done (was differs),"FR-13.1, FR-13.5"
+1.4,security router: list_findings,,design v4 alignment,backend/app/api/security.py:46,done (was differs),"FR-13.2, FR-13.5"
+1.3,"require_agent(), AgentOnly",,design v4 alignment,backend/app/core/auth.py:138,done (was missing),"FR-1.4, NFR-04"
+1.4,actions router: verify_action guard,,design v4 alignment,backend/app/api/actions.py:15,done (was differs),FR-1.4
+1.4,approvals router: consume_approval guard,,design v4 alignment,backend/app/api/approvals.py:49,done (was differs),FR-1.4
+1.11,ToolRecord.preapprovable,,design v4 alignment,backend/app/db/models.py:55,done (was missing),FR-4.3
+1.9,ToolDefinition.preapprovable,,design v4 alignment,backend/app/domain/tools.py:91,done (was missing),FR-4.3
+1.11,"PolicyRecord.owner, PolicyRecord.expires_at",,design v4 alignment,backend/app/db/models.py:90,done (was missing),"FR-6.3, FR-6.4"
+1.9,Policy.owner,,design v4 alignment,backend/app/domain/policies.py:109,done (was missing),FR-6.3
+1.9,PolicyEffect.PREAPPROVE,,design v4 alignment,backend/app/domain/policies.py:30,done (was missing),FR-6.4
+1.9,"PolicyCreate.destination_pattern, PolicyCreate.expires_at",,design v4 alignment,backend/app/domain/policies.py:74,done (was missing),FR-6.4
+1.11,"DatabaseStore.create_policy(…, owner)",,design v4 alignment,backend/app/services/store.py:416,done (was differs),"FR-6.3, FR-6.4"
+1.11,DatabaseStore.policies_for_session(session),,design v4 alignment,backend/app/services/store.py:444,done (was missing),"FR-6.3, FR-7.4"
+1.4,"policies router: create_policy, list_policies",,design v4 alignment,backend/app/api/policies.py:14,done (was differs),FR-6.2 – FR-6.4
+1.7,PermissionPolicy.preapproved(),,design v4 alignment,backend/app/services/policy.py:122,done (was missing),FR-7.10
+1.7,GovernanceService._apply_preapproval(),,design v4 alignment,backend/app/services/governance.py:155,done (was missing),"FR-7.1, FR-7.10"
+1.7,DecisionLayer.USER_POLICY; reason USER_PREAPPROVED,,design v4 alignment,backend/app/services/risk.py:27,done (was missing),"FR-7.10, FR-7.12"
+1.11,DatabaseStore.consume_approval() expiry check,,design v4 alignment,backend/app/services/store.py:685,done (was differs),FR-9.3
+1.11,DatabaseStore._refresh_approval(),,design v4 alignment,backend/app/services/store.py:707,done (was differs),"FR-9.3, FR-10.3"
+1.1,VerificationResult.decided_by values (SDK mirror),,design v4 alignment,sdk/asgp_sdk/contracts.py:36,no change needed,"FR-7.12, FR-8.1"

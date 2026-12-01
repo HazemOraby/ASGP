@@ -1,0 +1,141 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Data layer — 1.11 Data Store: DatabaseStore and Database
+left to right direction
+package "1.11 Data Store" <<data layer>> #F7F4FA {
+  class DatabaseStore <<services/store.py>> {
+    {field} +database
+    .. sessions and intent anchors (1.5) ..
+    {method} +create_session(request, confirmed_by, requires_intent_token, owner): Session
+    {method} +get_session(session_id: UUID): Session | None
+    {method} +list_sessions(owner: str): list[Session]
+    {method} +update_intent(session_id: UUID, request: IntentAnchorUpdate, confirmed_by: str | None): Session
+    {method} +revoke_session(session_id: UUID, reason: str | None = None): Session
+    {method} {static} -_anchor_record(session_id, version, request, created_at, confirmed_by): IntentAnchorRecord
+    {method} {static} -_to_session(record: SessionRecord, anchor: IntentAnchorRecord): Session
+    .. intent drafts (1.5) ..
+    {method} +create_draft(draft: IntentDraft): IntentDraft
+    {method} +get_draft(draft_id: UUID): IntentDraft | None
+    {method} +resolve_draft(draft_id, status, resolved_by, session_id): IntentDraft
+    {method} +link_draft_session(draft_id: UUID, session_id: UUID): None
+    {method} {static} -_draft_proposal(draft: IntentDraft): dict[str, object]
+    {method} {static} -_refresh_draft(record: IntentDraftRecord): None
+    {method} {static} -_to_draft(record: IntentDraftRecord): IntentDraft
+    .. tools, agents, policies (1.9) ..
+    {method} +register_tool(tool: ToolDefinition): ToolDefinition
+    {method} +is_tool_registered(name: str): bool
+    {method} +get_tool(name: str): ToolDefinition | None
+    {method} +list_tools(): list[ToolDefinition]
+    {method} {static} -_optional_list(values: tuple[str, ...] | None): list[str] | None
+    {method} {static} -_to_tool(record: ToolRecord): ToolDefinition
+    {method} +create_agent(request: AgentCreate): AgentIdentity
+    {method} +get_agent(agent_id: UUID): AgentIdentity | None
+    {method} +revoke_agent(agent_id: UUID): AgentIdentity
+    {method} +create_policy(request: PolicyCreate, owner: str | None = None): Policy
+    {method} +list_policies(owner: str | None = None): list[Policy]
+    {method} +policies_for_session(session: Session): list[Policy]
+    {method} {static} -_to_policy(record: PolicyRecord): Policy
+    {method} {static} -_to_agent(record: AgentRecord): AgentIdentity
+    .. pipeline writes and reads (1.7) ..
+    {method} +claim_signed_request(agent_id, nonce, sequence, action_id, expires_at): None
+    {method} +record_decision(action, assessment, reason_codes, safe_parameters, action_digest, …): tuple[UUID | None, bool]
+    {method} +update_decision_latency(action_id: UUID, total_latency_ms: float): None
+    {method} +recent_activity(session_id: UUID, limit: int = 20): list[Activity]
+    {method} +recent_calls(session_id: UUID, limit: int = 10): list[dict[str, object]]
+    {method} +count_blocks(session_id: UUID): int
+    .. approvals (1.6) ..
+    {method} +list_pending_approvals(owner: str): list[Approval]
+    {method} +get_approval(approval_id: UUID): Approval | None
+    {method} +resolve_approval(approval_id, resolution, resolved_by): Approval
+    {method} +consume_approval(approval_id: UUID, action_id: UUID): Approval
+    {method} {static} -_refresh_approval(db: object, record: ApprovalRecord): ApprovalRecord
+    {method} {static} -_to_approval(record: ApprovalRecord): Approval
+    .. audit and monitoring (1.10) ..
+    {method} +audit_for_session(session_id: UUID): list[AuditEvent]
+    {method} +verify_audit_chain(session_id: UUID): AuditVerification
+    {method} +pipeline_metrics(): dict[str, object]
+    {method} +risk_for_session(session_id: UUID): list[RiskChange]
+    {method} +findings_for_session(session_id: UUID): list[SecurityFinding]
+    .. other ..
+    {method} +__init__(database: Database): None
+  }
+  class Database <<db/session.py>> {
+    {field} +engine
+    {field} +session_factory
+    {method} +__init__(url: str): None
+    {method} +create_schema(): None
+    {method} +session(): Session
+  }
+  class VersionConflictError <<exception · services/store.py>>
+  class SessionNotFoundError <<exception · services/store.py>>
+  class ReplayError <<exception · services/store.py>>
+}
+class "ORM models (previous figure)" as ORM <<db/models.py>>
+class "PostgreSQL 17 (SQLite in tests)" as PG <<database>>
+DatabaseStore o--> Database : database
+DatabaseStore ..> ORM : reads / writes records
+Database ..> PG : SQLAlchemy engine,\nsession_factory
+DatabaseStore ..> VersionConflictError : «raise» stale anchor (409)
+DatabaseStore ..> SessionNotFoundError : «raise»
+DatabaseStore ..> ReplayError : «raise» nonce / sequence
+package "1.11 Data Store" {
+  note bottom of Database
+    DatabaseStore is the only class that touches the database.
+    Section titles show which Level 1 component each method
+    group serves. record_decision() writes the action, decision,
+    findings, risk change, approval (on ESCALATE) and audit event,
+    and moves the chain head, in one transaction.
+    list_sessions(owner) and list_pending_approvals(owner) return
+    only that owner's rows; list_policies(owner) returns the global
+    policies plus that owner's; consume_approval refuses an expired
+    approval.
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

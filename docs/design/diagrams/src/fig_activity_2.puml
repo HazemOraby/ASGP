@@ -1,0 +1,107 @@
+@startuml
+!include style.iuml
+title Verify Tool Call pipeline (2/2) — signals, risk, pre-approval, judge, record, outcome
+|#FBF9F1|1.7 Verification Pipeline|
+(S)
+note right: from part 1/2
+fork
+  :Intent alignment
+(lexical | hashing | sentence-transformers)
+over tool + arguments;
+fork again
+  |#FBF9F1|1.8 Content Scanner|
+  :Injection patterns
+in call arguments;
+  |1.7 Verification Pipeline|
+fork again
+  :Behaviour rules over
+recent session activity;
+end fork
+:Risk engine
+action_risk = base(sensitivity) + signals
+session_risk = previous + signals (never decreases);
+if (action_risk ≥ 70?) then (yes)
+  :BLOCK
+RISK_THRESHOLD_BLOCK; <<#FFCDD2>>
+elseif (action_risk ≥ 40?) then (yes)
+  :ESCALATE
+RISK_THRESHOLD_ESCALATE; <<#FFF2C2>>
+elseif (Tool high-impact?) then (yes)
+  if (Owner pre-approval matches tool + every destination,\nnot expired, tool marked pre-approvable,\nsession risk < 70, no injection / behaviour /\nprovider-failure finding?) then (yes)
+    :ALLOW
+USER_PREAPPROVED
+(decided_by = user_policy); <<#C8E6C9>>
+  else (no)
+    :ESCALATE
+HIGH_IMPACT_REQUIRES_APPROVAL; <<#FFF2C2>>
+  endif
+elseif (Session risk ≥ 70?) then (yes)
+  :ESCALATE
+SESSION_RISK_REQUIRES_REVIEW; <<#FFF2C2>>
+else (no)
+  :ALLOW
+TOOL_ALLOWED; <<#C8E6C9>>
+endif
+if (ESCALATE and local judge enabled?) then (yes)
+  :Local LLM judge · I.6
+(signed scope + structured call +
+prior calls; no untrusted content);
+  if (Verdict) then (block)
+    :BLOCK
+JUDGE_BLOCK; <<#FFCDD2>>
+  elseif (allow, decided_by = score, not high-impact,\nsession < 70, no injection / behaviour finding) then (yes)
+    :ALLOW
+JUDGE_ALLOW; <<#C8E6C9>>
+  else (escalate / allow not permitted /\nerror → JUDGE_UNAVAILABLE)
+    :keep ESCALATE; <<#FFF2C2>>
+  endif
+else (no)
+endif
+(H)
+note right
+  Hard BLOCKs (H) from part 1/2 join here
+  (decided_by = rules, session risk +20)
+end note
+|#F7F4FA|1.11 Data Store|
+:Record in one transaction: action, decision,
+findings, risk change, redacted hash-chained
+audit event and chain head.
+ESCALATE → pending approval (digest, expiry);
+|1.7 Verification Pipeline|
+if (BLOCK and blocks + 1 ≥ max_blocks_per_session?) then (yes)
+  :Revoke session
+SESSION_TERMINATED_REPEATED_BLOCKS;
+else (no)
+endif
+:Return ActionVerification;
+|#F3F8F2|1.1 Agent Integration (ToolGuard)|
+if (Outcome?) then (ALLOW)
+  :Run tool once · I.7;
+elseif () then (ESCALATE)
+  |#FBF9F1|1.6 Approval Manager|
+  :Approval pending: the owner approves
+once or rejects (I.2); the agent waits or
+is interrupted, then consumes (I.3);
+  |1.1 Agent Integration (ToolGuard)|
+  if (Approved and consumed?) then (yes)
+    :Run tool once · I.7;
+  else (no)
+    :Tool never runs; <<#FFCDD2>>
+  endif
+else (BLOCK or gateway error)
+  :Tool never runs.
+"Blocked by ASGP: …"; <<#FFCDD2>>
+endif
+if (Result scanning on?) then (yes)
+  |1.8 Content Scanner|
+  :Scan tool result
+(/content/ingress): clean → pass on,
+suspicious → quarantine notice;
+  |1.1 Agent Integration (ToolGuard)|
+else (no)
+endif
+stop
+legend right
+  Colours: green = ALLOW, yellow = ESCALATE, red = BLOCK or refused.
+endlegend
+@enduml

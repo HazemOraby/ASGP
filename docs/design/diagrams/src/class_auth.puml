@@ -1,0 +1,179 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title API layer — 1.3 Authentication & Roles, and the server wiring used by 1.4 REST API
+package "1.3 Authentication & Roles" <<API layer>> #F4F8FD {
+  enum Role <<core/auth.py>> {
+    ADMIN = 'admin'
+    USER = 'user'
+    AGENT = 'agent'
+  }
+  class Principal <<dataclass · core/auth.py>> {
+    {field} +name: str
+    {field} +role: Role
+  }
+  class AuthConfig <<dataclass · core/auth.py>> {
+    {field} +mode: AuthMode
+    {field} -_keys: dict[str, Principal]
+    {field} +key_count: int {readOnly}
+    {method} {static} +from_spec(mode: AuthMode, spec: str | None): AuthConfig
+    {method} +authenticate(presented: str | None): Principal | None
+  }
+  class "core/auth.py" as auth_mod <<module>> {
+    {field} {static} +API_KEY_HEADER = 'X-ASGP-Key'
+    {field} {static} +DEV_PRINCIPAL = Principal(name='auth-disabled', role=Role.ADMIN)
+    {field} {static} +AdminOnly = Annotated[Principal, Depends(require_roles(Role.ADMIN))]
+    {field} {static} +HumanUser = Annotated[Principal, Depends(require_roles(Role.USER))]
+    {field} {static} +AgentOnly = Annotated[Principal, Depends(require_agent)]
+    {field} {static} +AgentOrUser = Annotated[Principal, Depends(require_roles(Role.AGENT, …
+    {method} {static} -_digest(key: str): str
+    {method} {static} +parse_api_keys(spec: str): dict[str, Principal]
+    {method} {static} -_presented_key(request: Request): str | None
+    {method} {static} +current_principal(request: Request): Principal
+    {method} {static} +require_roles(*roles): Callable[[Principal], Principal]
+    {method} {static} +require_agent(request, principal): Principal
+  }
+}
+package "1.4 REST API" <<API layer>> #F4F8FD {
+  class "main.py" as main_mod <<module>> {
+    {method} {static} +async lifespan(_: FastAPI): AsyncIterator[None]
+    {method} {static} +create_app(database_url, …): FastAPI
+  }
+  class "api/dependencies.py" as deps_mod <<module>> {
+    {field} {static} +Services = Annotated[ServiceContainer, Depends(get_container)]
+    {field} {static} +OwnedSession = Annotated[Session, Depends(owned_session)]
+    {field} {static} +OwnedApproval = Annotated[Approval, Depends(owned_approval)]
+    {method} {static} +get_container(request: Request): ServiceContainer
+    {method} {static} +is_owner(session: Session | None, principal: Principal): bool
+    {method} {static} +owned_session(session_id, principal, container): Session
+    {method} {static} +owned_approval(approval_id, principal, container): Approval
+  }
+  class ServiceContainer <<dataclass · services/container.py>> {
+    {field} +database: Database
+    {field} +store: DatabaseStore
+    {field} +governance: GovernanceService
+    {field} +intents: IntentService
+    {field} +intent_tokens: IntentTokenService
+  }
+  class PipelineOptions <<dataclass · services/container.py>> {
+    {field} +alignment_provider: str
+    {field} +embedding_model: str
+    {field} +judge: str
+    {field} +ollama_url: str
+    {field} +judge_model: str
+    {field} +judge_timeout_seconds: float
+    {field} +require_intent_token: bool
+    {field} +intent_signing_key: str
+    {field} +intent_token_ttl_seconds: int
+  }
+  class "services/container.py" as cont_mod <<module>> {
+    {method} {static} +build_container(database_url, …): ServiceContainer
+  }
+  class Settings <<model · core/config.py>> {
+    {field} +environment: Literal[development, test, production]
+    {field} +log_level: Literal[DEBUG, INFO, WARNING, ERROR, CRITICAL]
+    {field} +api_prefix: str
+    {field} +database_url: str
+    {field} +allowed_origins: tuple[str, ...]
+    {field} +auth_mode: Literal[required, disabled]
+    {field} +api_keys: str
+    {field} +max_blocks_per_session: int
+    {field} +alignment_provider: AlignmentProviderName
+    {field} +embedding_model: str
+    {field} +judge: JudgeName
+    {field} +ollama_url: str
+    {field} +judge_model: str
+    {field} +judge_timeout_seconds: float
+    {field} +require_intent_token: bool
+    {field} +intent_signing_key: str
+    {field} +intent_token_ttl_seconds: int
+    {method} {static} +normalize_api_prefix(value: str): str
+    {method} +production_requires_auth(): Settings
+    {method} {static} +from_environment(): Settings
+  }
+}
+class "routers api/*.py (next figure)" as Routers <<1.4>>
+Principal --> Role : role
+AuthConfig o--> "0..*" Principal : _keys (SHA-256 digest → principal)
+auth_mod ..> AuthConfig : current_principal() reads app.state.auth
+auth_mod ..> Principal : «create»
+main_mod ..> AuthConfig : from_spec(mode, ASGP_API_KEYS)
+main_mod ..> cont_mod : build_container()
+main_mod ..> Settings : from_environment()
+main_mod ..> Routers : include_router(prefix=/api/v1)
+cont_mod ..> ServiceContainer : «create»
+cont_mod ..> PipelineOptions
+Settings ..> PipelineOptions
+deps_mod ..> ServiceContainer : get_container()
+deps_mod ..> auth_mod : HumanUser
+Routers ..> auth_mod : role guards
+Routers ..> deps_mod : Services, OwnedSession, OwnedApproval
+package "1.3 Authentication & Roles" {
+  note bottom of auth_mod
+    require_roles() always adds Role.ADMIN. require_agent() does not:
+    AgentOnly (verify_action, consume_approval) accepts Role.AGENT only,
+    so no human key can act as the agent (FR-1.4, NFR-04). Its one
+    exception is DEV_PRINCIPAL when auth_mode = disabled (development
+    and tests; refused in production).
+  end note
+}
+package "1.4 REST API" {
+  note bottom of deps_mod
+    Owner-check helpers: return the object only when
+    session.owner == principal.name; any other human key, admin included,
+    gets 404, and so does an unowned (legacy) session
+    (FR-2.7, FR-3.3, FR-10.4, FR-12.2, FR-13.5).
+  end note
+  note bottom of ServiceContainer
+    Composition root: one instance per app (app.state.container),
+    shared by every router. Holds the store (1.11), governance (1.7),
+    intents and intent_tokens (1.5).
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

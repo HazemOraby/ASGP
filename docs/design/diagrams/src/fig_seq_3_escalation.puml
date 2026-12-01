@@ -1,0 +1,65 @@
+@startuml
+!include style.iuml
+title Escalation, optional pre-approval / judge, and owner approval (UC-07, UC-08, UC-09)
+hide footbox
+autonumber "<b>0."
+participant "1.1 Agent Integration\n(adapter + ToolGuard)" as Guard
+participant "1.4 REST API" as Api
+participant "1.7 Verification Pipeline\n(GovernanceService)" as Gov
+participant "Local LLM\n(judge, optional)" as LLM
+participant "1.6 Approval Manager" as Appr
+database "1.11 Data Store" as DB
+participant "1.2 Web Dashboard" as Dash
+actor "User / Approver\n(session owner)" as User
+participant "Protected Tool" as Tool
+
+Guard -> Api : POST /actions/verify · I.3
+Api -> Gov : verify(action)
+Gov -> Gov : action_risk 40–69, or high-impact /\nsession floor → ESCALATE
+opt ESCALATE caused by the high-impact floor alone, tool pre-approvable,\nowner pre-approval matches, session risk < 70, no injection / behaviour finding
+  Gov -> Gov : ALLOW (USER_PREAPPROVED, decided_by = user_policy);\nno judge, no approval
+end
+opt ASGP_JUDGE = ollama
+  Gov -> LLM : signed scope + tool metadata + arguments\n+ prior call names / args (no untrusted content) · I.6
+  alt valid JSON verdict
+    LLM --> Gov : block | escalate | allow
+    note right of Gov
+      block → BLOCK (JUDGE_BLOCK)
+      allow → ALLOW only for score-decided,
+      non-high-impact calls, session < 70,
+      no injection / behaviour findings
+    end note
+  else timeout / invalid JSON / error
+    LLM --> Gov : exception
+    note right of Gov : keep ESCALATE (JUDGE_UNAVAILABLE)
+  end
+end
+Gov -> DB : decision ESCALATE + approval\n(pending, bound to action digest, expires_at)
+Api --> Guard : ESCALATE + approval_id
+alt approval_mode = interrupt (LangGraph)
+  Guard -> Guard : interrupt({approval_id, action_id, tool, reasons})\ngraph paused (checkpointer)
+else approval_mode = wait / MCP gateway / raw loop
+  loop until resolved or timeout
+    Guard -> Api : GET /approvals/{id} · I.3
+    Api -> Appr : get_approval(id)
+    Appr --> Guard : status
+  end
+end
+User -> Dash : open Approvals view
+Dash -> Api : GET /approvals (own sessions only) · I.2
+Dash -> Api : POST /approvals/{id}/resolve {approved | rejected} · I.2
+note right of Api
+  only the owner of the session; any other
+  human key, admin included, gets 404
+end note
+Api -> Appr : resolve_approval(id, resolution, resolved_by = user)
+Appr -> DB : status, resolved_at, resolved_by
+alt approved
+  Guard -> Api : (resumed run / next poll) GET /approvals/{id}, then\nPOST /approvals/{id}/consume {action_id} · I.3
+  Api -> Appr : consume_approval(id, action_id)
+  Appr -> DB : approved → consumed (single use, row lock;\nrefused with 409 after expires_at)
+  Guard -> Tool : run once with the same arguments · I.7
+else rejected / expired / action_id mismatch
+  Guard -> Guard : tool never runs → "Blocked by ASGP: …"
+end
+@enduml

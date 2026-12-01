@@ -1,0 +1,80 @@
+@startuml
+!include style.iuml
+title Verify Tool Call pipeline (1/2) — authentication and hard rules
+|#F3F8F2|1.1 Agent Integration (ToolGuard)|
+start
+:Agent proposes tool call
+(tool, arguments, call_id);
+if (Run terminated\n(blocks ≥ max_blocks)?) then (yes)
+  :Raise RunTerminated; <<#FFCDD2>>
+  stop
+else (no)
+endif
+:Send ActionRequest unchanged
+(agent API key + intent token)
+POST /actions/verify · I.3;
+|#F4F8FD|1.3 Authentication & Roles|
+:Authenticate API key
+(SHA-256 digest, constant-time compare);
+if (Valid key with role agent?\n(user and admin keys are refused: 403;\nmissing or unknown key: 401)) then (no)
+  :HTTP 401 / 403
+(ToolGuard fails closed:
+BLOCK ASGP_UNAVAILABLE); <<#FFCDD2>>
+  detach
+else (yes)
+endif
+|#FBF9F1|1.7 Verification Pipeline|
+if (Session exists and active?) then (no)
+  :Hard BLOCK
+UNKNOWN_SESSION / SESSION_NOT_ACTIVE; <<#FFCDD2>>
+  (H)
+  detach
+else (yes)
+endif
+if (Token required\n(session flag, global setting, or token sent)?) then (yes)
+  if (Ed25519 signature valid, session id\nmatches, not expired, anchor version current?\n(check by IntentTokenService, 1.5)) then (no)
+    :Hard BLOCK
+INTENT_TOKEN_*; <<#FFCDD2>>
+    (H)
+    detach
+  else (yes)
+  endif
+else (no)
+endif
+if (Tool registered?) then (no)
+  :Hard BLOCK
+UNREGISTERED_TOOL; <<#FFCDD2>>
+  (H)
+  detach
+else (yes)
+endif
+if (Signed request required\nor envelope present?) then (yes)
+  if (Signature, nonce, expiry, scope,\nanchor hash, agent active?) then (no)
+    :Hard BLOCK
+INVALID_SIGNATURE, REPLAY_DETECTED, …; <<#FFCDD2>>
+    (H)
+    detach
+  else (yes)
+  endif
+else (no)
+endif
+if (Rules: not forbidden, in scope,\npath / destination inside non-empty\nallow-lists, no global deny policy and no\ndeny rule of the session owner matches?) then (no)
+  :Hard BLOCK
+TOOL_EXPLICITLY_FORBIDDEN, TOOL_OUTSIDE_SCOPE,
+*_BOUNDARY_*, POLICY_*; <<#FFCDD2>>
+  (H)
+  detach
+else (yes)
+endif
+:All hard rules passed; <<#C8E6C9>>
+(S)
+note right
+  continues in part 2/2
+  (signals and scoring)
+end note
+detach
+legend right
+  (H) = hard BLOCK, joins part 2/2 at "record" (decided_by = rules, session risk +20).
+  The pipeline reads sessions, tools, agents, nonces and policies from 1.11 Data Store.
+endlegend
+@enduml

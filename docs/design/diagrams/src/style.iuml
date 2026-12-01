@@ -1,0 +1,112 @@
+' Shared look for the ASGP v4 PlantUML figures (matches the v3 figures)
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #263238
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam sequence {
+  ParticipantBackgroundColor #E8F0FA
+  ParticipantBorderColor #1F4E79
+  ParticipantFontSize 11
+  ActorBackgroundColor #EEF2F7
+  ActorBorderColor #1F2933
+  LifeLineBorderColor #7B8794
+  LifeLineBackgroundColor #F4F8FD
+  GroupBackgroundColor #EEF2F7
+  GroupBorderColor #607D8B
+  GroupBodyBackgroundColor #FAFBFC
+  GroupFontSize 10
+  GroupHeaderFontSize 10
+  DividerBackgroundColor #EEF2F7
+  BoxBackgroundColor #FBFCFE
+  BoxBorderColor #9AA5B1
+  ReferenceBackgroundColor #FFFFFF
+}
+skinparam activity {
+  BackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  DiamondBackgroundColor #FFF8E1
+  DiamondBorderColor #C9A227
+  DiamondFontSize 10
+  FontSize 10
+  StartColor #1F2933
+  EndColor #1F2933
+  BarColor #1F2933
+}
+skinparam partition {
+  BackgroundColor #FBFCFE
+  BorderColor #52606D
+  FontSize 11
+}
+skinparam swimlane {
+  BorderColor #9AA5B1
+  TitleFontSize 11
+  TitleFontStyle bold
+  TitleBackgroundColor #EEF2F7
+}
+skinparam state {
+  BackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  AttributeFontSize 10
+  StartColor #1F2933
+  EndColor #1F2933
+}
+skinparam node {
+  BackgroundColor #F5F7FA
+  BorderColor #52606D
+  FontSize 11
+}
+skinparam artifact {
+  BackgroundColor #FFFFFF
+  BorderColor #52606D
+  FontSize 10
+}
+skinparam database {
+  BackgroundColor #E8F0FA
+  BorderColor #1F4E79
+}
+skinparam component {
+  BackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  StereotypeFontSize 9
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam rectangle {
+  BackgroundColor #FBFCFE
+  BorderColor #52606D
+  FontSize 11
+}
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+!$PLANNED = "#B45309"
+!function $planned($text)
+!return "<color:" + $PLANNED + "><i>" + $text + "</i></color>"
+!endfunction

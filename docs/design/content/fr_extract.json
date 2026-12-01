@@ -1,0 +1,919 @@
+[
+ {
+  "page": 1,
+  "tables": [
+   {
+    "bbox": [
+     42.5,
+     210.7,
+     552.8,
+     777.5
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Requirement</b>",
+      "<b>Description</b>",
+      "<b>Actor</b>",
+      "<b>Pri</b>",
+      "<b>Status</b>"
+     ],
+     [
+      "<b>FR-1</b>",
+      "<b>Manage Authentication</b>",
+      "The system shall identify every caller by an API key and allow each caller only the operations of its role (admin, user or agent). UC-01 · actors: User, Administrator, AI Agent",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-1.1</b>",
+      "<b>Manage API keys</b>",
+      "The system shall load the API keys from configuration (ASGP_API_KEYS) as role:name:key entries, support the roles admin, user and agent, and reject malformed or duplicate entries.",
+      "Administrator",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-1.2</b>",
+      "<b>Authenticate requests</b>",
+      "The system shall identify the caller of every API request from the key sent in X-ASGP-Key or Authorization: Bearer, and return 401 when the key is missing or unknown.",
+      "All",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-1.3</b>",
+      "<b>Authorize by role</b>",
+      "The system shall allow each endpoint only to its permitted roles and return 403 otherwise. The admin role may use every user operation.",
+      "All",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-1.4</b>",
+      "<b>Refuse human keys on agent endpoints</b>",
+      "The system shall refuse user and admin keys on agent-only endpoints (verify tool call, consume approval), so a human key cannot act as the agent.",
+      "User, Admin",
+      "M",
+      "<b>Planned</b>"
+     ],
+     [
+      "<b>FR-1.5</b>",
+      "<b>Protect production mode</b>",
+      "The system shall refuse to start in production when authentication is disabled.",
+      "Administrator",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-2</b>",
+      "<b>Manage Intent</b>",
+      "The system shall turn the user's request into a confirmed, Ed25519-signed intent (scope) before the agent acts. UC-02 · actors: AI Agent, User",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-2.1</b>",
+      "<b>Request intent draft</b>",
+      "The system shall accept an intent (with candidate tools, paths and destinations) from an agent or a user and propose allowed, forbidden and approval-required tools from the tool registry, with a reason for each.",
+      "AI Agent, User",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-2.2</b>",
+      "<b>Draft with the local LLM</b>",
+      "When the local LLM is enabled, the system shall let it propose the draft and fall back to the rule-based drafter on any failure.",
+      "System",
+      "C",
+      "Implemented"
+     ],
+     [
+      "<b>FR-2.3</b>",
+      "<b>Expire drafts</b>",
+      "The system shall expire a draft that is not confirmed within 15 minutes.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-2.4</b>",
+      "<b>Confirm draft</b>",
+      "The system shall let only a human key confirm a draft, optionally with edits. Confirmation creates the session and intent anchor version 1 and records confirmed_by. A draft creates at most one session.",
+      "User",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-2.5</b>",
+      "<b>Reject draft</b>",
+      "The system shall let a human key reject a draft; no session is created.",
+      "User",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-2.6</b>",
+      "<b>Issue intent token</b>",
+      "On confirmation the system shall issue an Ed25519-signed intent token (session id, anchor hash, expiry, unique token id) and publish the public key needed to verify it.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-2.7</b>",
+      "<b>Re-issue intent token</b>",
+      "The system shall let the session owner re-issue a token for the current intent anchor.",
+      "User",
+      "M",
+      "Implemented; <b>owner-only check planned</b>"
+     ],
+     [
+      "<b>FR-2.8</b>",
+      "<b>Update intent</b>",
+      "The system shall let the owner update the intent, creating a new anchor version (stale version → 409), keeping the old versions and making older tokens stale.",
+      "User",
+      "S",
+      "Implemented"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 50.0,
+    "x0": 48.5,
+    "size": 18.0,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>ASGP — Functional Requirements</b>"
+   },
+   {
+    "top": 70.1,
+    "x0": 48.5,
+    "size": 10.0,
+    "font": "DejaVuSans",
+    "text": "Agent Security Governance Platform · high-level requirements (FR-n) broken down into low-level"
+   },
+   {
+    "top": 83.1,
+    "x0": 48.5,
+    "size": 10.0,
+    "font": "DejaVuSans",
+    "text": "requirements (FR-n.m)"
+   },
+   {
+    "top": 103.8,
+    "x0": 48.5,
+    "size": 8.8,
+    "font": "DejaVuSans",
+    "text": "Each high-level requirement matches one use case (UC-01 – UC-13), plus FR-8 for the agent-side integration."
+   },
+   {
+    "top": 115.8,
+    "x0": 48.5,
+    "size": 8.8,
+    "font": "DejaVuSans",
+    "text": "Every low-level requirement was checked against the code on branch"
+   },
+   {
+    "top": 127.8,
+    "x0": 48.5,
+    "size": 8.8,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>new-test-branch-with-newer-sdks-and-proxy</i> (commit ec8cc55). <b>Implemented</b> = in the code; <b>Planned</b> ="
+   },
+   {
+    "top": 139.8,
+    "x0": 48.5,
+    "size": 8.8,
+    "font": "DejaVuSans",
+    "text": "agreed in the design but not coded yet. Priority: <b>M</b> must (security invariant), <b>S</b> should, <b>C</b> could."
+   },
+   {
+    "top": 155.8,
+    "x0": 48.5,
+    "size": 8.8,
+    "font": "DejaVuSans",
+    "text": "ASGP has no login, registration or password functions. Callers are identified by an API key that carries their role"
+   },
+   {
+    "top": 167.8,
+    "x0": 48.5,
+    "size": 8.8,
+    "font": "DejaVuSans",
+    "text": "(admin, user or agent), so FR-1 is written around keys and roles."
+   },
+   {
+    "top": 183.6,
+    "x0": 48.5,
+    "size": 8.0,
+    "font": "DejaVuSans",
+    "text": "14 high-level and 75 low-level requirements: 63 implemented, 4 partly implemented, 8 planned. Each high-level"
+   },
+   {
+    "top": 194.1,
+    "x0": 48.5,
+    "size": 8.0,
+    "font": "DejaVuSans",
+    "text": "requirement (shaded row) is followed by its low-level requirements."
+   },
+   {
+    "top": 810.7,
+    "x0": 42.5,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Functional Requirements Page 1"
+   }
+  ]
+ },
+ {
+  "page": 2,
+  "tables": [
+   {
+    "bbox": [
+     42.5,
+     45.7,
+     552.8,
+     690.5
+    ],
+    "rows": [
+     [
+      "<b>FR-3</b>",
+      "<b>Manage Sessions</b>",
+      "The system shall keep a session for each task that holds the confirmed intent, its versions, its owner and its status. UC-03 · actors: User",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-3.1</b>",
+      "<b>Create session directly</b>",
+      "The system shall let a user create a session directly with an explicit scope (allowed and forbidden tools, allowed paths and destinations).",
+      "User",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-3.2</b>",
+      "<b>Record session owner</b>",
+      "The system shall record the creating or confirming user as the owner of every session.",
+      "System",
+      "M",
+      "<b>Planned</b>"
+     ],
+     [
+      "<b>FR-3.3</b>",
+      "<b>List and view own sessions</b>",
+      "The system shall list sessions with their status, risk and anchor details, showing a user only their own sessions; any other key, including an admin key, gets 404.",
+      "User",
+      "M",
+      "Implemented; <b>owner filter planned</b>"
+     ],
+     [
+      "<b>FR-3.4</b>",
+      "<b>Revoke session</b>",
+      "The system shall let the owner revoke a session; every later tool call in it is blocked (SESSION_NOT_ACTIVE).",
+      "User",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-3.5</b>",
+      "<b>Revoke on repeated blocks</b>",
+      "The system shall revoke a session automatically when its number of blocked calls reaches the limit (default 5, ASGP_MAX_BLOCKS_PER_SESSION), with reason SESSION_TERMINATED_REPEATED_BLOCKS.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-4</b>",
+      "<b>Manage Tools</b>",
+      "The system shall keep a registry of the tools agents may call, with each tool's risk information. UC-04 · actors: Administrator",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-4.1</b>",
+      "<b>Register tool</b>",
+      "The system shall let the administrator register or update a tool with its sensitivity, category, requires-signature flag and path / destination parameter names.",
+      "Administrator",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-4.2</b>",
+      "<b>List tools</b>",
+      "The system shall let agents and users list the registered tools.",
+      "AI Agent, User",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-4.3</b>",
+      "<b>Mark tools pre-approvable</b>",
+      "The system shall let the administrator mark which tools users may pre-approve.",
+      "Administrator",
+      "S",
+      "<b>Planned</b>"
+     ],
+     [
+      "<b>FR-4.4</b>",
+      "<b>Block unregistered tools</b>",
+      "The system shall block any call to a tool that is not registered (UNREGISTERED_TOOL).",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-5</b>",
+      "<b>Manage Agent Identities</b>",
+      "The system shall register agents by public key so their signed requests can be verified, and let the administrator revoke them. UC-05 · actors: Administrator",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-5.1</b>",
+      "<b>Register agent identity</b>",
+      "The system shall let the administrator register an agent with a name and an Ed25519 public key.",
+      "Administrator",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-5.2</b>",
+      "<b>View agent identity</b>",
+      "The system shall let a user view a registered agent identity.",
+      "User",
+      "C",
+      "Implemented"
+     ],
+     [
+      "<b>FR-5.3</b>",
+      "<b>Revoke agent identity</b>",
+      "The system shall let the administrator revoke an agent; signed requests from a revoked agent are blocked (AGENT_REVOKED).",
+      "Administrator",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-6</b>",
+      "<b>Manage Policies</b>",
+      "The system shall let the administrator and users define rules that restrict what agents may do. UC-06 · actors: Administrator, User",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-6.1</b>",
+      "<b>Create global deny policies</b>",
+      "The system shall let the administrator create structured deny policies (no executable code) that apply to every session.",
+      "Administrator",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-6.2</b>",
+      "<b>List policies</b>",
+      "The system shall let users list the policies.",
+      "User",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-6.3</b>",
+      "<b>Create own deny rules</b>",
+      "The system shall let a user create deny rules that apply only to their own sessions. A user rule can only tighten, never weaken, a global policy.",
+      "User",
+      "S",
+      "<b>Planned</b>"
+     ],
+     [
+      "<b>FR-6.4</b>",
+      "<b>Create pre-approvals</b>",
+      "The system shall let a user create pre-approvals (tool + destination pattern + expiry), only for tools marked pre-approvable (otherwise 422).",
+      "User",
+      "S",
+      "<b>Planned</b>"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 810.7,
+    "x0": 42.5,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Functional Requirements Page 2"
+   }
+  ]
+ },
+ {
+  "page": 3,
+  "tables": [
+   {
+    "bbox": [
+     42.5,
+     45.7,
+     552.8,
+     661.7
+    ],
+    "rows": [
+     [
+      "<b>FR-7</b>",
+      "<b>Verify Tool Call</b>",
+      "The system shall check every proposed tool call against the signed intent, the rules and the risk signals, and decide ALLOW, BLOCK or ESCALATE. UC-07 · actors: AI Agent (Local LLM, Protected Tool)",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-7.1</b>",
+      "<b>Verify in a fixed order</b>",
+      "The system shall verify every proposed tool call in this order: session → intent token → tool registry → request signature → rules → signals → risk → floors → owner pre-approval → optional judge → record.",
+      "System",
+      "M",
+      "Implemented; <b>pre-approval step planned</b>"
+     ],
+     [
+      "<b>FR-7.2</b>",
+      "<b>Validate intent token</b>",
+      "When the session requires a token (or one is sent), a missing, malformed, forged, expired, wrong-session or stale token shall be a hard BLOCK (INTENT_TOKEN_*).",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.3</b>",
+      "<b>Validate signed requests</b>",
+      "For tools that require signatures, the system shall check the agent signature, nonce (replay → REPLAY_DETECTED), timestamp, lifetime, scope and anchor hash.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.4</b>",
+      "<b>Enforce scope and boundaries</b>",
+      "The system shall block forbidden and out-of-scope tools, paths outside the allowed roots, destinations not allowed (URL host, @domain, each list item) and calls matching a deny policy. A boundary parameter with an empty allow-list is blocked (fail closed).",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.5</b>",
+      "<b>Score intent alignment</b>",
+      "The system shall score how well the call (tool name, description, category and arguments) matches the confirmed intent, using the configured local provider (lexical, hashing or sentence-transformers). A provider failure adds a finding.",
+      "System",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.6</b>",
+      "<b>Detect injection in arguments</b>",
+      "The system shall detect prompt-injection patterns in the call's arguments.",
+      "System",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.7</b>",
+      "<b>Apply behaviour rules</b>",
+      "The system shall apply category-based behaviour rules (repeated blocks, data staging, reconnaissance).",
+      "System",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.8</b>",
+      "<b>Compute risk</b>",
+      "The system shall compute action risk = base (tool sensitivity) + signals: ≥ 70 BLOCK, 40–69 ESCALATE, otherwise ALLOW. Session risk never decreases; each hard block adds 20.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.9</b>",
+      "<b>Escalate high-impact actions</b>",
+      "The system shall turn an ALLOW into ESCALATE for a high-impact tool or when the session risk is ≥ 70 (HIGH_IMPACT_REQUIRES_APPROVAL).",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.10</b>",
+      "<b>Apply owner pre-approval</b>",
+      "An owner pre-approval may turn a high-impact-only ESCALATE into ALLOW, only if the tool is pre-approvable, the destination matches, it has not expired, session risk is &lt; 70 and there is no injection or behaviour finding.",
+      "System",
+      "S",
+      "<b>Planned</b>"
+     ],
+     [
+      "<b>FR-7.11</b>",
+      "<b>Judge gray-zone calls</b>",
+      "When enabled, a local LLM judge shall review ESCALATE outcomes only. It sees the signed intent and the structured call, never untrusted content, and must answer in strict JSON. It may block, keep ESCALATE, or allow only non-high-impact calls in a session below 70 with no injection or behaviour findings. Any failure keeps ESCALATE (JUDGE_UNAVAILABLE).",
+      "Local LLM",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.12</b>",
+      "<b>Record the decision</b>",
+      "The system shall record each decision with reason codes, risk before / change / after, action risk, decided_by, anchor version and hash, actor, findings and per-stage timings.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-7.13</b>",
+      "<b>Return the verdict</b>",
+      "The system shall return ALLOW, BLOCK or ESCALATE to the caller with readable reasons.",
+      "System",
+      "M",
+      "Implemented"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 810.7,
+    "x0": 42.5,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Functional Requirements Page 3"
+   }
+  ]
+ },
+ {
+  "page": 4,
+  "tables": [
+   {
+    "bbox": [
+     42.5,
+     45.7,
+     552.8,
+     658.1
+    ],
+    "rows": [
+     [
+      "<b>FR-8</b>",
+      "<b>Manage Agent Integration</b>",
+      "The system shall intercept tool calls inside the agent framework or in front of MCP servers and enforce the verdict. UC-07, UC-08, UC-10 (agent side) · actors: AI Agent",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-8.1</b>",
+      "<b>Intercept every tool call</b>",
+      "ToolGuard shall intercept every tool call proposed by the agent framework and send it unchanged, with the intent token, for verification. It never edits arguments.",
+      "AI Agent",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-8.2</b>",
+      "<b>Fail closed</b>",
+      "Any verification, network or server error shall be treated as BLOCK; the tool does not run.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-8.3</b>",
+      "<b>Enforce the verdict</b>",
+      "ALLOW runs the tool once; BLOCK returns “Blocked by ASGP: &lt;reason&gt;” as the tool result so the agent continues without crashing; ESCALATE waits for an approval (FR-9).",
+      "AI Agent",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-8.4</b>",
+      "<b>Cache decisions by call id</b>",
+      "ToolGuard shall cache each decision by call id, so a resumed run does not verify or log the same call twice.",
+      "System",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-8.5</b>",
+      "<b>Stop the run after repeated blocks</b>",
+      "ToolGuard shall stop the agent run after the configured number of blocks.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-8.6</b>",
+      "<b>LangChain / LangGraph adapter</b>",
+      "Middleware and ToolNode wrapper; BLOCK → error ToolMessage; ESCALATE → interrupt() (pause and resume) or blocking wait.",
+      "AI Agent",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-8.7</b>",
+      "<b>Raw API loop adapter</b>",
+      "Adapter around the tool-dispatch loop for OpenAI-, Anthropic- and Ollama-style tool calls.",
+      "AI Agent",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-8.8</b>",
+      "<b>Claude Agent SDK adapter</b>",
+      "can_use_tool permission callback and PreToolUse hook; a denial carries the ASGP reason.",
+      "AI Agent",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-8.9</b>",
+      "<b>MCP gateway</b>",
+      "An MCP proxy in front of upstream MCP servers that routes every tools/call through ToolGuard, forwards only ALLOW or approved ESCALATE, returns isError otherwise, and is configured with a JSON file and a CLI.",
+      "MCP client app",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-9</b>",
+      "<b>Request &amp; Wait for Approval</b>",
+      "The system shall hold an escalated call until a human decides, and let it run only once if approved. UC-08 · actors: AI Agent",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-9.1</b>",
+      "<b>Create approval</b>",
+      "An ESCALATE shall create an approval bound to the action digest, with an expiry.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-9.2</b>",
+      "<b>Wait for the decision</b>",
+      "The agent side shall pause (LangGraph interrupt) or wait until the approval is resolved; rejection, expiry, timeout (default 300 s) or any error means the tool does not run.",
+      "AI Agent",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-9.3</b>",
+      "<b>Consume approval once</b>",
+      "The agent shall consume an approved approval exactly once, for the same action id, before the tool runs; a different action id is refused (409).",
+      "AI Agent",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-10</b>",
+      "<b>Review &amp; Resolve Approval</b>",
+      "The system shall let the user review an escalated call and approve or reject it. UC-09 · actors: User / Approver",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-10.1</b>",
+      "<b>List pending approvals</b>",
+      "The system shall list pending approvals in the dashboard and through the API.",
+      "User",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-10.2</b>",
+      "<b>Approve or reject</b>",
+      "The system shall let a user approve once or reject a pending approval and record resolved_by.",
+      "User",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-10.3</b>",
+      "<b>Refuse late resolution</b>",
+      "An expired or already resolved approval cannot be resolved (409).",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-10.4</b>",
+      "<b>Owner-only approvals</b>",
+      "Only the session owner shall see and resolve its approvals; any other key, admin included, gets 404.",
+      "User",
+      "M",
+      "<b>Planned</b>"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 810.7,
+    "x0": 42.5,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Functional Requirements Page 4"
+   }
+  ]
+ },
+ {
+  "page": 5,
+  "tables": [
+   {
+    "bbox": [
+     42.5,
+     45.7,
+     552.8,
+     719.1
+    ],
+    "rows": [
+     [
+      "<b>FR-11</b>",
+      "<b>Scan / Quarantine Untrusted Content</b>",
+      "The system shall check untrusted text and tool results for injected instructions before the model sees them. UC-10 · actors: AI Agent",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-11.1</b>",
+      "<b>Scan text</b>",
+      "The system shall scan submitted text for prompt-injection patterns and return the findings (/content/scan).",
+      "AI Agent, User",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-11.2</b>",
+      "<b>Quarantine suspicious content</b>",
+      "On ingress, clean text is passed on and suspicious text is replaced by a quarantine notice before it reaches the model (/content/ingress).",
+      "AI Agent",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-11.3</b>",
+      "<b>Scan tool results</b>",
+      "The adapters (optional) and the MCP gateway (on by default) shall scan tool results before the agent sees them.",
+      "AI Agent",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-11.4</b>",
+      "<b>Withhold unscannable output</b>",
+      "If scanning is unavailable, the tool output shall be withheld (fail closed).",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-12</b>",
+      "<b>View &amp; Verify Audit Chain</b>",
+      "The system shall record every decision in a tamper-evident log that the user can view and verify. UC-11 · actors: User (session owner)",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-12.1</b>",
+      "<b>Write audit event</b>",
+      "The system shall write an audit event for every decision: secrets redacted, entry hash covering the previous hash, anchor hash, decided_by and actor, UTC timestamps.",
+      "System",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-12.2</b>",
+      "<b>List audit events</b>",
+      "The system shall list the audit events of a session.",
+      "User",
+      "M",
+      "Implemented; <b>owner-only planned</b>"
+     ],
+     [
+      "<b>FR-12.3</b>",
+      "<b>Verify the audit chain</b>",
+      "The system shall recompute the hashes and check sequence, links and the chain head, and report Verified or Not verified with the errors found.",
+      "User",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-13</b>",
+      "<b>Monitor Sessions, Risk &amp; Findings</b>",
+      "The system shall let users monitor their sessions, risk, findings and the system's health. UC-12 · actors: User",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-13.1</b>",
+      "<b>Show risk history</b>",
+      "The system shall show the risk history of a session.",
+      "User",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-13.2</b>",
+      "<b>Show findings</b>",
+      "The system shall show the security findings of a session.",
+      "User",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-13.3</b>",
+      "<b>Show pipeline metrics</b>",
+      "The system shall show aggregate pipeline metrics (stage latencies and counts).",
+      "User",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-13.4</b>",
+      "<b>Dashboard</b>",
+      "The dashboard shall show Command center, Sessions, Approvals and Research views, accept an API key, refresh about every 5 s and show a fail-closed state when the backend is unreachable.",
+      "User",
+      "M",
+      "Implemented"
+     ],
+     [
+      "<b>FR-13.5</b>",
+      "<b>Owner-only monitoring</b>",
+      "Session lists, risk, findings and audit views shall show only the user's own sessions; administrators cannot read other users' sessions.",
+      "User",
+      "M",
+      "<b>Planned</b>"
+     ],
+     [
+      "<b>FR-13.6</b>",
+      "<b>Health check</b>",
+      "The backend shall expose a health endpoint.",
+      "System",
+      "C",
+      "Implemented"
+     ],
+     [
+      "<b>FR-14</b>",
+      "<b>Run &amp; View Evaluation</b>",
+      "The system shall provide a reproducible evaluation of the decision pipeline and show its results. UC-13 · actors: Administrator",
+      null,
+      null,
+      null
+     ],
+     [
+      "<b>FR-14.1</b>",
+      "<b>Run labelled evaluation</b>",
+      "The system shall run a reproducible labelled evaluation (19 seed scenarios × 5 variants = 95 cases) through the same verification pipeline.",
+      "Administrator",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-14.2</b>",
+      "<b>Run policy-only ablation</b>",
+      "The evaluation shall also run with the signal layers turned off (policy only) for comparison.",
+      "Administrator",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-14.3</b>",
+      "<b>Produce the report</b>",
+      "The evaluation shall write results.json, results.csv and REPORT.md (confusion matrix, accuracy, macro F1, malicious detection, false positives, latency).",
+      "Administrator",
+      "S",
+      "Implemented"
+     ],
+     [
+      "<b>FR-14.4</b>",
+      "<b>View the report</b>",
+      "The dashboard's Research view shall show the latest evaluation report.",
+      "Administrator",
+      "S",
+      "Implemented"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 810.7,
+    "x0": 42.5,
+    "size": 7.5,
+    "font": "DejaVuSans",
+    "text": "ASGP — Functional Requirements Page 5"
+   }
+  ]
+ }
+]

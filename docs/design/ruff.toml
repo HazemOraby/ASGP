@@ -1,0 +1,6 @@
+# Document build scripts. Long literal text lines and compact one-liners are intentional here.
+line-length = 320
+
+[lint]
+select = ["E", "F"]
+ignore = ["E501", "E701", "E702", "E731", "E741"]

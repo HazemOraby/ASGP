@@ -63,8 +63,31 @@ Rate limiting; exporting audit heads outside the DB; multi-agent chain of trust;
 ## Status
 
 - [x] Context pack (`CLAUDE.md`, `docs/context/`, this plan)
-- [ ] Phase 1
-- [ ] Phase 2
-- [ ] Phase 3
-- [ ] Phase 4
-- [ ] Phase 5
+- [x] Phase 1 — auth + roles, fail-closed boundaries, risk rework + run termination, category-based behavior, traceability (migration 0006)
+- [x] Phase 2 — intent drafts + human confirmation, signed intent tokens, embedding layer (lexical/hashing/sentence-transformers), local Ollama judge for the gray zone, assistive LLM drafter (migration 0007)
+- [x] Phase 3 — ToolGuard core; LangChain/LangGraph middleware + ToolNode wrapper (interrupt/resume, wait mode, result scanning); raw loop for OpenAI/Anthropic/Ollama formats; Claude Agent SDK permission callback + PreToolUse hook (tested on langchain 1.4.5, langgraph 1.2.15, claude-agent-sdk 0.2.166)
+- [x] Phase 4 — `asgp-gateway` MCP proxy (stdio, mcp 2.3): routes every tools/call through ASGP, fail-closed, escalation wait, result scanning, name-clash prefixes, opt-in tool registration; end-to-end stdio test
+- [x] Phase 5 — 118 tests + ruff + frontend build/lint; migrations and full workflow verified on PostgreSQL 16 (found and fixed a pre-existing audit-hash time-zone bug); evaluation extended to 19 seeds with a main-vs-branch comparison; self-review tightened the judge (no relaxing calls with injection/behavior evidence); README/LIMITATIONS updated
+
+## Design v4 alignment (branch `design-v4-alignment`)
+
+Brings the code in line with `docs/design/ASGP_Analysis_and_Design_v4.pdf`. Details and the
+decisions taken are in `docs/design/PHASE2_PLAN.md`; the line-level list is in
+`docs/design/GAP_REPORT.md`.
+
+- [x] Design v4 documents under `docs/design/`
+- [x] Migration 0008 and models: `sessions.owner`, `policies.owner`, `policies.expires_at`, `tools.preapprovable`; legacy rows fail closed (unowned active sessions are revoked)
+- [x] Record the session owner on direct creation and on draft confirmation (FR-3.2)
+- [x] Owner-only access to sessions, approvals, audit, risk and findings; 404 for non-owners, admins included (FR-2.7, FR-3.3, FR-10.4, FR-12.2, FR-13.5)
+- [x] Human keys refused on agent-only endpoints: verify, consume (FR-1.4)
+- [x] `preapprovable` flag on tools, refused for payment / delete / admin / critical tools (FR-4.3)
+- [x] Per-user deny rules (FR-6.3)
+- [x] User pre-approvals: `preapprove` effect, pipeline step, `decided_by = user_policy` (FR-6.4, FR-7.10)
+- [x] Approved approvals expire; consume checks the expiry (FR-9.3)
+- [x] Repo docs: DESIGN, LIMITATIONS, README, CLAUDE.md
+
+Not verified on this branch: migration 0008 was run on SQLite only (no PostgreSQL in the build
+environment); the Ollama judge and drafter paths were not run.
+
+Not done here (follow-ups): dashboard pages for intent drafts, policies and pre-approvals; the
+false-positive fixes L03 and L06; anything from `judge-release-injection-signal`.

@@ -1,0 +1,187 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Client tier — 1.1 Agent Integration (ToolGuard): adapters and MCP gateway · 1.2 Web Dashboard
+left to right direction
+package "1.1 Agent Integration (ToolGuard)" <<client>> #F3F8F2 {
+  class ToolGuard <<guard.py · previous figure>>
+  class ASGPMiddleware <<adapters/langchain.py>> {
+    {field} +guard
+    {field} +approval_mode
+    {field} +scan_results
+    {method} +__init__(guard, approval_mode, scan_results): None
+    {method} +wrap_tool_call(request, handler): ToolMessage | Command
+    {method} +async awrap_tool_call(request, handler): ToolMessage | Command
+    {method} -_approved(decision: GuardDecision): bool
+    {method} -_scan(result, call): ToolMessage | Command
+    {method} {static} -_blocked(call: dict[str, Any], decision: GuardDecision): ToolMessage
+  }
+  class "adapters/langchain.py" as lc_mod <<module>> {
+    {method} {static} +asgp_wrap_tool_call(guard, approval_mode, …): Callable[[ToolCallRequest, Handler], ToolMe…
+  }
+  class GuardedToolbox <<adapters/raw.py>> {
+    {field} +guard
+    {field} +tools
+    {field} +scan_results
+    {method} +__init__(guard, tools, scan_results): None
+    {method} +call(name, arguments, call_id): tuple[str, bool]
+    {method} +openai_tool_messages(tool_calls): list[dict[str, Any]]
+    {method} +anthropic_tool_results(content_blocks): list[dict[str, Any]]
+    {method} +ollama_tool_messages(tool_calls): list[dict[str, Any]]
+  }
+  class "adapters/claude_agent.py" as ca_mod <<module>> {
+    {method} {static} -async _decide(guard, tool_name, tool_input, call_id)
+    {method} {static} +asgp_can_use_tool(guard: ToolGuard)
+    {method} {static} +asgp_pre_tool_use_hook(guard: ToolGuard)
+    {method} {static} +asgp_hooks(guard, matcher): dict[str, list[HookMatcher]]
+  }
+  class ASGPGateway <<gateway.py>> {
+    {field} +guard
+    {field} +upstreams
+    {field} +scan_results
+    {field} +name
+    {field} +routes: dict[str, Route]
+    {method} +__init__(guard, upstreams, scan_results, name): None
+    {method} +async discover(): dict[str, Route]
+    {method} +async list_tools(): types.ListToolsResult
+    {method} +async call_tool(name, arguments): types.CallToolResult
+    {method} -_scan(name: str, result: types.CallToolResult): types.CallToolResult
+    {method} +build_server(): Server
+  }
+  class UpstreamClient <<gateway.py>> {
+    {method} +async list_tools(): types.ListToolsResult
+    {method} +async call_tool(name, arguments): types.CallToolResult
+  }
+  class Route <<dataclass · gateway.py>> {
+    {field} +upstream: str
+    {field} +original_name: str
+    {field} +tool: types.Tool
+  }
+  class "cli.py (asgp-gateway)" as gw_cli <<module>> {
+    {method} {static} +build_guard(config: GatewayConfig): ToolGuard
+    {method} {static} +register_tools(config, gateway): list[str]
+    {method} {static} +async serve(config: GatewayConfig): None
+    {method} {static} +main(argv: list[str] | None = None): None
+  }
+  class GatewayConfig <<model · config.py>> {
+    {field} +asgp: ASGPConnection
+    {field} +upstreams: list[UpstreamServer]
+    {field} +tools: dict[str, ToolPolicy]
+    {field} +register_tools: bool
+    {field} +scan_results: bool
+    {method} +unique_upstreams(): GatewayConfig
+    {method} {static} +load(path: str | Path): GatewayConfig
+  }
+  class ASGPConnection <<model · config.py>> {
+    {field} +base_url: str
+    {field} +session_id: str | None
+    {field} +agent_key_env: str
+    {field} +admin_key_env: str
+    {field} +intent_token_env: str
+    {field} +session_id_env: str
+    {field} +approval_timeout_seconds: float
+    {field} +max_blocks: int
+    {field} +timeout_seconds: float
+    {method} +resolved_session_id(): str
+  }
+  class UpstreamServer <<model · config.py>> {
+    {field} +name: str
+    {field} +command: str | None
+    {field} +args: list[str]
+    {field} +env: dict[str, str]
+    {field} +url: str | None
+    {method} +one_transport(): UpstreamServer
+  }
+  class ToolPolicy <<model · config.py>> {
+    {field} +sensitivity: Literal[low, medium, high, critical]
+    {field} +category: Literal[read, write, external, delete, paym…
+    {field} +description: str | None
+    {field} +path_parameters: list[str] | None
+    {field} +destination_parameters: list[str] | None
+  }
+}
+package "1.2 Web Dashboard" <<client>> #F3F8F2 {
+  class "frontend/src (React)" as Dash <<not class-based>> {
+    {field} App.tsx — views: Command center, Sessions, Approvals, Research
+    {field} api.ts — fetch wrapper; sends the user / admin key in X-ASGP-Key
+    {field} types.ts — TypeScript types mirroring the REST models
+  }
+  note bottom of Dash
+    React function components, so no class diagram.
+    Pages for intent drafts and policies are not built yet.
+  end note
+}
+class "AgentMiddleware" as LCBase <<langchain.agents.middleware>>
+class "Protected Tool {abstract}" as PT <<external system>>
+class "REST API (1.4)" as Rest <<server · /api/v1>>
+LCBase <|-- ASGPMiddleware
+ASGPMiddleware o--> ToolGuard : guard
+lc_mod ..> ToolGuard : asgp_wrap_tool_call(guard)
+GuardedToolbox o--> ToolGuard : guard
+ca_mod ..> ToolGuard : hooks call check()
+ASGPGateway o--> ToolGuard : guard
+ASGPGateway o--> "1..*" UpstreamClient : upstreams
+ASGPGateway *--> "0..*" Route : routes
+gw_cli ..> ASGPGateway : «create»
+gw_cli ..> GatewayConfig : load()
+GatewayConfig *--> ASGPConnection : asgp
+GatewayConfig *--> "1..*" UpstreamServer : upstreams
+GatewayConfig *--> "0..*" ToolPolicy : tools
+UpstreamClient ..> PT : MCP stdio / HTTP · I.7
+GuardedToolbox ..> PT : in-process call · I.7
+ToolGuard ..> Rest : via ASGPClient · I.0, I.3
+Dash ..> Rest : fetch · I.0, I.1, I.2, I.4, I.5
+package "1.1 Agent Integration (ToolGuard)" {
+  note bottom of ASGPGateway
+    MCP proxy: one MCP server towards the MCP client app,
+    one MCP client per upstream server. scan_results
+    defaults to true in GatewayConfig.
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

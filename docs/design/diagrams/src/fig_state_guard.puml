@@ -1,0 +1,18 @@
+@startuml
+!include style.iuml
+hide empty description
+title ToolGuard run lifecycle (1.1 Agent Integration · sdk/asgp_sdk/guard.py)
+[*] --> Running : ToolGuard created\n(session_id, intent token, max_blocks)
+state Running {
+  [*] --> Idle
+  Idle --> Checking : check(tool, args, call_id)\n[call_id not cached]
+  Idle --> Idle : check() [call_id cached]\n/ return cached decision
+  Checking --> Idle : ALLOW / run tool
+  Checking --> Idle : BLOCK or server error\n/ blocks + 1, tool not run
+  Checking --> WaitingApproval : ESCALATE
+  WaitingApproval --> Idle : approved and consumed\n/ run tool once
+  WaitingApproval --> Idle : rejected / expired / timeout\n/ tool not run
+}
+Running --> Terminated : next check() [blocks ≥ max_blocks]\n/ raise RunTerminated
+Terminated --> [*]
+@enduml

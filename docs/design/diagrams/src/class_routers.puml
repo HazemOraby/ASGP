@@ -1,0 +1,138 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title API layer — 1.4 REST API: routers (backend/app/api/*.py)
+left to right direction
+package "1.4 REST API" <<API layer>> #F4F8FD {
+  class "actions.py" as r_actions <<router>> {
+    {method} +verify_action()  <color:#52606D>POST /actions/verify · AgentOnly</color>
+  }
+  class "approvals.py" as r_approvals <<router>> {
+    {method} +list_pending_approvals()  <color:#52606D>GET /approvals · HumanUser · own sessions only</color>
+    {method} +get_approval()  <color:#52606D>GET /approvals/{approval_id} · AgentOrUser · a human key only as owner</color>
+    {method} +resolve_approval()  <color:#52606D>POST /approvals/{approval_id}/resolve · OwnedApproval</color>
+    {method} +consume_approval()  <color:#52606D>POST /approvals/{approval_id}/consume · AgentOnly</color>
+  }
+  class "intents.py" as r_intents <<router>> {
+    {method} +create_draft()  <color:#52606D>POST /intents/drafts · AgentOrUser</color>
+    {method} +get_draft()  <color:#52606D>GET /intents/drafts/{draft_id} · AgentOrUser</color>
+    {method} +confirm_draft()  <color:#52606D>POST /intents/drafts/{draft_id}/confirm · HumanUser</color>
+    {method} +reject_draft()  <color:#52606D>POST /intents/drafts/{draft_id}/reject · HumanUser</color>
+    {method} +issue_token()  <color:#52606D>POST /intents/sessions/{session_id}/token · OwnedSession</color>
+    {method} +public_key()  <color:#52606D>GET /intents/public-key · public</color>
+  }
+  class "sessions.py" as r_sessions <<router>> {
+    {method} +create_session()  <color:#52606D>POST /sessions · HumanUser</color>
+    {method} +list_sessions()  <color:#52606D>GET /sessions · HumanUser · own sessions only</color>
+    {method} +get_session()  <color:#52606D>GET /sessions/{session_id} · OwnedSession</color>
+    {method} +update_intent()  <color:#52606D>PUT /sessions/{session_id}/intent · OwnedSession</color>
+    {method} +revoke_session()  <color:#52606D>POST /sessions/{session_id}/revoke · OwnedSession</color>
+  }
+  class "security.py" as r_security <<router>> {
+    {method} +scan_content()  <color:#52606D>POST /content/scan · AgentOrUser</color>
+    {method} +guard_content_ingress()  <color:#52606D>POST /content/ingress · AgentOrUser</color>
+    {method} +list_findings()  <color:#52606D>GET /findings/{session_id} · OwnedSession</color>
+  }
+  class "tools.py" as r_tools <<router>> {
+    {method} +register_tool()  <color:#52606D>POST /tools/register · AdminOnly</color>
+    {method} +list_tools()  <color:#52606D>GET /tools · AgentOrUser</color>
+  }
+  class "agents.py" as r_agents <<router>> {
+    {method} +create_agent()  <color:#52606D>POST /agents · AdminOnly</color>
+    {method} +get_agent()  <color:#52606D>GET /agents/{agent_id} · HumanUser</color>
+    {method} +revoke_agent()  <color:#52606D>POST /agents/{agent_id}/revoke · AdminOnly</color>
+  }
+  class "policies.py" as r_policies <<router>> {
+    {method} +create_policy()  <color:#52606D>POST /policies · HumanUser · ?scope=global|own</color>
+    {method} +list_policies()  <color:#52606D>GET /policies · HumanUser · global + own</color>
+  }
+  class "audit.py" as r_audit <<router>> {
+    {method} +list_audit_events()  <color:#52606D>GET /audit/{session_id} · OwnedSession</color>
+    {method} +verify_audit_chain()  <color:#52606D>POST /audit/{session_id}/verify · OwnedSession</color>
+  }
+  class "risk.py" as r_risk <<router>> {
+    {method} +list_risk_changes()  <color:#52606D>GET /risk/{session_id} · OwnedSession</color>
+  }
+  class "metrics.py" as r_metrics <<router>> {
+    {method} +pipeline_metrics()  <color:#52606D>GET /metrics/pipeline · HumanUser</color>
+  }
+  class "health.py" as r_health <<router>> {
+    {method} +health()  <color:#52606D>GET /health · public</color>
+  }
+  class HealthResponse <<model · api/health.py>> {
+    {field} +status: Literal[ok]
+    {field} +service: Literal[asgp-backend]
+    {field} +version: str
+  }
+  class PublicKey <<model · api/intents.py>> {
+    {field} +algorithm: str
+    {field} +public_key: str
+  }
+}
+class "GovernanceService" as GS <<1.7>>
+class "IntentService · IntentTokenService" as IS <<1.5>>
+class "InjectionDetector" as ID <<1.8>>
+class "DatabaseStore" as Store <<1.11 · realises 1.6, 1.9, 1.10>>
+r_actions ..> GS : verify(action, actor)
+r_intents ..> IS : create_draft · confirm · reject · issue
+r_security ..> ID : scan_text
+r_sessions ..> Store : sessions, anchors
+r_health ..> HealthResponse
+r_intents ..> PublicKey
+package "1.4 REST API" {
+  note bottom of r_security
+    The sessions, approvals, tools, agents, policies, audit, risk, metrics and
+    security (findings, session check) routers call DatabaseStore (1.11) directly:
+    1.6, 1.9 and 1.10 have no service class of their own (one arrow drawn).
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+  Router members: function · HTTP verb and path under /api/v1 · guard.
+  AdminOnly = admin; HumanUser = user or admin; AgentOnly = agent; AgentOrUser = any role.
+  OwnedSession / OwnedApproval = HumanUser who owns the session; anyone else gets 404.
+endlegend
+@enduml

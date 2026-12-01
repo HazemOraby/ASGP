@@ -1,0 +1,1519 @@
+[
+ {
+  "page": 1,
+  "tables": [
+   {
+    "bbox": [
+     427.4,
+     133.7,
+     437.0,
+     143.8
+    ],
+    "rows": [
+     [
+      ""
+     ],
+     [
+      ""
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     492.1,
+     133.7,
+     501.3,
+     143.8
+    ],
+    "rows": [
+     [
+      ""
+     ],
+     [
+      ""
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     540.7,
+     133.7,
+     550.9,
+     143.8
+    ],
+    "rows": [
+     [
+      ""
+     ],
+     [
+      ""
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     596.2,
+     133.7,
+     606.4,
+     143.8
+    ],
+    "rows": [
+     [
+      ""
+     ],
+     [
+      ""
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     651.7,
+     133.7,
+     661.2,
+     143.8
+    ],
+    "rows": [
+     [
+      ""
+     ],
+     [
+      ""
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     272.4,
+     267.8,
+     282.6,
+     278.0
+    ],
+    "rows": [
+     [
+      "<b>I.</b>",
+      "<b>3</b>"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     688.7,
+     341.8,
+     698.9,
+     352.0
+    ],
+    "rows": [
+     [
+      "<b>I.</b>",
+      "<b>6</b>"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     272.4,
+     415.8,
+     282.6,
+     426.0
+    ],
+    "rows": [
+     [
+      "<b>I.</b>",
+      "<b>7</b>"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 12.8,
+    "x0": 13.9,
+    "size": 11.1,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>ASGP — Architecture Level 0</b>"
+   },
+   {
+    "top": 28.3,
+    "x0": 13.9,
+    "size": 6.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Architectural style: client–server</b>"
+   },
+   {
+    "top": 38.7,
+    "x0": 13.9,
+    "size": 5.1,
+    "font": "DejaVuSans",
+    "text": "UML component notation: ports, provided (ball) and required (socket) interfaces, «use» dependencies, generalization"
+   },
+   {
+    "top": 45.4,
+    "x0": 475.5,
+    "size": 6.0,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>User / Approver Administrator</b>"
+   },
+   {
+    "top": 53.8,
+    "x0": 495.8,
+    "size": 4.6,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>session owner</i>"
+   },
+   {
+    "top": 88.3,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Administrator inherits</b>"
+   },
+   {
+    "top": 91.6,
+    "x0": 669.9,
+    "size": 4.2,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>UC-13</i>"
+   },
+   {
+    "top": 95.0,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>every User connection.</b>"
+   },
+   {
+    "top": 101.7,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "Its own arrows are the"
+   },
+   {
+    "top": 106.9,
+    "x0": 686.4,
+    "size": 4.2,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>UC-04 – 06</i> admin-only rights: I.4 tools,"
+   },
+   {
+    "top": 115.1,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "agent identities, global"
+   },
+   {
+    "top": 121.8,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "policies; I.5 evaluation."
+   },
+   {
+    "top": 128.5,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "Cannot open other users'"
+   },
+   {
+    "top": 135.2,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "sessions (planned)."
+   },
+   {
+    "top": 143.0,
+    "x0": 287.1,
+    "size": 5.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Level 0</b>"
+   },
+   {
+    "top": 149.8,
+    "x0": 412.1,
+    "size": 4.9,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Authentication Intent &amp; Approval Audit, Monitoring Registry &amp;</b>"
+   },
+   {
+    "top": 157.1,
+    "x0": 425.7,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "UC-01 <b>Session</b> UC-09 <b>&amp; Evaluation Policy</b>"
+   },
+   {
+    "top": 163.6,
+    "x0": 482.4,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "UC-02, UC-03 UC-11 – 13 UC-04 – 06"
+   },
+   {
+    "top": 171.7,
+    "x0": 637.4,
+    "size": 4.2,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>users: own rules &amp;</i>"
+   },
+   {
+    "top": 177.2,
+    "x0": 631.7,
+    "size": 4.2,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>pre-approvals (planned)</i>"
+   },
+   {
+    "top": 213.1,
+    "x0": 54.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system»"
+   },
+   {
+    "top": 220.4,
+    "x0": 36.6,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Framework agent</b>"
+   },
+   {
+    "top": 228.8,
+    "x0": 33.9,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>LangChain / LangGraph, raw</i>"
+   },
+   {
+    "top": 234.8,
+    "x0": 34.9,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>API loop, Claude Agent SDK</i> «system»"
+   },
+   {
+    "top": 240.9,
+    "x0": 39.5,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>→ via the SDK adapters</i>"
+   },
+   {
+    "top": 247.2,
+    "x0": 464.9,
+    "size": 16.7,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>ASGP</b>"
+   },
+   {
+    "top": 256.1,
+    "x0": 167.4,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system»"
+   },
+   {
+    "top": 263.2,
+    "x0": 163.5,
+    "size": 6.0,
+    "font": "DejaVuSans-BoldOblique",
+    "text": "<b>AI Agent</b>"
+   },
+   {
+    "top": 266.4,
+    "x0": 287.7,
+    "size": 4.9,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Agent</b> Agent Security Governance Platform"
+   },
+   {
+    "top": 271.6,
+    "x0": 166.8,
+    "size": 4.2,
+    "font": "DejaVuSans",
+    "text": "{abstract} UC-02 request draft"
+   },
+   {
+    "top": 279.7,
+    "x0": 287.7,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "UC-07 verify tool call"
+   },
+   {
+    "top": 285.7,
+    "x0": 287.7,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "UC-08 wait for approval"
+   },
+   {
+    "top": 291.7,
+    "x0": 287.7,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "UC-10 scan content Checks every tool call an AI agent wants to make against"
+   },
+   {
+    "top": 300.1,
+    "x0": 54.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system» the user's confirmed, Ed25519-signed intent, then allows it,"
+   },
+   {
+    "top": 307.3,
+    "x0": 40.9,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>MCP client app</b>"
+   },
+   {
+    "top": 310.1,
+    "x0": 410.5,
+    "size": 5.8,
+    "font": "DejaVuSans",
+    "text": "blocks it, or escalates it to a human, and records every"
+   },
+   {
+    "top": 315.8,
+    "x0": 34.4,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>e.g. Claude Desktop, Cursor</i>"
+   },
+   {
+    "top": 321.8,
+    "x0": 37.6,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>(you don't own the code)</i> decision in a hash-chained audit log."
+   },
+   {
+    "top": 327.8,
+    "x0": 39.6,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>→ via the MCP gateway</i> «system»"
+   },
+   {
+    "top": 336.9,
+    "x0": 767.7,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Local LLM</b>"
+   },
+   {
+    "top": 339.8,
+    "x0": 467.2,
+    "size": 6.2,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Client–server Local LLM</b>"
+   },
+   {
+    "top": 347.7,
+    "x0": 653.1,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "judge (UC-07) <i>Ollama, e.g. qwen2.5:3b</i>"
+   },
+   {
+    "top": 351.9,
+    "x0": 413.8,
+    "size": 5.6,
+    "font": "DejaVuSans",
+    "text": "Clients (the User, the Administrator, AI agents) use the scope drafter (UC-02) <i>optional · runs locally</i>"
+   },
+   {
+    "top": 357.4,
+    "x0": 759.7,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>judge + scope drafter</i>"
+   },
+   {
+    "top": 360.7,
+    "x0": 425.4,
+    "size": 5.6,
+    "font": "DejaVuSans",
+    "text": "interfaces ASGP provides: the balls on I.0 – I.5."
+   },
+   {
+    "top": 369.5,
+    "x0": 417.1,
+    "size": 5.6,
+    "font": "DejaVuSans",
+    "text": "ASGP is itself a client of what it requires: the sockets"
+   },
+   {
+    "top": 378.3,
+    "x0": 425.8,
+    "size": 5.6,
+    "font": "DejaVuSans",
+    "text": "on I.6 (local LLM) and I.7 (the protected tools)."
+   },
+   {
+    "top": 382.4,
+    "x0": 54.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system»"
+   },
+   {
+    "top": 389.7,
+    "x0": 34.9,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Local function tool</b>"
+   },
+   {
+    "top": 398.1,
+    "x0": 40.1,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>in-process Python tool, Level 1 shows the two clients and the one central server</i>"
+   },
+   {
+    "top": 404.1,
+    "x0": 39.3,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>run by the SDK adapter</i> «system»"
+   },
+   {
+    "top": 406.7,
+    "x0": 441.6,
+    "size": 5.3,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>(API, service and data layers) inside.</i>"
+   },
+   {
+    "top": 411.2,
+    "x0": 153.7,
+    "size": 6.0,
+    "font": "DejaVuSans-BoldOblique",
+    "text": "<b>Protected Tool</b>"
+   },
+   {
+    "top": 414.4,
+    "x0": 287.7,
+    "size": 4.9,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Tools</b>"
+   },
+   {
+    "top": 419.6,
+    "x0": 166.8,
+    "size": 4.2,
+    "font": "DejaVuSans",
+    "text": "{abstract} allowed calls only (UC-07) <b>Notation</b>"
+   },
+   {
+    "top": 436.1,
+    "x0": 730.9,
+    "size": 3.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>I.x</b> Port: interface on ASGP's edge"
+   },
+   {
+    "top": 448.1,
+    "x0": 54.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system» Provided interface (ball)"
+   },
+   {
+    "top": 455.3,
+    "x0": 29.8,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Upstream MCP server</b>"
+   },
+   {
+    "top": 463.8,
+    "x0": 43.9,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>stdio / HTTP server,</i> Required interface (socket)"
+   },
+   {
+    "top": 469.8,
+    "x0": 31.9,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>launched by the MCP gateway</i>"
+   },
+   {
+    "top": 477.7,
+    "x0": 745.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "Assembly: need met by provider"
+   },
+   {
+    "top": 491.5,
+    "x0": 745.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«use»: actor uses an interface"
+   },
+   {
+    "top": 505.4,
+    "x0": 745.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "Generalization (inherits)"
+   },
+   {
+    "top": 519.3,
+    "x0": 727.1,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>(planned)</i> designed, not yet in code"
+   },
+   {
+    "top": 548.9,
+    "x0": 13.9,
+    "size": 5.6,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 1 — Level 0: ASGP as one system with its eight interfaces (I.0 – I.7). Names, use cases and endpoints of each interface are listed on page 3.</i>"
+   }
+  ]
+ },
+ {
+  "page": 2,
+  "tables": [
+   {
+    "bbox": [
+     427.4,
+     133.7,
+     437.0,
+     144.1
+    ],
+    "rows": [
+     [
+      ""
+     ],
+     [
+      ""
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     492.1,
+     133.7,
+     502.8,
+     144.1
+    ],
+    "rows": [
+     [
+      ""
+     ],
+     [
+      ""
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     540.7,
+     133.7,
+     611.0,
+     144.1
+    ],
+    "rows": [
+     [
+      "",
+      null,
+      null
+     ],
+     [
+      "",
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     651.7,
+     133.7,
+     661.2,
+     144.1
+    ],
+    "rows": [
+     [
+      ""
+     ],
+     [
+      ""
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     432.5,
+     201.7,
+     656.6,
+     211.2
+    ],
+    "rows": [
+     [
+      "",
+      "",
+      "<b>«server» ASGP Backend</b>"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     272.4,
+     267.8,
+     282.6,
+     278.0
+    ],
+    "rows": [
+     [
+      "<b>I.</b>",
+      "<b>3</b>"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     687.6,
+     342.8,
+     698.9,
+     352.0
+    ],
+    "rows": [
+     [
+      "<b>I.</b>",
+      "<b>6</b>"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     272.4,
+     414.9,
+     282.6,
+     426.2
+    ],
+    "rows": [
+     [
+      "<b>I.</b>",
+      "<b>7</b>"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 12.8,
+    "x0": 13.9,
+    "size": 11.1,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>ASGP — Architecture Level 1</b>"
+   },
+   {
+    "top": 28.3,
+    "x0": 13.9,
+    "size": 6.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Architectural style: client–server — two clients, one central layered server</b>"
+   },
+   {
+    "top": 38.7,
+    "x0": 13.9,
+    "size": 5.1,
+    "font": "DejaVuSans",
+    "text": "UML component notation: ports, provided (ball) and required (socket) interfaces, «use» dependencies, generalization"
+   },
+   {
+    "top": 45.4,
+    "x0": 475.5,
+    "size": 6.0,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>User / Approver Administrator</b>"
+   },
+   {
+    "top": 53.8,
+    "x0": 495.8,
+    "size": 4.6,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>session owner</i>"
+   },
+   {
+    "top": 88.3,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Administrator inherits</b>"
+   },
+   {
+    "top": 91.6,
+    "x0": 669.9,
+    "size": 4.2,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>UC-13</i>"
+   },
+   {
+    "top": 95.0,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>every User connection.</b>"
+   },
+   {
+    "top": 101.7,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "Its own arrows are the"
+   },
+   {
+    "top": 106.9,
+    "x0": 686.4,
+    "size": 4.2,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>UC-04 – 06</i> admin-only rights: I.4 tools,"
+   },
+   {
+    "top": 115.1,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "agent identities, global"
+   },
+   {
+    "top": 121.8,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "policies; I.5 evaluation."
+   },
+   {
+    "top": 128.5,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "Cannot open other users'"
+   },
+   {
+    "top": 135.2,
+    "x0": 763.2,
+    "size": 4.3,
+    "font": "DejaVuSans",
+    "text": "sessions (planned)."
+   },
+   {
+    "top": 143.0,
+    "x0": 287.1,
+    "size": 5.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Level 1</b>"
+   },
+   {
+    "top": 153.2,
+    "x0": 539.8,
+    "size": 4.2,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>1.2</b>"
+   },
+   {
+    "top": 156.0,
+    "x0": 568.4,
+    "size": 4.4,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>«client»</b>"
+   },
+   {
+    "top": 162.4,
+    "x0": 554.5,
+    "size": 5.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Web Dashboard</b>"
+   },
+   {
+    "top": 171.0,
+    "x0": 550.0,
+    "size": 4.1,
+    "font": "DejaVuSans",
+    "text": "React · sessions, approvals,"
+   },
+   {
+    "top": 176.7,
+    "x0": 551.5,
+    "size": 4.1,
+    "font": "DejaVuSans",
+    "text": "audit, risk, research views"
+   },
+   {
+    "top": 186.5,
+    "x0": 536.5,
+    "size": 4.2,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>CLIENT TIER · BROWSER</b>"
+   },
+   {
+    "top": 195.5,
+    "x0": 616.1,
+    "size": 3.8,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>client requests</i>"
+   },
+   {
+    "top": 207.3,
+    "x0": 290.5,
+    "size": 4.2,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>CLIENT TIER · AGENT SIDE</b>"
+   },
+   {
+    "top": 213.1,
+    "x0": 54.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system»"
+   },
+   {
+    "top": 220.4,
+    "x0": 36.6,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Framework agent 1.1 1.3 1.4</b>"
+   },
+   {
+    "top": 223.7,
+    "x0": 470.7,
+    "size": 3.8,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>auth</i> <b>REST API (FastAPI, /api/v1)</b>"
+   },
+   {
+    "top": 228.8,
+    "x0": 33.9,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>LangChain / LangGraph, raw</i> <b>«client» Authentication</b>"
+   },
+   {
+    "top": 234.8,
+    "x0": 34.9,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>API loop, Claude Agent SDK</i> <b>Agent Integration &amp; Roles</b> /intents · /sessions · /actions/verify · /approvals · /content"
+   },
+   {
+    "top": 240.9,
+    "x0": 39.5,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>→ via the SDK adapters</i> API key → role /tools · /agents · /policies · /audit · /risk · /findings · /metrics"
+   },
+   {
+    "top": 243.3,
+    "x0": 319.5,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>(ToolGuard)</b>"
+   },
+   {
+    "top": 256.1,
+    "x0": 167.4,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system» <b>API LAYER</b>"
+   },
+   {
+    "top": 259.6,
+    "x0": 322.7,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "SDK adapters:"
+   },
+   {
+    "top": 263.2,
+    "x0": 163.5,
+    "size": 6.0,
+    "font": "DejaVuSans-BoldOblique",
+    "text": "<b>AI Agent</b>"
+   },
+   {
+    "top": 266.7,
+    "x0": 311.7,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "LangChain / LangGraph, <i>client requests</i>"
+   },
+   {
+    "top": 271.6,
+    "x0": 166.8,
+    "size": 4.2,
+    "font": "DejaVuSans",
+    "text": "{abstract} raw API loop, <i>service calls</i>"
+   },
+   {
+    "top": 281.1,
+    "x0": 318.3,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "Claude Agent SDK"
+   },
+   {
+    "top": 285.0,
+    "x0": 405.2,
+    "size": 4.2,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>SERVICE LAYER</b>"
+   },
+   {
+    "top": 295.4,
+    "x0": 323.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "MCP gateway <b>1.10 1.6 1.5</b>"
+   },
+   {
+    "top": 300.1,
+    "x0": 54.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system»"
+   },
+   {
+    "top": 302.6,
+    "x0": 321.2,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "(asgp-gateway)"
+   },
+   {
+    "top": 307.3,
+    "x0": 40.9,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>MCP client app Audit &amp; Approval Intent &amp; Session</b>"
+   },
+   {
+    "top": 312.5,
+    "x0": 428.1,
+    "size": 5.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Monitoring Manager Manager</b>"
+   },
+   {
+    "top": 315.8,
+    "x0": 34.4,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>e.g. Claude Desktop, Cursor</i> • intercepts every tool call"
+   },
+   {
+    "top": 321.8,
+    "x0": 37.6,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>(you don't own the code)</i> hash-chain verification, bound to the action digest, draft → user confirms → sign"
+   },
+   {
+    "top": 324.1,
+    "x0": 305.1,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "• sends it unchanged to ASGP"
+   },
+   {
+    "top": 327.8,
+    "x0": 39.6,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>→ via the MCP gateway</i> risk, findings, metrics, approve once or reject, Ed25519 intent token,"
+   },
+   {
+    "top": 331.2,
+    "x0": 315.4,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "with the intent token «system»"
+   },
+   {
+    "top": 332.4,
+    "x0": 426.9,
+    "size": 4.1,
+    "font": "DejaVuSans",
+    "text": "evaluation report single use, expiring sessions, anchor versions"
+   },
+   {
+    "top": 338.4,
+    "x0": 305.0,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "• runs the tool only on ALLOW <b>Local LLM</b>"
+   },
+   {
+    "top": 345.6,
+    "x0": 309.7,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "or an approved ESCALATE <i>Ollama, e.g. qwen2.5:3b</i>"
+   },
+   {
+    "top": 352.8,
+    "x0": 310.2,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "• waits for and consumes <i>token check optional · runs locally</i>"
+   },
+   {
+    "top": 357.6,
+    "x0": 559.7,
+    "size": 3.8,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>ESCALATE judge + scope drafter</i>"
+   },
+   {
+    "top": 359.9,
+    "x0": 327.7,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "approvals"
+   },
+   {
+    "top": 367.1,
+    "x0": 309.9,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "• optional result scanning <b>1.8 1.9 1.7</b>"
+   },
+   {
+    "top": 374.3,
+    "x0": 309.9,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "• fails closed on any error <b>Content Registry &amp;</b> <i>rules</i> <b>Verification</b>"
+   },
+   {
+    "top": 382.4,
+    "x0": 54.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system» • never edits arguments <b>Scanner Policies Pipeline</b>"
+   },
+   {
+    "top": 389.7,
+    "x0": 34.9,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Local function tool</b> injection patterns in tools, agent identities, session → token → registry →"
+   },
+   {
+    "top": 398.1,
+    "x0": 40.1,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>in-process Python tool,</i> Runs next to the agent: untrusted text and global deny policies, signature → policy → signals → <b>Notation</b>"
+   },
+   {
+    "top": 404.1,
+    "x0": 39.3,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>run by the SDK adapter</i> «system» inside its process (SDK) tool results <i>per-user rules (planned)</i> risk → judge on ESCALATE"
+   },
+   {
+    "top": 407.5,
+    "x0": 607.4,
+    "size": 4.1,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>owner pre-approval (planned)</i>"
+   },
+   {
+    "top": 411.2,
+    "x0": 153.7,
+    "size": 6.0,
+    "font": "DejaVuSans-BoldOblique",
+    "text": "<b>Protected Tool</b> or as a local MCP proxy <b>I.x</b> Port: interface on ASGP's edge"
+   },
+   {
+    "top": 419.6,
+    "x0": 166.8,
+    "size": 4.2,
+    "font": "DejaVuSans",
+    "text": "{abstract} (gateway)"
+   },
+   {
+    "top": 424.7,
+    "x0": 454.7,
+    "size": 3.8,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>injection analysis</i> Provided interface (ball)"
+   },
+   {
+    "top": 438.8,
+    "x0": 745.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "Required interface (socket)"
+   },
+   {
+    "top": 443.9,
+    "x0": 563.4,
+    "size": 3.8,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>persistence</i>"
+   },
+   {
+    "top": 448.1,
+    "x0": 54.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«system»"
+   },
+   {
+    "top": 452.7,
+    "x0": 745.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "Assembly: need met by provider"
+   },
+   {
+    "top": 455.3,
+    "x0": 29.8,
+    "size": 5.8,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Upstream MCP server DATA LAYER</b>"
+   },
+   {
+    "top": 463.8,
+    "x0": 43.9,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>stdio / HTTP server,</i>"
+   },
+   {
+    "top": 467.7,
+    "x0": 407.9,
+    "size": 4.2,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>1.11</b> «use»: actor uses an interface"
+   },
+   {
+    "top": 469.8,
+    "x0": 31.9,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>launched by the MCP gateway</i>"
+   },
+   {
+    "top": 472.3,
+    "x0": 467.9,
+    "size": 5.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Data Store (PostgreSQL · SQLAlchemy · Alembic)</b>"
+   },
+   {
+    "top": 480.9,
+    "x0": 464.2,
+    "size": 4.1,
+    "font": "DejaVuSans",
+    "text": "sessions · intent anchors &amp; drafts · tools · agents · policies · request nonces Generalization (inherits)"
+   },
+   {
+    "top": 486.9,
+    "x0": 456.9,
+    "size": 4.1,
+    "font": "DejaVuSans",
+    "text": "actions · decisions · approvals · findings · risk changes · audit events + chain head"
+   },
+   {
+    "top": 494.3,
+    "x0": 727.1,
+    "size": 4.4,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>(planned)</i> designed, not yet in code"
+   },
+   {
+    "top": 508.2,
+    "x0": 745.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "Delegation: port ↔ inner part"
+   },
+   {
+    "top": 522.1,
+    "x0": 745.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "«server»: the one central server"
+   },
+   {
+    "top": 535.9,
+    "x0": 745.6,
+    "size": 4.4,
+    "font": "DejaVuSans",
+    "text": "Client tier or server layer"
+   },
+   {
+    "top": 548.9,
+    "x0": 13.9,
+    "size": 5.6,
+    "font": "DejaVuSans-Oblique",
+    "text": "<i>Figure 2 — Level 1: the clients (1.1, 1.2) talk only to the central server, ASGP Backend, which is layered API → service → data. Component details are on page 3.</i>"
+   }
+  ]
+ },
+ {
+  "page": 3,
+  "tables": [
+   {
+    "bbox": [
+     34.0,
+     70.3,
+     807.9,
+     268.9
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Interface</b>",
+      "<b>Kind</b>",
+      "<b>Connected to</b>",
+      "<b>Use cases</b>",
+      "<b>Endpoints / mechanism</b>",
+      "<b>Level 1</b>"
+     ],
+     [
+      "<b>I.0</b>",
+      "Authentication",
+      "Provided",
+      "User / Approver («use»; Administrator inherits); AI Agent (assembly)",
+      "UC-01",
+      "API key in X-ASGP-Key or Authorization: Bearer → role user / admin / agent",
+      "1.3"
+     ],
+     [
+      "<b>I.1</b>",
+      "Intent &amp; Session",
+      "Provided",
+      "User / Approver («use»; Administrator inherits)",
+      "UC-02 (confirm / edit / reject), UC-03",
+      "POST /intents/drafts/{id}/confirm | reject, POST /intents/sessions/{id}/token, /sessions, PUT /sessions/{id}/intent",
+      "1.4 → 1.5"
+     ],
+     [
+      "<b>I.2</b>",
+      "Approval",
+      "Provided",
+      "User / Approver, session owner («use»; Administrator inherits)",
+      "UC-09",
+      "GET /approvals, POST /approvals/{id}/resolve; dashboard Approvals view",
+      "1.2 → 1.4 → 1.6"
+     ],
+     [
+      "<b>I.3</b>",
+      "Agent",
+      "Provided",
+      "AI Agent (assembly): framework agent (SDK adapters) or MCP client app (MCP gateway)",
+      "UC-02 (request draft), UC-07, UC-08, UC-10",
+      "Framework hook / MCP tools/call; then POST /intents/drafts, POST /actions/verify, GET /approvals/{id}, POST /approvals/{id}/consume, /content/ingress, /content/scan",
+      "1.1 → 1.4"
+     ],
+     [
+      "<b>I.4</b>",
+      "Registry &amp; Policy",
+      "Provided",
+      "User («use»: read; own rules and pre-approvals <i>planned</i>); Administrator (own «use»: tools, agent identities, global policies)",
+      "UC-04, UC-05, UC-06",
+      "/tools, /agents, /policies",
+      "1.4 → 1.9"
+     ],
+     [
+      "<b>I.5</b>",
+      "Audit, Monitoring &amp; Evaluation",
+      "Provided",
+      "User («use»: own sessions); Administrator (own «use»: evaluation)",
+      "UC-11, UC-12, UC-13",
+      "GET /audit/{id}, POST /audit/{id}/verify, /risk, /findings, /metrics/pipeline; dashboard; demo/evaluate.py",
+      "1.2 → 1.4 → 1.10"
+     ],
+     [
+      "<b>I.6</b>",
+      "Local LLM",
+      "Required",
+      "Local LLM (Ollama, optional) (assembly)",
+      "judge in UC-07, scope drafter in UC-02",
+      "HTTP /api/chat on localhost, JSON output; never receives untrusted content",
+      "1.5, 1.7"
+     ],
+     [
+      "<b>I.7</b>",
+      "Tools",
+      "Required",
+      "Protected Tool (assembly): local function tool or upstream MCP server",
+      "UC-07",
+      "In-process call (SDK) or MCP stdio / HTTP (gateway); allowed calls only",
+      "1.1"
+     ]
+    ]
+   },
+   {
+    "bbox": [
+     34.0,
+     288.9,
+     807.9,
+     506.1
+    ],
+    "rows": [
+     [
+      "<b>ID</b>",
+      "<b>Component</b>",
+      "<b>Client / server layer</b>",
+      "<b>Responsibility</b>",
+      "<b>Code</b>"
+     ],
+     [
+      "<b>1.1</b>",
+      "Agent Integration (ToolGuard)",
+      "Client («client») · agent side",
+      "Intercepts every tool call, sends it unchanged with the intent token, runs the tool only on ALLOW or an approved ESCALATE, waits for and consumes approvals, optional result scanning, fails closed, never edits arguments.",
+      "sdk/asgp_sdk (guard.py; adapters: langchain, raw, claude_agent), gateway/asgp_gateway"
+     ],
+     [
+      "<b>1.2</b>",
+      "Web Dashboard",
+      "Client («client») · browser",
+      "Sessions, approvals (approve once / reject), audit, risk and research views.",
+      "frontend (React)"
+     ],
+     [
+      "<b>1.3</b>",
+      "Authentication &amp; Roles",
+      "Server · API layer",
+      "Maps the API key to a principal and role; refuses unknown keys (401) and wrong roles (403). Human keys refused on agent endpoints: <i>planned</i>.",
+      "backend core/auth.py"
+     ],
+     [
+      "<b>1.4</b>",
+      "REST API",
+      "Server · API layer",
+      "FastAPI routers under /api/v1; every request is authenticated by 1.3.",
+      "backend api/*.py"
+     ],
+     [
+      "<b>1.5</b>",
+      "Intent &amp; Session Manager",
+      "Server · service layer",
+      "Scope drafts (rules or local LLM), user confirmation, sessions and anchor versions, Ed25519 intent tokens.",
+      "services intent.py, intent_service.py, intent_tokens.py, judge.py (OllamaScopeDrafter)"
+     ],
+     [
+      "<b>1.6</b>",
+      "Approval Manager",
+      "Server · service layer",
+      "Approvals bound to the action digest; approve once or reject; single use; expiry.",
+      "api/approvals.py, DatabaseStore approval methods"
+     ],
+     [
+      "<b>1.7</b>",
+      "Verification Pipeline",
+      "Server · service layer",
+      "Session → intent token → registry → signature → policy → alignment / injection / behaviour signals → risk → LLM judge on ESCALATE. Owner pre-approval step: <i>planned</i>.",
+      "services governance.py, policy.py, ai.py, embeddings.py, behavior.py, risk.py, judge.py (OllamaJudge)"
+     ],
+     [
+      "<b>1.8</b>",
+      "Content Scanner",
+      "Server · service layer",
+      "Injection patterns in untrusted text and tool results; used by 1.7 and /content.",
+      "services injection.py"
+     ],
+     [
+      "<b>1.9</b>",
+      "Registry &amp; Policies",
+      "Server · service layer",
+      "Tools (category, sensitivity, boundaries), agent identities, global deny policies. Per-user rules and pre-approvals: <i>planned</i>.",
+      "api tools.py, agents.py, policies.py; services policy.py"
+     ],
+     [
+      "<b>1.10</b>",
+      "Audit &amp; Monitoring",
+      "Server · service layer",
+      "Hash-chained audit verification, risk history, findings, pipeline metrics, evaluation report.",
+      "api audit.py, risk.py, security.py, metrics.py; DatabaseStore.verify_audit_chain; demo/evaluate.py"
+     ],
+     [
+      "<b>1.11</b>",
+      "Data Store",
+      "Server · data layer",
+      "Persists sessions, anchors, drafts, tools, agents, policies, nonces, actions, decisions, approvals, findings, risk changes, audit events and the chain head.",
+      "PostgreSQL, db/models.py, services/store.py, Alembic"
+     ]
+    ]
+   }
+  ],
+  "paragraphs": [
+   {
+    "top": 37.5,
+    "x0": 40.0,
+    "size": 13.0,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Reference for Figures 1 and 2</b>"
+   },
+   {
+    "top": 57.6,
+    "x0": 40.0,
+    "size": 9.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Interfaces (identical in Level 0 and Level 1)</b>"
+   },
+   {
+    "top": 276.2,
+    "x0": 40.0,
+    "size": 9.5,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Level 1 components</b>"
+   },
+   {
+    "top": 511.9,
+    "x0": 40.0,
+    "size": 7.3,
+    "font": "DejaVuSans-Bold",
+    "text": "<b>Changes from the previous Level 0 / 1:</b> the style is named: client–server, with two clients (1.1, 1.2) and one central server, «server» ASGP Backend, layered API → service → data. Every interface is drawn"
+   },
+   {
+    "top": 521.3,
+    "x0": 40.0,
+    "size": 7.3,
+    "font": "DejaVuSans",
+    "text": "as provided (ball) or required (socket): systems (AI Agent, Local LLM, Protected Tool) plug in with ball-and-socket (assembly), and the human actors use ASGP's interfaces through dashed «use» arrows. AI"
+   },
+   {
+    "top": 530.7,
+    "x0": 40.0,
+    "size": 7.3,
+    "font": "DejaVuSans",
+    "text": "Agent and Protected Tool are parents with two children each. The Administrator inherits every User connection and has its own «use» arrows for its admin-only rights on I.4 and I.5. UC-08 (agent waits for and"
+   },
+   {
+    "top": 540.1,
+    "x0": 40.0,
+    "size": 7.3,
+    "font": "DejaVuSans",
+    "text": "consumes an approval) moved from I.2 to I.3, so all agent calls use one interface and I.2 is human-only. Items marked <i>planned</i> are designed but not yet in the code (checked against branch"
+   },
+   {
+    "top": 549.5,
+    "x0": 40.0,
+    "size": 7.3,
+    "font": "DejaVuSans",
+    "text": "new-test-branch-with-newer-sdks-and-proxy, commit ec8cc55)."
+   }
+  ]
+ }
+]

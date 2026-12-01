@@ -1,0 +1,159 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Service layer — 1.7 Verification Pipeline: alignment providers and local LLM judge
+package "1.7 Verification Pipeline" <<service layer>> #FBF9F1 {
+  class IntentAlignmentService <<services/ai.py>> {
+    {field} +provider
+    {method} +__init__(provider: AIProvider): None
+    {method} +analyze(session, action, tool): tuple[float | None, list[SecurityFinding]]
+  }
+  interface AIProvider <<protocol · services/ai.py>> {
+    {method} +score_alignment(context: AlignmentContext): AlignmentResult | dict
+  }
+  class MockProvider <<services/ai.py>> {
+    {method} +score_alignment(context: AlignmentContext): AlignmentResult
+  }
+  class AlignmentContext <<dataclass · services/ai.py>> {
+    {field} +intent: str
+    {field} +allowed_tools: frozenset[str]
+    {field} +tool_name: str
+    {field} +parameters: dict[str, Any]
+    {field} +tool_description: str
+    {field} +tool_category: str
+  }
+  class AlignmentResult <<model · services/ai.py>> {
+    {field} +score: float
+    {field} +reason: str
+    {field} +risk_factors: tuple[str, ...]
+  }
+  class EmbeddingAlignmentProvider <<services/embeddings.py>> {
+    {field} +encoder
+    {field} +low
+    {field} +high
+    {field} -_cache: OrderedDict[str, list[float]]
+    {field} -_cache_size
+    {method} +__init__(encoder, low_similarity, high_similarity, cache_size): None
+    {method} -_intent_vector(intent: str): list[float]
+    {method} +score_alignment(context: AlignmentContext): AlignmentResult
+  }
+  interface Encoder <<protocol · services/embeddings.py>> {
+    {method} +encode(texts: Sequence[str]): list[list[float]]
+  }
+  class HashingEncoder <<services/embeddings.py>> {
+    {field} +dimensions
+    {method} +__init__(dimensions: int = 512): None
+    {method} +encode(texts: Sequence[str]): list[list[float]]
+    {method} -_encode(text: str): list[float]
+  }
+  class SentenceTransformerEncoder <<services/embeddings.py>> {
+    {field} +model_name
+    {field} -_model: Any
+    {method} +__init__(model_name: str): None
+    {method} +encode(texts: Sequence[str]): list[list[float]]
+  }
+  class "services/embeddings.py" as emb_mod <<module>> {
+    {method} {static} +cosine(left: Sequence[float], right: Sequence[float]): float
+    {method} {static} +describe_call(context: AlignmentContext): str
+    {method} {static} +effect_of(context: AlignmentContext): str | None
+    {method} {static} +build_alignment_provider(name: str, model: str = ''): object
+  }
+  interface Judge <<protocol · services/judge.py>> {
+    {field} +name: str
+    {method} +judge(request: JudgeRequest): JudgeVerdict
+  }
+  class OllamaJudge <<services/judge.py>> {
+    {field} +base_url
+    {field} +model
+    {field} +name
+    {field} -_client
+    {method} +__init__(base_url, model, timeout_seconds, transport): None
+    {method} +judge(request: JudgeRequest): JudgeVerdict
+  }
+  class JudgeRequest <<dataclass · services/judge.py>> {
+    {field} +intent: str
+    {field} +scope: dict[str, Any]
+    {field} +tool: dict[str, Any]
+    {field} +arguments: dict[str, Any]
+    {field} +history: list[dict[str, Any]]
+  }
+  class JudgeVerdict <<model · services/judge.py>> {
+    {field} +verdict: Literal[allow, block, escalate]
+    {field} +reason: str
+  }
+  class "services/judge.py" as judge_mod <<module>> {
+    {method} {static} +build_user_message(request: JudgeRequest): str
+    {method} {static} +parse_verdict(content: str): JudgeVerdict
+    {method} {static} +build_judge(name, base_url, model, timeout_seconds): Judge | None
+  }
+}
+class "Local LLM" as LLM <<external system · Ollama>>
+IntentAlignmentService o--> AIProvider : provider
+AIProvider <|.. MockProvider : lexical
+AIProvider <|.. EmbeddingAlignmentProvider : hashing /\nsentence-transformers
+EmbeddingAlignmentProvider o--> Encoder : encoder
+Encoder <|.. HashingEncoder
+Encoder <|.. SentenceTransformerEncoder
+AIProvider ..> AlignmentContext
+AIProvider ..> AlignmentResult
+emb_mod ..> EmbeddingAlignmentProvider : «create»
+emb_mod ..> MockProvider : «create»
+Judge <|.. OllamaJudge
+judge_mod ..> OllamaJudge : «create»
+Judge ..> JudgeRequest
+Judge ..> JudgeVerdict
+OllamaJudge ..> LLM : POST /api/chat, JSON · I.6
+package "1.7 Verification Pipeline" {
+  note bottom of JudgeVerdict
+    OllamaJudge receives only the signed intent, the scope, the tool,
+    the arguments and earlier calls (names and arguments). Never
+    untrusted content. An error or invalid JSON keeps ESCALATE.
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

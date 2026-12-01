@@ -1,0 +1,228 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Service layer — 1.5 Intent & Session Manager
+package "1.5 Intent & Session Manager" <<service layer>> #FBF9F1 {
+  class IntentService <<services/intent_service.py>> {
+    {field} +store
+    {field} +drafter
+    {field} +tokens
+    {field} +draft_ttl
+    {method} +__init__(store, drafter, tokens, draft_ttl_seconds): None
+    {method} +create_draft(request: IntentDraftCreate, created_by: str): IntentDraft
+    {method} +get_draft(draft_id: UUID): IntentDraft
+    {method} +confirm(draft_id, edits, confirmed_by): ConfirmedIntent
+    {method} +reject(draft_id: UUID, rejected_by: str): IntentDraft
+  }
+  class DraftNotFound <<exception · services/intent_service.py>>
+  class IntentTokenService <<services/intent_tokens.py>> {
+    {field} -_public
+    {field} +ttl
+    {field} -_key
+    {field} +public_key_b64: str {readOnly}
+    {method} +__init__(signing_key_b64: str = '', ttl_seconds: int = 3600): None
+    {method} +issue(session: Session, now: datetime | None = None): IntentToken
+    {method} +verify(token: str | None, session: Session): TokenCheck
+  }
+  class TokenCheck <<dataclass · services/intent_tokens.py>> {
+    {field} +valid: bool
+    {field} +code: str
+  }
+  interface ScopeDrafter <<protocol · services/intent.py>> {
+    {method} +draft(request: IntentDraftCreate, tools: list[ToolDefinition]): ScopeProposal
+  }
+  class RuleBasedScopeDrafter <<services/intent.py>> {
+    {method} +draft(request: IntentDraftCreate, tools: list[ToolDefinition]): ScopeProposal
+    {method} {static} -_classify(tool: ToolDefinition, intent: set[str], implied: set[str]): ScopeItem
+  }
+  class ScopeProposal <<dataclass · services/intent.py>> {
+    {field} +items: tuple[ScopeItem, ...]
+    {field} +drafted_by: str
+    {field} +allowed: tuple[str, ...] {readOnly}
+    {field} +forbidden: tuple[str, ...] {readOnly}
+    {field} +approval_required: tuple[str, ...] {readOnly}
+  }
+  class OllamaScopeDrafter <<services/judge.py>> {
+    {field} +judge
+    {field} +fallback
+    {method} +__init__(judge: OllamaJudge, fallback: Any): None
+    {method} +draft(request: Any, tools: list[Any]): Any
+  }
+  class DraftedTools <<model · services/judge.py>> {
+    {field} +tools: list[str]
+  }
+  class IntentDraftCreate <<model · domain/intents.py>> {
+    {field} +intent: str
+    {field} +candidate_tools: tuple[str, ...] | None
+    {field} +allowed_paths: tuple[str, ...]
+    {field} +allowed_destinations: tuple[str, ...]
+  }
+  class IntentDraft <<model · domain/intents.py>> {
+    {field} +draft_id: UUID
+    {field} +intent: str
+    {field} +status: DraftStatus
+    {field} +allowed_tools: tuple[str, ...]
+    {field} +forbidden_tools: tuple[str, ...]
+    {field} +approval_required_tools: tuple[str, ...]
+    {field} +allowed_paths: tuple[str, ...]
+    {field} +allowed_destinations: tuple[str, ...]
+    {field} +items: tuple[ScopeItem, ...]
+    {field} +summary: str
+    {field} +drafted_by: str
+    {field} +created_by: str
+    {field} +created_at: datetime
+    {field} +expires_at: datetime
+    {field} +session_id: UUID | None
+    {field} +resolved_by: str | None
+    {field} +resolved_at: datetime | None
+  }
+  class ScopeItem <<model · domain/intents.py>> {
+    {field} +tool: str
+    {field} +included: bool
+    {field} +requires_approval: bool
+    {field} +reason: str
+  }
+  enum DraftStatus <<domain/intents.py>> {
+    PENDING = 'pending'
+    CONFIRMED = 'confirmed'
+    REJECTED = 'rejected'
+    EXPIRED = 'expired'
+  }
+  class IntentDraftConfirm <<model · domain/intents.py>> {
+    {field} +allowed_tools: frozenset[str] | None
+    {field} +forbidden_tools: frozenset[str] | None
+    {field} +allowed_paths: tuple[str, ...] | None
+    {field} +allowed_destinations: frozenset[str] | None
+  }
+  class IntentToken <<model · domain/intents.py>> {
+    {field} +token: str
+    {field} +session_id: UUID
+    {field} +anchor_version: int
+    {field} +anchor_hash: str
+    {field} +expires_at: datetime
+    {field} +public_key: str
+  }
+  class ConfirmedIntent <<model · domain/intents.py>> {
+    {field} +session: Session
+    {field} +intent_token: IntentToken
+  }
+  class SessionCreate <<model · domain/sessions.py>> {
+    {field} +intent: str
+    {field} +allowed_tools: frozenset[str]
+    {field} +forbidden_tools: frozenset[str]
+    {field} +allowed_paths: tuple[str, ...]
+    {field} +allowed_destinations: frozenset[str]
+    {method} +permissions_must_not_conflict(): SessionCreate
+  }
+  class Session <<model · domain/sessions.py>> {
+    {field} +session_id: UUID
+    {field} +intent: str
+    {field} +allowed_tools: frozenset[str]
+    {field} +forbidden_tools: frozenset[str]
+    {field} +allowed_paths: tuple[str, ...]
+    {field} +allowed_destinations: frozenset[str]
+    {field} +anchor_version: int
+    {field} +risk_score: int
+    {field} +intent_anchor_hash: str
+    {field} +status: SessionStatus
+    {field} +status_reason: str | None
+    {field} +requires_intent_token: bool
+    {field} +confirmed_by: str | None
+    {field} +owner: str | None
+    {field} +created_at: datetime
+  }
+  class IntentAnchorUpdate <<domain/sessions.py>> {
+    {field} +expected_current_version: int
+  }
+  SessionCreate <|-- IntentAnchorUpdate
+  enum SessionStatus <<domain/sessions.py>> {
+    ACTIVE = 'active'
+    REVOKED = 'revoked'
+  }
+}
+class "DatabaseStore" as Store <<1.11 Data Store>>
+class "OllamaJudge" as OJ <<1.7 · services/judge.py>>
+class "Local LLM" as LLM <<external system · Ollama>>
+IntentService o--> Store : store
+IntentService o--> ScopeDrafter : drafter
+IntentService o--> IntentTokenService : tokens
+IntentService ..> ConfirmedIntent : confirm()
+IntentService ..> IntentDraft : create_draft()
+IntentService ..> DraftNotFound : «raise»
+IntentService ..> IntentDraftCreate
+IntentService ..> IntentDraftConfirm
+ScopeDrafter <|.. RuleBasedScopeDrafter
+ScopeDrafter <|.. OllamaScopeDrafter
+OllamaScopeDrafter o--> RuleBasedScopeDrafter : fallback
+OllamaScopeDrafter o--> OJ : judge (HTTP client)
+OJ ..> LLM : POST /api/chat · I.6
+OllamaScopeDrafter ..> DraftedTools : parses JSON draft
+RuleBasedScopeDrafter ..> ScopeProposal : «create»
+ScopeProposal *--> "0..*" ScopeItem : items
+IntentDraft *--> "0..*" ScopeItem : items
+IntentDraft --> DraftStatus : status
+IntentTokenService ..> IntentToken : issue(session)
+IntentTokenService ..> TokenCheck : verify(token, session)
+ConfirmedIntent *--> Session : session
+ConfirmedIntent *--> IntentToken : intent_token
+Session --> SessionStatus : status
+package "1.5 Intent & Session Manager" {
+  note bottom of TokenCheck
+    IntentTokenService: Ed25519 (cryptography). issue() signs sid,
+    anchor hash (ah), version (ver), confirmed_by (cb), iat, exp and
+    a unique jti. verify() is called by GovernanceService (1.7).
+  end note
+  note bottom of SessionStatus
+    Session.owner: principal name of the user who created
+    the session or confirmed its draft (FR-3.2); set by
+    DatabaseStore.create_session(owner=…). None = legacy
+    session that nobody can open.
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

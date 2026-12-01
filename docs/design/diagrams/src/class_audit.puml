@@ -1,0 +1,132 @@
+@startuml
+set separator none
+skinparam dpi 170
+skinparam shadowing false
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #37474F
+skinparam TitleFontSize 14
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #9AA5B1
+skinparam LegendFontSize 10
+skinparam PackageBorderColor #52606D
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+  FontSize 11
+  FontStyle bold
+  AttributeFontSize 10
+  StereotypeFontSize 9
+  StereotypeFontColor #52606D
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+}
+skinparam stereotype {
+  CBackgroundColor #E8F0FA
+}
+hide circle
+hide empty members
+
+title Service layer — 1.10 Audit & Monitoring (with the shared core helpers)
+package "1.10 Audit & Monitoring" <<service layer>> #FBF9F1 {
+  class AuditEvent <<model · domain/audit.py>> {
+    {field} +event_id: UUID
+    {field} +action_id: UUID
+    {field} +session_id: UUID
+    {field} +tool_name: str
+    {field} +safe_parameters: dict[str, Any]
+    {field} +outcome: DecisionType
+    {field} +reason_codes: tuple[str, ...]
+    {field} +sequence: int
+    {field} +previous_hash: str
+    {field} +entry_hash: str
+    {field} +risk_before: int
+    {field} +risk_after: int
+    {field} +finding_codes: tuple[str, ...]
+    {field} +stage_timings_ms: dict[str, float]
+    {field} +created_at: datetime
+    {field} +intent_anchor_hash: str | None
+    {field} +decided_by: str | None
+    {field} +actor: str | None
+  }
+  class AuditVerification <<model · domain/audit.py>> {
+    {field} +session_id: UUID
+    {field} +valid: bool
+    {field} +event_count: int
+    {field} +verified_hash: str
+    {field} +errors: tuple[str, ...]
+  }
+  class RiskChange <<model · domain/risk.py>> {
+    {field} +action_id: UUID
+    {field} +session_id: UUID
+    {field} +previous_score: int
+    {field} +delta: int
+    {field} +new_score: int
+    {field} +reason: str
+    {field} +created_at: datetime
+  }
+  class "core/canonical.py" as canon_mod <<module · shared>> {
+    {method} {static} +canonical_json(value: Any): bytes
+    {method} {static} +action_digest(session_id, action_id, tool_name, parameters): str
+    {method} {static} +intent_anchor_digest(session_id, version, intent, …): str
+    {method} {static} +signed_action_payload(action: object): bytes
+    {method} {static} +audit_entry_hash(event_id, action_id, session_id, …): str
+  }
+  class "core/logging.py" as log_mod <<module · shared>> {
+    {method} {static} +redact(value: Any, _depth: int = 0): Any
+    {method} {static} +configure_logging(level: str): None
+  }
+  class "demo/evaluate.py" as eval_mod <<script · UC-13>> {
+    {method} {static} +load_scenarios(path: Path): list[dict]
+    {method} {static} +evaluate(mode: str = 'full'): dict
+    {method} {static} +summarize(rows: list[dict]): dict
+    {method} {static} +write_reports(full: dict, ablation: dict, output: Path): None
+    {method} {static} +main(): None
+  }
+}
+class "DatabaseStore" as Store <<1.11 Data Store>>
+class "SecurityFinding" as SF <<1.8 · domain/security.py>>
+class "api/audit.py · risk.py · security.py · metrics.py" as RM <<routers · 1.4>>
+class "GovernanceService" as GS <<1.7>>
+RM ..> Store : audit_for_session · verify_audit_chain ·\nrisk_for_session · findings_for_session · pipeline_metrics
+RM ..> AuditEvent
+RM ..> AuditVerification
+RM ..> RiskChange
+RM ..> SF : GET /findings/{session_id}
+Store ..> canon_mod : audit_entry_hash · action_digest ·\nintent_anchor_digest
+GS ..> log_mod : redact(parameters)
+GS ..> canon_mod : action_digest
+eval_mod ..> GS : labelled cases through\nPOST /actions/verify (in-process app)
+package "1.10 Audit & Monitoring" {
+  note bottom of AuditVerification
+    1.10 has no service class: it is realised by the audit / risk /
+    security / metrics routers and DatabaseStore.verify_audit_chain().
+    The audit, risk and findings routes serve only the session owner
+    (404 otherwise); pipeline metrics stay aggregate (FR-12.2, FR-13.5).
+  end note
+  note bottom of log_mod
+    core/canonical.py (hashing, canonical JSON) and core/logging.py
+    (secret redaction) are shared helpers used by 1.5, 1.7 and 1.11.
+  end note
+}
+legend right
+  Every member is taken from the code at commit 32424fb
+  (branch design-v4-alignment).
+endlegend
+@enduml

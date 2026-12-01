@@ -1,0 +1,64 @@
+@startuml
+!include style.iuml
+title Intent drafting, human confirmation and signed intent token (UC-01 Manage Authentication, UC-02 Manage Intent, UC-03 Manage Sessions)
+hide footbox
+autonumber "<b>0."
+actor "User / Approver\n(session owner, user key)" as User
+participant "AI Agent\n(framework agent, agent key)" as Agent
+participant "1.4 REST API\n/api/v1/intents, /sessions" as Api
+participant "1.3 Authentication\n& Roles" as Auth
+participant "1.5 Intent & Session Manager\n(IntentService)" as Intent
+participant "1.5 ScopeDrafter\n(rules, or Local LLM + fallback)" as Drafter
+participant "Local LLM\n(Ollama, optional)" as LLM
+participant "1.5 IntentTokenService\n(Ed25519)" as Tokens
+database "1.11 Data Store" as DB
+
+Agent -> Api : POST /intents/drafts · I.3\n{intent, candidate_tools?, allowed_paths, allowed_destinations}
+Api -> Auth : API key → principal, role (I.0)
+Auth --> Api : agent or user (else 401 / 403)
+Api -> Intent : create_draft(request, created_by = principal)
+Intent -> DB : list_tools()
+Intent -> Drafter : draft(request, registry)
+opt ASGP_JUDGE = ollama
+  Drafter -> LLM : drafter request (intent + tool registry) · I.6
+  LLM --> Drafter : JSON draft {tools}; error → rule-based fallback
+end
+Drafter --> Intent : ScopeProposal (allowed / forbidden /\napproval-required, reason per tool)
+Intent -> DB : insert intent_drafts (status = pending, TTL 900 s)
+Api --> Agent : 201 IntentDraft (summary for the human)
+Agent -> User : show draft summary
+User -> Api : POST /intents/drafts/{id}/confirm {optional edits} · I.1
+note right of Api
+  An agent key gets 403 here:
+  the agent cannot confirm its own scope.
+  The confirming user becomes the
+  session owner.
+end note
+Api -> Intent : confirm(draft_id, edits, confirmed_by = user)
+alt draft is pending
+  Intent -> DB : mark draft confirmed (claimed once)
+  Intent -> DB : insert session (requires_intent_token = true)\n+ intent_anchors v1 (canonical hash, confirmed_by)\nowner = confirming user
+  Intent -> DB : link draft → session
+  Intent -> Tokens : issue(session)
+  Tokens --> Intent : v1.<payload{sid, ver, ah, cb, iat, exp, jti}>.<sig>
+  Api --> User : 201 {session, intent_token}
+  User -> Agent : hand session id + intent token to the agent
+else expired / rejected / already confirmed
+  Api --> User : 409 Conflict
+end
+opt Reject instead (UC-02 alternative)
+  User -> Api : POST /intents/drafts/{id}/reject
+  Api --> User : IntentDraft (status = rejected), no session
+end
+opt New instruction later (UC-02 update intent, UC-03)
+  User -> Api : PUT /sessions/{id}/intent {…, expected_current_version}
+  note right of Api
+    owner only; any other caller, admin
+    included, gets 404
+  end note
+  Api -> DB : insert anchor v(n+1); old tokens now INTENT_TOKEN_STALE
+  User -> Api : POST /intents/sessions/{id}/token
+  Api -> Tokens : issue(session)
+  Api --> User : new IntentToken
+end
+@enduml
