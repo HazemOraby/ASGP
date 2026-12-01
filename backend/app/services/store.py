@@ -58,7 +58,9 @@ class DatabaseStore:
         *,
         confirmed_by: str | None = None,
         requires_intent_token: bool = False,
+        owner: str | None = None,
     ) -> Session:
+        """``owner`` is the principal name of the creating / confirming user (FR-3.2)."""
         now, session_id = datetime.now(UTC), uuid4()
         with self.database.session() as db:
             session_record = SessionRecord(
@@ -67,6 +69,7 @@ class DatabaseStore:
                 created_at=now,
                 risk_score=0,
                 requires_intent_token=requires_intent_token,
+                owner=owner,
             )
             db.add(session_record)
             db.flush()
@@ -273,6 +276,7 @@ class DatabaseStore:
                         category=tool.category.value,
                         path_parameters=self._optional_list(tool.path_parameters),
                         destination_parameters=self._optional_list(tool.destination_parameters),
+                        preapprovable=tool.preapprovable,
                     )
                 )
             else:
@@ -282,6 +286,7 @@ class DatabaseStore:
                 record.category = tool.category.value
                 record.path_parameters = self._optional_list(tool.path_parameters)
                 record.destination_parameters = self._optional_list(tool.destination_parameters)
+                record.preapprovable = tool.preapprovable
             db.commit()
         return tool
 
@@ -321,6 +326,7 @@ class DatabaseStore:
                 if record.destination_parameters is None
                 else tuple(record.destination_parameters)
             ),
+            preapprovable=bool(record.preapprovable),
         )
 
     def create_agent(self, request: AgentCreate) -> AgentIdentity:
@@ -916,6 +922,7 @@ class DatabaseStore:
             status_reason=record.status_reason,
             requires_intent_token=bool(record.requires_intent_token),
             confirmed_by=anchor.confirmed_by,
+            owner=record.owner,
             created_at=record.created_at,
         )
 

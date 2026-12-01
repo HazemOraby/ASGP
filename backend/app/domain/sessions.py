@@ -43,6 +43,8 @@ class Session(BaseModel):
     status_reason: str | None = None
     requires_intent_token: bool = False
     confirmed_by: str | None = None
+    # Principal name of the user who created the session or confirmed its draft (FR-3.2).
+    owner: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 

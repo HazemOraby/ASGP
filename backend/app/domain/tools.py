@@ -75,6 +75,8 @@ class ToolDefinition(BaseModel):
     # None = use the defaults above. An explicit empty tuple = the tool has no such parameters.
     path_parameters: tuple[str, ...] | None = None
     destination_parameters: tuple[str, ...] | None = None
+    # Set by the administrator: users may pre-approve this tool for their own sessions (FR-4.3).
+    preapprovable: bool = False
 
     @field_validator("path_parameters", "destination_parameters")
     @classmethod

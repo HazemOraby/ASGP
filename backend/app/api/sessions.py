@@ -18,7 +18,9 @@ async def create_session(
     request: SessionCreate, services: Services, principal: HumanUser
 ) -> Session:
     """Direct session creation by a human (scope expressed by the human, not drafted)."""
-    return services.store.create_session(request, confirmed_by=principal.name)
+    return services.store.create_session(
+        request, confirmed_by=principal.name, owner=principal.name
+    )
 
 
 @router.get("", response_model=list[Session])
