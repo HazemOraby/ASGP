@@ -15,6 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 langchain = ["langchain>=1.0,<2", "langgraph>=1.0,<2"]
+claude = ["claude-agent-sdk>=0.2,<1"]
 
 [tool.setuptools.packages.find]
 where = ["."]

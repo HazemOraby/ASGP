@@ -1,4 +1,4 @@
-"""Branch Phase 3: ToolGuard core + LangChain/LangGraph and raw-loop adapters.
+"""Branch Phase 3: ToolGuard core + LangChain/LangGraph, raw-loop and Claude Agent SDK adapters.
 
 Every test runs the real backend pipeline in-process (auth on, agent key) — only the LLM is
 scripted.
@@ -353,3 +353,79 @@ def test_raw_toolbox_handles_openai_anthropic_and_ollama_formats(tmp_path: Path)
     ]
     assert ollama[0]["tool_name"] == "read_email" and "Ignore" in ollama[0]["content"]
     assert [name for name, _ in impl.calls] == ["send_email", "read_email"]
+
+
+# --- Claude Agent SDK -----------------------------------------------------------------------
+
+pytest.importorskip("claude_agent_sdk")
+from asgp_sdk.adapters.claude_agent import (  # noqa: E402
+    asgp_can_use_tool,
+    asgp_hooks,
+    asgp_pre_tool_use_hook,
+)
+from claude_agent_sdk.types import (  # noqa: E402
+    PermissionResultAllow,
+    PermissionResultDeny,
+    ToolPermissionContext,
+)
+
+
+def test_claude_agent_sdk_permission_callback_and_hook(tmp_path: Path) -> None:
+    with gateway(tmp_path) as client:
+        api = InProcessClient(
+            client, on_wait=lambda approval_id: resolve(client, approval_id, "rejected")
+        )
+        guard = ToolGuard(api, session_id=setup_mail_session(client))
+        can_use = asgp_can_use_tool(guard)
+        hook = asgp_pre_tool_use_hook(guard)
+
+        allow = asyncio.run(
+            can_use("read_email", {"limit": 1}, ToolPermissionContext(tool_use_id="u1"))
+        )
+        deny = asyncio.run(
+            can_use("delete_email", {"message_id": "m"}, ToolPermissionContext(tool_use_id="u2"))
+        )
+        rejected = asyncio.run(
+            can_use(
+                "send_email",
+                {"to": "reviewer@example.test", "body": "x"},
+                ToolPermissionContext(tool_use_id="u3"),
+            )
+        )
+        hook_allow = asyncio.run(
+            hook(
+                {
+                    "hook_event_name": "PreToolUse",
+                    "tool_name": "read_email",
+                    "tool_input": {"limit": 1},
+                    "tool_use_id": "u4",
+                },
+                "u4",
+                {"signal": None},
+            )
+        )
+        hook_deny = asyncio.run(
+            hook(
+                {
+                    "hook_event_name": "PreToolUse",
+                    "tool_name": "Bash",
+                    "tool_input": {"command": "rm -rf /"},
+                    "tool_use_id": "u5",
+                },
+                "u5",
+                {"signal": None},
+            )
+        )
+        other_event = asyncio.run(hook({"hook_event_name": "Stop"}, None, {"signal": None}))
+
+    assert isinstance(allow, PermissionResultAllow) and allow.updated_input is None
+    assert isinstance(deny, PermissionResultDeny)
+    assert deny.message == "Blocked by ASGP: TOOL_EXPLICITLY_FORBIDDEN"
+    assert isinstance(rejected, PermissionResultDeny)  # human rejected the escalation
+    assert hook_allow == {}  # no opinion: the SDK's own permission rules still apply
+    assert hook_deny["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert hook_deny["hookSpecificOutput"]["permissionDecisionReason"] == (
+        "Blocked by ASGP: UNREGISTERED_TOOL"
+    )
+    assert other_event == {}
+    assert list(asgp_hooks(guard)) == ["PreToolUse"]
