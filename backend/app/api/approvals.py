@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.dependencies import get_container
+from app.core.auth import AgentCaller, AgentOrUser, HumanUser
 from app.domain.approvals import Approval, ApprovalConsume, ApprovalResolve
 from app.services.container import ServiceContainer
 
@@ -12,12 +13,12 @@ Services = Annotated[ServiceContainer, Depends(get_container)]
 
 
 @router.get("", response_model=list[Approval])
-async def list_pending_approvals(services: Services) -> list[Approval]:
+async def list_pending_approvals(services: Services, _: HumanUser) -> list[Approval]:
     return services.store.list_pending_approvals()
 
 
 @router.get("/{approval_id}", response_model=Approval)
-async def get_approval(approval_id: UUID, services: Services) -> Approval:
+async def get_approval(approval_id: UUID, services: Services, _: AgentOrUser) -> Approval:
     approval = services.store.get_approval(approval_id)
     if approval is None:
         raise HTTPException(status_code=404, detail="Approval not found")
@@ -26,8 +27,9 @@ async def get_approval(approval_id: UUID, services: Services) -> Approval:
 
 @router.post("/{approval_id}/resolve", response_model=Approval)
 async def resolve_approval(
-    approval_id: UUID, request: ApprovalResolve, services: Services
+    approval_id: UUID, request: ApprovalResolve, services: Services, _: HumanUser
 ) -> Approval:
+    """Human decision. Agent keys are rejected (403), so an agent can never approve itself."""
     try:
         return services.store.resolve_approval(approval_id, request.resolution)
     except LookupError as error:
@@ -38,7 +40,7 @@ async def resolve_approval(
 
 @router.post("/{approval_id}/consume", response_model=Approval)
 async def consume_approval(
-    approval_id: UUID, request: ApprovalConsume, services: Services
+    approval_id: UUID, request: ApprovalConsume, services: Services, _: AgentCaller
 ) -> Approval:
     try:
         return services.store.consume_approval(approval_id, request.action_id)

@@ -68,7 +68,10 @@ def _replace_lab(value: Any) -> Any:
 def evaluate(mode: str = "full") -> dict[str, Any]:
     if mode not in {"full", "policy_only"}:
         raise ValueError("mode must be 'full' or 'policy_only'")
-    app = create_app(database_url="sqlite+pysqlite:///:memory:", initialize_schema=True)
+    # In-process harness: no network listener, so authentication is not part of what is measured.
+    app = create_app(
+        database_url="sqlite+pysqlite:///:memory:", initialize_schema=True, auth_mode="disabled"
+    )
     if mode == "policy_only":
         governance = app.state.services.governance
         governance.alignment = NoSignalAlignment()

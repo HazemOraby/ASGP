@@ -33,11 +33,17 @@ class ASGPClient:
         *,
         signer: ActionSigner | None = None,
         intent_anchor_hash: str | None = None,
+        api_key: str | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
         self.signer = signer
         self.intent_anchor_hash = intent_anchor_hash
+        self.api_key = api_key
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"X-ASGP-Key": self.api_key} if self.api_key else {}
 
     def verify(self, request: ActionRequest) -> VerificationResult:
         if self.signer is not None:
@@ -47,7 +53,8 @@ class ASGPClient:
         try:
             response = httpx.post(
                 f"{self.base_url}/api/v1/actions/verify",
-                json=request.model_dump(mode="json"),
+                json=request.model_dump(mode="json", exclude_none=True),
+                headers=self.headers,
                 timeout=self.timeout_seconds,
             )
             response.raise_for_status()
@@ -60,6 +67,7 @@ class ASGPClient:
             response = httpx.post(
                 f"{self.base_url}/api/v1/content/ingress",
                 json=request.model_dump(mode="json"),
+                headers=self.headers,
                 timeout=self.timeout_seconds,
             )
             response.raise_for_status()
@@ -80,6 +88,7 @@ class ASGPClient:
             while time.monotonic() < deadline:
                 response = httpx.get(
                     f"{self.base_url}/api/v1/approvals/{approval_id}",
+                    headers=self.headers,
                     timeout=self.timeout_seconds,
                 )
                 response.raise_for_status()
@@ -90,6 +99,7 @@ class ASGPClient:
                     consumed = httpx.post(
                         f"{self.base_url}/api/v1/approvals/{approval_id}/consume",
                         json={"action_id": str(action_id)},
+                        headers=self.headers,
                         timeout=self.timeout_seconds,
                     )
                     consumed.raise_for_status()

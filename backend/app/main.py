@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -15,6 +16,7 @@ from app.api.risk import router as risk_router
 from app.api.security import router as security_router
 from app.api.sessions import router as sessions_router
 from app.api.tools import router as tools_router
+from app.core.auth import API_KEY_HEADER, AuthConfig, AuthMode
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.services.ai import AIProvider
@@ -34,8 +36,25 @@ def create_app(
     initialize_schema: bool = False,
     approval_ttl_seconds: int = 300,
     ai_provider: AIProvider | None = None,
+    auth_mode: AuthMode | None = None,
+    api_keys: str | None = None,
 ) -> FastAPI:
     settings = get_settings()
+    auth = AuthConfig.from_spec(
+        auth_mode or settings.auth_mode,
+        settings.api_keys if api_keys is None else api_keys,
+    )
+    if auth.mode == "disabled" and settings.environment == "production":
+        raise RuntimeError("Authentication cannot be disabled in production")
+    if auth.mode == "disabled":
+        logging.getLogger(__name__).warning(
+            "ASGP authentication is DISABLED: every caller is treated as admin. "
+            "Use only for local tests and in-process evaluation."
+        )
+    elif auth.key_count == 0:
+        logging.getLogger(__name__).warning(
+            "ASGP_API_KEYS is empty: every protected endpoint will return 401."
+        )
     application = FastAPI(
         title="ASGP API",
         version="0.1.0",
@@ -48,12 +67,13 @@ def create_app(
         approval_ttl_seconds=approval_ttl_seconds,
         ai_provider=ai_provider,
     )
+    application.state.auth = auth
     application.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Authorization", API_KEY_HEADER],
     )
     application.include_router(health_router, prefix=settings.api_prefix)
     application.include_router(sessions_router, prefix=settings.api_prefix)
