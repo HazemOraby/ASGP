@@ -66,6 +66,11 @@ class GatewayConfig(BaseModel):
     tools: dict[str, ToolPolicy] = Field(default_factory=dict)
     register_tools: bool = False
     scan_results: bool = True
+    transport: Literal["stdio", "streamable-http"] = "stdio"
+    host: str = "127.0.0.1"
+    port: int = Field(default=8090, ge=1, le=65535)
+    path: str = Field(default="/mcp", pattern=r"^/[a-zA-Z0-9/_-]*$")
+    bearer_token_env: str = "ASGP_GATEWAY_BEARER_TOKEN"
 
     @model_validator(mode="after")
     def unique_upstreams(self) -> "GatewayConfig":
