@@ -32,8 +32,9 @@ Branch `new-test-branch-with-newer-sdks-and-proxy` moves the MVP to the final hy
 - **Fail-closed boundaries**: path/destination parameters are checked under many names (or as declared per tool), empty allow-lists deny, URLs are matched by host.
 - **Risk rework**: per-action scoring, no risk washing, high-impact tools go to a human instead of being blocked, suspicious sessions force review, repeated blocks end the run.
 - **Hybrid pipeline**: embedding alignment over the whole call (arguments included) and an optional **local Ollama judge** for the gray zone that fails closed and never sees ingested content.
-- **Framework adapters**: LangChain/LangGraph middleware (interrupt/resume), raw API loop (OpenAI/Anthropic/Ollama formats), Claude Agent SDK callback + hook.
-- **MCP gateway** (`gateway/`): govern MCP tools for agents you don't own (Claude Desktop, Cursor) with a config change.
+- **Framework adapters**: LangChain/LangGraph middleware (interrupt/resume), raw API loop (OpenAI/Anthropic/Ollama formats), Claude Agent SDK callback + hook, OpenAI Agents SDK tool guardrails.
+- **MCP gateway** (`gateway/`): govern MCP tools for agents you don't own (Claude Desktop, Cursor) with a config change, over stdio or Streamable-HTTP.
+- **API rate limiting**: per-key limits on verify, intent drafts, approval consume and intent-token issuance, plus a per-IP limit on failed authentication (`ASGP_RATE_LIMIT_*` in `.env.example`).
 - **Traceability**: decisions record the intent version, deciding layer and actor; approvals record who resolved them.
 
 ## Why ASGP?
@@ -148,7 +149,7 @@ The branch's extra false positive is deliberate evidence: a contact lookup by `e
 
 ```text
 backend/      FastAPI governance API, persistence, and security pipeline
-sdk/          Python SDK: ToolGuard core + LangChain/LangGraph, raw-loop, Claude Agent SDK adapters
+sdk/          Python SDK: ToolGuard core + LangChain/LangGraph, raw-loop, Claude Agent SDK, OpenAI Agents SDK adapters
 gateway/      MCP gateway (asgp-gateway) for MCP clients you don't own
 tests_support/ Shared in-process gateway harness for adapter and gateway tests
 frontend/     React and TypeScript operations dashboard
@@ -204,4 +205,4 @@ ASGP is an integration-boundary control, not a universal agent sandbox. A valid 
 
 ## Project status
 
-All roadmap phases from foundation through delivery are complete in `main`. This branch adds the hybrid pipeline, framework adapters and the MCP gateway (see the implementation plan). Future work: an AgentDojo run and an independent dataset, tuning embedding thresholds and evaluating the local judge, rate limiting, exporting audit heads outside the database, a streamable-HTTP gateway transport, and dashboard pages for drafts and policies.
+All roadmap phases from foundation through delivery are complete in `main`. This branch adds the hybrid pipeline, framework adapters and the MCP gateway (see the implementation plan). Future work: an AgentDojo run and an independent dataset, tuning embedding thresholds and evaluating the local judge, exporting audit heads outside the database, per-client sessions for the Streamable-HTTP gateway, a shared (multi-process) rate-limit store, and dashboard pages for drafts and policies.

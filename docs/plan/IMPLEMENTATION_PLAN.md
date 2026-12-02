@@ -58,7 +58,7 @@ Design invariants every change must keep (DESIGN.md §6, §12):
 
 ## Out of scope for this branch (future work)
 
-Rate limiting; exporting audit heads outside the DB; multi-agent chain of trust; streamable-HTTP gateway transport; OpenAI Agents SDK adapter; dashboard pages for drafts/policies; AgentDojo run.
+Exporting audit heads outside the DB; multi-agent chain of trust; per-client sessions for the Streamable-HTTP gateway; dashboard pages for drafts/policies; AgentDojo run. (Rate limiting, the Streamable-HTTP transport and the OpenAI Agents SDK adapter landed in ASGP-11; see Status.)
 
 ## Status
 
@@ -67,6 +67,7 @@ Rate limiting; exporting audit heads outside the DB; multi-agent chain of trust;
 - [x] Phase 2 — intent drafts + human confirmation, signed intent tokens, embedding layer (lexical/hashing/sentence-transformers), local Ollama judge for the gray zone, assistive LLM drafter (migration 0007)
 - [x] Phase 3 — ToolGuard core; LangChain/LangGraph middleware + ToolNode wrapper (interrupt/resume, wait mode, result scanning); raw loop for OpenAI/Anthropic/Ollama formats; Claude Agent SDK permission callback + PreToolUse hook (tested on langchain 1.4.5, langgraph 1.2.15, claude-agent-sdk 0.2.166)
 - [x] Phase 4 — `asgp-gateway` MCP proxy (stdio, mcp 2.3): routes every tools/call through ASGP, fail-closed, escalation wait, result scanning, name-clash prefixes, opt-in tool registration; end-to-end stdio test
+- [x] ASGP-11 — in-memory sliding-window API rate limiting (per-key verify/drafts/consume/intent-token, per-IP failed auth; off in the test environment); `asgp-gateway --transport streamable-http` with optional bearer token (required off loopback); OpenAI Agents SDK adapter via tool input/output guardrails (openai-agents >= 0.3.3, tested on 0.26.2), including `Runner` runs with a scripted model
 - [x] Phase 5 — 118 tests + ruff + frontend build/lint; migrations and full workflow verified on PostgreSQL 16 (found and fixed a pre-existing audit-hash time-zone bug); evaluation extended to 19 seeds with a main-vs-branch comparison; self-review tightened the judge (no relaxing calls with injection/behavior evidence); README/LIMITATIONS updated
 
 ## Design v4 alignment (branch `design-v4-alignment`)
