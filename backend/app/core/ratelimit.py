@@ -148,6 +148,13 @@ class RateLimitMiddleware:
 
     The client IP is the direct peer address; ``X-Forwarded-For`` is not trusted. Behind a
     reverse proxy every client shares the proxy's address, so configure limits accordingly.
+
+    When ``authenticator`` is given, a client IP in auth-failure lockout still lets through
+    requests that present a valid API key, so one client guessing keys cannot lock out every
+    legitimate caller behind the same address. Requests with a missing or invalid key keep
+    getting ``429``. Trade-off: during lockout a guessed key that happens to be valid is not
+    refused; API keys are high-entropy (>= 16 characters), so this does not make online
+    guessing practical, and every invalid guess is still rejected.
     """
 
     def __init__(
@@ -159,6 +166,7 @@ class RateLimitMiddleware:
         verify_limit: int,
         auth_limit: int,
         window_seconds: int,
+        authenticator: Callable[[str], bool] | None = None,
     ) -> None:
         self.app = app
         self.limiter = limiter
@@ -166,6 +174,15 @@ class RateLimitMiddleware:
         self.verify_limit = verify_limit
         self.auth_limit = auth_limit
         self.window_seconds = window_seconds
+        self.authenticator = authenticator
+
+    def _has_valid_key(self, presented: str | None) -> bool:
+        if not presented or self.authenticator is None:
+            return False
+        try:
+            return bool(self.authenticator(presented))
+        except Exception:  # fail closed: an auth error never lifts the lockout
+            return False
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -185,13 +202,13 @@ class RateLimitMiddleware:
             limit=self.auth_limit,
             window_seconds=self.window_seconds,
         )
-        if not auth_check.allowed:
+        presented = _extract_presented_key(scope.get("headers", []))
+        if not auth_check.allowed and not self._has_valid_key(presented):
             await self._send_429(send, "Too many failed authentication attempts", auth_check)
             return
 
         verify_decision: RateLimitDecision | None = None
         if _is_rate_limited_action_path(path, self.api_prefix):
-            presented = _extract_presented_key(scope.get("headers", []))
             subject = f"key:{subject_digest(presented)}" if presented else f"ip:{client_ip}"
             verify_decision = self.limiter.consume(
                 "verify",

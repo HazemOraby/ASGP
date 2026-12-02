@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from app.core.config import Settings
-from app.core.ratelimit import RateLimiter, _is_rate_limited_action_path
+from app.core.ratelimit import RateLimiter, RateLimitMiddleware, _is_rate_limited_action_path
 from app.main import create_app
 
 ADMIN = "admin-key-0123456789abcdef"
@@ -148,3 +148,90 @@ def test_failed_auth_attempts_are_rate_limited(tmp_path: Path) -> None:
         assert b3.status_code == 429
         assert "Retry-After" in b3.headers
         assert health.status_code == 200
+
+
+def test_valid_keys_pass_during_auth_failure_lockout(tmp_path: Path) -> None:
+    """One client guessing keys must not lock out legitimate callers behind the same IP."""
+    clock = FakeClock()
+    app = create_app(
+        database_url=f"sqlite+pysqlite:///{(tmp_path / 'rl_lockout.db').as_posix()}",
+        initialize_schema=True,
+        auth_mode="required",
+        api_keys=KEYS,
+        rate_limit_enabled=True,
+        rate_limit_verify_requests=50,
+        rate_limit_auth_requests=2,
+        rate_limit_window_seconds=60,
+        rate_limiter=RateLimiter(clock=clock),
+    )
+    wrong = {"X-ASGP-Key": "wrong-key-0123456789"}
+    with _test_client(app) as client:
+        assert client.get("/api/v1/sessions", headers=wrong).status_code == 401
+        assert client.get("/api/v1/sessions", headers=wrong).status_code == 401
+
+        # The IP is now locked out for anyone without a valid key...
+        locked_wrong = client.get("/api/v1/sessions", headers=wrong)
+        locked_missing = client.get("/api/v1/sessions")
+        bearer_wrong = client.get(
+            "/api/v1/sessions", headers={"Authorization": "Bearer wrong-key-0123456789"}
+        )
+        # ...but valid keys still work, via either header form.
+        valid_user = client.get("/api/v1/sessions", headers={"X-ASGP-Key": USER})
+        valid_bearer = client.get("/api/v1/sessions", headers={"Authorization": f"Bearer {USER}"})
+
+        assert locked_wrong.status_code == 429
+        assert int(locked_wrong.headers["Retry-After"]) >= 1
+        assert locked_missing.status_code == 429
+        assert "Retry-After" in locked_missing.headers
+        assert bearer_wrong.status_code == 429
+        assert valid_user.status_code == 200
+        assert valid_bearer.status_code == 200
+
+        clock.advance(61.0)
+        assert client.get("/api/v1/sessions", headers=wrong).status_code == 401
+
+
+def test_authenticator_errors_never_lift_the_lockout() -> None:
+    import anyio
+
+    calls: list[str] = []
+
+    async def downstream(scope, receive, send) -> None:
+        calls.append(scope["path"])
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    def broken_authenticator(key: str) -> bool:
+        raise RuntimeError("auth backend down")
+
+    limiter = RateLimiter(clock=FakeClock())
+    for _ in range(2):
+        limiter.record("auth_fail", "10.0.0.7", window_seconds=60)
+    middleware = RateLimitMiddleware(
+        downstream,
+        limiter=limiter,
+        api_prefix="/api/v1",
+        verify_limit=50,
+        auth_limit=2,
+        window_seconds=60,
+        authenticator=broken_authenticator,
+    )
+    sent: list[dict] = []
+
+    async def receive() -> dict:
+        return {"type": "http.request", "body": b""}
+
+    async def send(message: dict) -> None:
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/api/v1/sessions",
+        "client": ("10.0.0.7", 5000),
+        "headers": [(b"x-asgp-key", USER.encode())],
+    }
+    anyio.run(middleware, scope, receive, send)
+
+    assert calls == []
+    assert sent[0]["status"] == 429

@@ -123,6 +123,7 @@ def create_app(
             verify_limit=rl_verify_limit,
             auth_limit=rl_auth_limit,
             window_seconds=rl_window,
+            authenticator=lambda key: auth.authenticate(key) is not None,
         )
 
     application.add_middleware(

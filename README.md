@@ -34,7 +34,7 @@ Branch `new-test-branch-with-newer-sdks-and-proxy` moves the MVP to the final hy
 - **Hybrid pipeline**: embedding alignment over the whole call (arguments included) and an optional **local Ollama judge** for the gray zone that fails closed and never sees ingested content.
 - **Framework adapters**: LangChain/LangGraph middleware (interrupt/resume), raw API loop (OpenAI/Anthropic/Ollama formats), Claude Agent SDK callback + hook, OpenAI Agents SDK tool guardrails.
 - **MCP gateway** (`gateway/`): govern MCP tools for agents you don't own (Claude Desktop, Cursor) with a config change, over stdio or Streamable-HTTP.
-- **API rate limiting**: per-key limits on verify, intent drafts, approval consume and intent-token issuance, plus a per-IP limit on failed authentication (`ASGP_RATE_LIMIT_*` in `.env.example`).
+- **API rate limiting**: per-key limits on verify, intent drafts, approval consume and intent-token issuance, plus a per-IP limit on failed authentication that never blocks callers presenting a valid key (`ASGP_RATE_LIMIT_*` in `.env.example`).
 - **Traceability**: decisions record the intent version, deciding layer and actor; approvals record who resolved them.
 
 ## Why ASGP?
@@ -126,7 +126,7 @@ pnpm build
 pnpm lint
 ```
 
-On this branch all **208 automated tests** (backend, SDK adapters against real LangChain/LangGraph/Claude Agent SDK/OpenAI Agents SDK packages, MCP gateway including end-to-end stdio and Streamable-HTTP runs) and the frontend production checks pass.
+On this branch all **210 automated tests** (backend, SDK adapters against real LangChain/LangGraph/Claude Agent SDK/OpenAI Agents SDK packages, MCP gateway including end-to-end stdio and Streamable-HTTP runs) and the frontend production checks pass.
 
 ## Reproducible evaluation
 
