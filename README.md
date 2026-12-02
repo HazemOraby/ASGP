@@ -107,7 +107,7 @@ To run the one-shot SDK-integrated demonstration as part of the stack:
 docker-compose --profile demo up --build
 ```
 
-For native Python and Node.js setup, see the [deployment guide](docs/DEPLOYMENT.md).
+For native Python and Node.js setup, and for running the backend behind a reverse proxy, see the [deployment guide](docs/DEPLOYMENT.md).
 
 ## Development verification
 
@@ -126,7 +126,7 @@ pnpm build
 pnpm lint
 ```
 
-On this branch all **210 automated tests** (backend, SDK adapters against real LangChain/LangGraph/Claude Agent SDK/OpenAI Agents SDK packages, MCP gateway including end-to-end stdio and Streamable-HTTP runs) and the frontend production checks pass.
+On this branch all **212 automated tests** (backend, SDK adapters against real LangChain/LangGraph/Claude Agent SDK/OpenAI Agents SDK packages, MCP gateway including end-to-end stdio and Streamable-HTTP runs) and the frontend production checks pass.
 
 ## Reproducible evaluation
 
