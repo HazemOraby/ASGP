@@ -34,6 +34,11 @@ class Settings(BaseModel):
     require_intent_token: bool = False
     intent_signing_key: str = ""
     intent_token_ttl_seconds: int = Field(default=3600, ge=60, le=7 * 24 * 3600)
+    # API rate limiting (ASGP-11)
+    rate_limit_enabled: bool = True
+    rate_limit_verify_requests: int = Field(default=120, ge=1, le=100_000)
+    rate_limit_auth_requests: int = Field(default=30, ge=1, le=100_000)
+    rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
 
     @field_validator("api_prefix")
     @classmethod
@@ -49,8 +54,15 @@ class Settings(BaseModel):
     @classmethod
     def from_environment(cls) -> "Settings":
         env = os.getenv
+        environment = env("ASGP_ENVIRONMENT", "development")
+        rate_limit_raw = env("ASGP_RATE_LIMIT_ENABLED", "").strip().lower()
+        rate_limit_enabled = (
+            rate_limit_raw in {"1", "true", "yes"}
+            if rate_limit_raw
+            else environment != "test"
+        )
         return cls(
-            environment=env("ASGP_ENVIRONMENT", "development"),
+            environment=environment,
             log_level=env("ASGP_LOG_LEVEL", "INFO").upper(),
             api_prefix=env("ASGP_API_PREFIX", "/api/v1"),
             database_url=env(
@@ -81,6 +93,10 @@ class Settings(BaseModel):
             in {"1", "true", "yes"},
             intent_signing_key=env("ASGP_INTENT_SIGNING_KEY", ""),
             intent_token_ttl_seconds=int(env("ASGP_INTENT_TOKEN_TTL_SECONDS", "3600")),
+            rate_limit_enabled=rate_limit_enabled,
+            rate_limit_verify_requests=int(env("ASGP_RATE_LIMIT_VERIFY_REQUESTS", "120")),
+            rate_limit_auth_requests=int(env("ASGP_RATE_LIMIT_AUTH_REQUESTS", "30")),
+            rate_limit_window_seconds=int(env("ASGP_RATE_LIMIT_WINDOW_SECONDS", "60")),
         )
 
 
