@@ -235,3 +235,46 @@ def test_authenticator_errors_never_lift_the_lockout() -> None:
 
     assert calls == []
     assert sent[0]["status"] == 429
+
+
+def _proxied_app(tmp_path: Path, trusted_hosts: str):
+    """The app as uvicorn serves it with --proxy-headers --forwarded-allow-ips=<trusted_hosts>."""
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    app = create_app(
+        database_url=f"sqlite+pysqlite:///{(tmp_path / 'rl_proxy.db').as_posix()}",
+        initialize_schema=True,
+        auth_mode="required",
+        api_keys=KEYS,
+        rate_limit_enabled=True,
+        rate_limit_verify_requests=50,
+        rate_limit_auth_requests=2,
+        rate_limit_window_seconds=60,
+        rate_limiter=RateLimiter(clock=FakeClock()),
+    )
+    return ProxyHeadersMiddleware(app, trusted_hosts=trusted_hosts)
+
+
+def _fail_auth_from(client, forwarded_for: str) -> int:
+    return client.get(
+        "/api/v1/sessions",
+        headers={"X-ASGP-Key": "wrong-key-0123456789", "X-Forwarded-For": forwarded_for},
+    ).status_code
+
+
+def test_trusted_proxy_headers_give_each_client_its_own_auth_limit(tmp_path: Path) -> None:
+    # TestClient connects from the address "testclient"; trust it as the proxy.
+    with _test_client(_proxied_app(tmp_path, trusted_hosts="testclient")) as client:
+        assert _fail_auth_from(client, "203.0.113.5") == 401
+        assert _fail_auth_from(client, "203.0.113.5") == 401
+        assert _fail_auth_from(client, "203.0.113.5") == 429  # that client is locked out
+        assert _fail_auth_from(client, "203.0.113.9") == 401  # a different client is not
+
+
+def test_untrusted_forwarded_for_is_ignored(tmp_path: Path) -> None:
+    # The connecting peer is not a trusted proxy, so a spoofed X-Forwarded-For changes nothing:
+    # all requests count against the peer address.
+    with _test_client(_proxied_app(tmp_path, trusted_hosts="127.0.0.1")) as client:
+        assert _fail_auth_from(client, "203.0.113.5") == 401
+        assert _fail_auth_from(client, "198.51.100.1") == 401
+        assert _fail_auth_from(client, "192.0.2.77") == 429

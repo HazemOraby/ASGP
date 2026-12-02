@@ -36,6 +36,24 @@ pnpm dev
 
 Open `http://127.0.0.1:5173`. For a non-default API location set `VITE_API_URL` before building the frontend. Never expose the prototype directly to the public internet; production authentication and hardened secret management are intentionally outside MVP scope.
 
+## Running behind a reverse proxy
+
+API rate limiting (`ASGP_RATE_LIMIT_*`) keys its failed-authentication limit on the **client IP**, taken from the address that connects to uvicorn. ASGP itself never reads `X-Forwarded-For`, because any client can send that header.
+
+Behind a reverse proxy (nginx, Traefik, Caddy, a cloud load balancer) every request connects from the proxy, so all clients would share one auth-failure limit. Let uvicorn restore the real client address, but only for requests that come from the proxy:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=10.0.0.5
+# or: FORWARDED_ALLOW_IPS=10.0.0.5 uvicorn app.main:app ...
+```
+
+- uvicorn already enables proxy headers by default but trusts only `127.0.0.1` and `::1`. A proxy on the same host therefore works with no flags; a proxy in another container or on another host needs its address (or subnet, e.g. `172.18.0.0/16` for a Docker network) in `--forwarded-allow-ips`.
+- The proxy must set `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).
+- **Never use `--forwarded-allow-ips='*'`** on a backend that clients can reach without going through the proxy: anyone could then pick their own IP and dodge the limit.
+- Requests that present a valid API key are never blocked by the per-IP limit, so a shared address only affects unauthenticated or wrongly authenticated callers.
+
+The bundled `compose.yaml` publishes the backend directly on port 8000 with no proxy in front, so no change is needed there. Depending on the Docker networking mode, connections through a published port can appear to come from a Docker gateway address; if that happens, every host client shares one auth-failure limit, and the valid-key rule above still keeps legitimate callers working.
+
 ## Verification
 
 ```powershell
