@@ -15,8 +15,10 @@ gateway (e.g. launched by it over stdio, or bound to a private network).
 """
 
 import asyncio
+import contextlib
+import hmac
 import logging
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,8 +26,32 @@ import mcp_types as types
 from asgp_sdk.contracts import DecisionOutcome
 from asgp_sdk.guard import BLOCK_PREFIX, RunTerminated, ToolGuard
 from mcp.server import Server
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import BaseRoute, Match
 
 logger = logging.getLogger(__name__)
+
+
+class _ExactASGIRoute(BaseRoute):
+    """Route an exact MCP endpoint path directly to its ASGI request handler."""
+
+    def __init__(self, path: str, app: Any, methods: set[str]) -> None:
+        self.path = path
+        self.app = app
+        self.methods = methods
+
+    def matches(self, scope: dict[str, Any]) -> tuple[Match, dict[str, Any]]:
+        if scope.get("path") != self.path:
+            return Match.NONE, {}
+        if scope.get("method") not in self.methods:
+            return Match.PARTIAL, {}
+        return Match.FULL, {"endpoint": self.app}
+
+    async def handle(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        await self.app(scope, receive, send)
 
 
 class UpstreamClient:
@@ -142,4 +168,49 @@ class ASGPGateway:
             instructions="Tools are governed by ASGP: some calls may be blocked or need approval.",
             on_list_tools=on_list_tools,
             on_call_tool=on_call_tool,
+        )
+
+    def build_http_app(
+        self,
+        *,
+        path: str = "/mcp",
+        json_response: bool = True,
+        stateless: bool = False,
+        bearer_token: str | None = None,
+    ) -> Starlette:
+        """Build a Starlette ASGI app serving this gateway over Streamable-HTTP."""
+        server = self.build_server()
+        session_manager = StreamableHTTPSessionManager(
+            app=server,
+            json_response=json_response,
+            stateless=stateless,
+        )
+
+        @contextlib.asynccontextmanager
+        async def lifespan(_: Starlette) -> AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+
+        mount_path = path if path.startswith("/") else f"/{path}"
+        expected_token = bearer_token.encode("utf-8") if bearer_token else b""
+
+        async def handle_request(scope: Any, receive: Any, send: Any) -> None:
+            if bearer_token:
+                request = Request(scope, receive=receive)
+                authorization = request.headers.get("authorization", "")
+                scheme, _, value = authorization.partition(" ")
+                presented = value.encode("utf-8")
+                if scheme.lower() != "bearer" or not hmac.compare_digest(presented, expected_token):
+                    response = JSONResponse(
+                        {"detail": "Missing or invalid bearer token"},
+                        status_code=401,
+                        headers={"WWW-Authenticate": "Bearer"},
+                    )
+                    await response(scope, receive, send)
+                    return
+            await session_manager.handle_request(scope, receive, send)
+
+        return Starlette(
+            routes=[_ExactASGIRoute(mount_path, handle_request, {"GET", "POST", "DELETE"})],
+            lifespan=lifespan,
         )

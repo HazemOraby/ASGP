@@ -20,6 +20,7 @@ from app.api.tools import router as tools_router
 from app.core.auth import API_KEY_HEADER, AuthConfig, AuthMode
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.core.ratelimit import RateLimiter, RateLimitMiddleware
 from app.services.ai import AIProvider
 from app.services.container import PipelineOptions, build_container
 from app.services.intent import ScopeDrafter
@@ -45,6 +46,11 @@ def create_app(
     pipeline: PipelineOptions | None = None,
     judge: Judge | None = None,
     drafter: ScopeDrafter | None = None,
+    rate_limit_enabled: bool | None = None,
+    rate_limit_verify_requests: int | None = None,
+    rate_limit_auth_requests: int | None = None,
+    rate_limit_window_seconds: int | None = None,
+    rate_limiter: RateLimiter | None = None,
 ) -> FastAPI:
     settings = get_settings()
     auth = AuthConfig.from_spec(
@@ -90,6 +96,35 @@ def create_app(
         drafter=drafter,
     )
     application.state.auth = auth
+    rl_enabled = settings.rate_limit_enabled if rate_limit_enabled is None else rate_limit_enabled
+    rl_verify_limit = (
+        settings.rate_limit_verify_requests
+        if rate_limit_verify_requests is None
+        else rate_limit_verify_requests
+    )
+    rl_auth_limit = (
+        settings.rate_limit_auth_requests
+        if rate_limit_auth_requests is None
+        else rate_limit_auth_requests
+    )
+    rl_window = (
+        settings.rate_limit_window_seconds
+        if rate_limit_window_seconds is None
+        else rate_limit_window_seconds
+    )
+    limiter = rate_limiter or RateLimiter()
+    application.state.rate_limiter = limiter
+
+    if rl_enabled:
+        application.add_middleware(
+            RateLimitMiddleware,
+            limiter=limiter,
+            api_prefix=settings.api_prefix,
+            verify_limit=rl_verify_limit,
+            auth_limit=rl_auth_limit,
+            window_seconds=rl_window,
+        )
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),

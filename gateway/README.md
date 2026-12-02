@@ -70,8 +70,10 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 - Name clashes across upstreams are exposed as `<upstream>__<tool>`; register that name in ASGP.
 - With `scan_results` (default on), text results pass through content ingress; quarantined output is replaced, non-text output is withheld, and `structuredContent` is dropped (output schemas are not advertised) because it is not scanned.
 - Upstream exceptions become `isError` results and never leak stack traces.
-- Transport: stdio. Streamable-HTTP serving (intent token per HTTP session) is future work.
+- Transport: `stdio` (default) or `streamable-http` (`asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp`).
+- For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.
+- All MCP clients of one gateway process share its single ASGP session, intent token and block counter, so repeated blocks from any client end the run for all of them. Run one gateway per governed agent session; per-client sessions are future work.
 
 ## Tests
 
-`gateway/tests/test_gateway.py` runs real in-memory MCP servers against the real ASGP pipeline; `test_end_to_end_stdio.py` runs the CLI as a subprocess against an HTTP backend and a stdio upstream.
+`gateway/tests/test_gateway.py` runs real in-memory MCP servers against the real ASGP pipeline; `test_end_to_end_stdio.py` runs the CLI as a subprocess against an HTTP backend and a stdio upstream; `test_streamable_http.py` drives the Streamable-HTTP app with a real MCP client (bearer auth, ALLOW and BLOCK).

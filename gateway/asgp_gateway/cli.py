@@ -14,6 +14,7 @@ from typing import Any
 
 import anyio
 import httpx
+import uvicorn
 from asgp_sdk.client import ASGPClient
 from asgp_sdk.guard import ToolGuard
 from mcp import Client, StdioServerParameters
@@ -23,6 +24,19 @@ from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway
 
 logger = logging.getLogger("asgp_gateway")
+
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def resolve_http_bearer_token(config: GatewayConfig) -> str | None:
+    """Return the Streamable-HTTP bearer token; refuse a non-loopback bind without one."""
+    token = os.getenv(config.bearer_token_env) or None
+    if token is None and config.host not in LOOPBACK_HOSTS:
+        raise SystemExit(
+            f"Refusing to serve MCP on {config.host} without a bearer token: "
+            f"set {config.bearer_token_env} or bind to 127.0.0.1"
+        )
+    return token
 
 
 def build_guard(config: GatewayConfig) -> ToolGuard:
@@ -94,19 +108,55 @@ async def serve(config: GatewayConfig) -> None:
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
         if config.register_tools:
             logger.info("Registered in ASGP: %s", register_tools(config, gateway))
+        if config.transport == "streamable-http":
+            app = gateway.build_http_app(
+                path=config.path,
+                bearer_token=resolve_http_bearer_token(config),
+            )
+            server_config = uvicorn.Config(
+                app,
+                host=config.host,
+                port=config.port,
+                log_level=logging.getLevelName(logger.getEffectiveLevel()).lower(),
+            )
+            await uvicorn.Server(server_config).serve()
+            return
         server = gateway.build_server()
         read_stream, write_stream = await stack.enter_async_context(stdio_server())
         await server.run(read_stream, write_stream, server.create_initialization_options())
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="ASGP MCP gateway (stdio)")
+    parser = argparse.ArgumentParser(description="ASGP MCP gateway (stdio or streamable-http)")
     parser.add_argument("--config", required=True, help="Path to gateway JSON config")
+    parser.add_argument(
+        "--transport",
+        choices=("stdio", "streamable-http"),
+        default=None,
+        help="Override transport from config",
+    )
+    parser.add_argument("--host", default=None, help="Bind host for streamable-http")
+    parser.add_argument("--port", type=int, default=None, help="Bind port for streamable-http")
+    parser.add_argument("--path", default=None, help="Mount path for streamable-http (e.g. /mcp)")
     parser.add_argument("--log-level", default="WARNING")
     args = parser.parse_args(argv)
-    # stdout carries the MCP protocol; logs go to stderr.
+    # stdout carries the MCP protocol in stdio mode; logs go to stderr.
     logging.basicConfig(stream=sys.stderr, level=args.log_level.upper())
-    anyio.run(serve, GatewayConfig.load(args.config))
+    config = GatewayConfig.load(args.config)
+    updates: dict[str, Any] = {}
+    if args.transport is not None:
+        updates["transport"] = args.transport
+    if args.host is not None:
+        updates["host"] = args.host
+    if args.port is not None:
+        updates["port"] = args.port
+    if args.path is not None:
+        updates["path"] = args.path
+    if updates:
+        config = config.model_copy(update=updates)
+    if config.transport == "streamable-http":
+        resolve_http_bearer_token(config)  # fail fast, before connecting upstreams
+    anyio.run(serve, config)
 
 
 if __name__ == "__main__":  # pragma: no cover
