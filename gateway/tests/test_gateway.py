@@ -10,7 +10,7 @@ import pytest
 from asgp_gateway.cli import build_guard, register, register_tools
 from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway
-from asgp_sdk import ToolGuard
+from asgp_sdk import ASGPClient, ToolGuard
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
@@ -165,19 +165,72 @@ def test_gateway_fails_closed_and_terminates_runs(tmp_path: Path) -> None:
             raise httpx.ConnectError("refused")
 
     upstream = Upstream()
-    guard = ToolGuard(Down(), session_id="00000000-0000-0000-0000-000000000001", max_blocks=2)
+    guard = ToolGuard(
+        Down(),
+        session_id="00000000-0000-0000-0000-000000000001",
+        max_blocks=2,
+        max_unavailable=3,
+    )
     _, results = anyio.run(
         run_gateway,
         guard,
         {"mail": upstream},
-        [("read_email", {}), ("read_email", {}), ("read_email", {})],
+        [("read_email", {})] * 4,
     )
+    # Outages fail closed but are not policy blocks: max_blocks=2 does not end the run.
     assert [text(r) for r in results] == [
         "Blocked by ASGP: ASGP_UNAVAILABLE",
         "Blocked by ASGP: ASGP_UNAVAILABLE",
-        "Blocked by ASGP: RUN_TERMINATED",
+        "Blocked by ASGP: ASGP_UNAVAILABLE",
+        "Blocked by ASGP: RUN_TERMINATED_ASGP_UNAVAILABLE",
     ]
-    assert upstream.calls == []
+    assert upstream.calls == [] and guard.blocks == 0
+
+
+def test_gateway_retries_a_rate_limited_asgp_and_forwards_the_call() -> None:
+    def asgp(request: httpx.Request) -> httpx.Response:
+        answers.append(request.url.path)
+        if len(answers) == 1:
+            return httpx.Response(429, headers={"Retry-After": "0"})
+        action_id = json.loads(request.content)["action_id"]
+        return httpx.Response(
+            200, json={"action_id": action_id, "outcome": "ALLOW", "reason_codes": ["OK"]}
+        )
+
+    answers: list[str] = []
+    client = ASGPClient(
+        "http://asgp.test",
+        http_client=httpx.Client(transport=httpx.MockTransport(asgp)),
+        sleep=lambda _: None,
+    )
+    upstream = Upstream()
+    guard = ToolGuard(client, session_id="00000000-0000-0000-0000-000000000004")
+    _, (result,) = anyio.run(run_gateway, guard, {"mail": upstream}, [("read_email", {})])
+    assert not result.is_error and upstream.calls == ["read_email"]
+    assert answers == ["/api/v1/actions/verify"] * 2
+    assert guard.blocks == 0 and guard.unavailable == 0
+
+
+def test_config_passes_retry_and_outage_limits_to_the_guard(monkeypatch) -> None:
+    config = GatewayConfig.model_validate(
+        {
+            "asgp": {
+                "base_url": "http://asgp.test",
+                "max_unavailable": 4,
+                "max_retries": 1,
+                "max_retry_after_seconds": 3,
+            },
+            "upstreams": [{"name": "mail", "url": "http://upstream.test/mcp"}],
+        }
+    )
+    monkeypatch.setenv("ASGP_AGENT_KEY", AGENT)
+    monkeypatch.setenv("ASGP_SESSION_ID", "00000000-0000-0000-0000-000000000005")
+    guard = build_guard(config)
+    assert guard.max_unavailable == 4
+    assert guard.verifier.max_retries == 1 and guard.verifier.max_retry_after_seconds == 3
+    guard.verifier.close()
+    defaults = GatewayConfig.model_validate({"upstreams": [{"name": "m", "url": "http://u"}]})
+    assert defaults.asgp.max_unavailable == 10 and defaults.asgp.max_retries == 2
 
 
 def test_gateway_prefixes_clashing_tool_names(tmp_path: Path) -> None:

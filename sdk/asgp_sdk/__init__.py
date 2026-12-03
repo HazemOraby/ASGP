@@ -14,6 +14,8 @@ from asgp_sdk.exceptions import (
     ActionBlocked,
     ApprovalRequired,
     ContentQuarantined,
+    RateLimited,
+    RequestRejected,
     VerificationUnavailable,
 )
 from asgp_sdk.guard import GuardDecision, RunTerminated, ToolGuard
@@ -36,6 +38,8 @@ __all__ = [
     "DecisionOutcome",
     "Ed25519KeyPair",
     "GuardDecision",
+    "RateLimited",
+    "RequestRejected",
     "RunTerminated",
     "ToolGuard",
     "SecurityFindingResult",

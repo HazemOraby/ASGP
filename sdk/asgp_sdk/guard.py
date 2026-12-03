@@ -9,6 +9,11 @@ enforces the rules adapters must not break:
   same decision back instead of a second verification, audit entry and judge call.
 - **Repeated blocks end the run:** after ``max_blocks`` blocks, ``RunTerminated`` is raised on
   the next call (repeated blocks usually mean the agent is being steered by an injection).
+- **Outages are not policy blocks:** when ASGP is unreachable or rate limiting, the call is still
+  blocked, but with ``ASGP_UNAVAILABLE`` / ``ASGP_RATE_LIMITED`` and counted separately. Only
+  ``max_unavailable`` *consecutive* failures end the run; one successful verification resets
+  the count. A request ASGP refuses outright (``4xx``) or an unexpected error is not an outage:
+  it counts toward ``max_blocks``.
 - **Optional result scanning:** tool output can be passed through content ingress before the
   model sees it; a quarantined or unscannable result is withheld.
 """
@@ -20,6 +25,8 @@ from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
+import httpx
+
 from asgp_sdk.client import ContentGuard, Verifier
 from asgp_sdk.contracts import (
     ActionRequest,
@@ -29,14 +36,50 @@ from asgp_sdk.contracts import (
     ContentIngressRequest,
     DecisionOutcome,
 )
-from asgp_sdk.exceptions import ASGPError
+from asgp_sdk.exceptions import (
+    ASGPError,
+    RateLimited,
+    RequestRejected,
+    VerificationUnavailable,
+)
 
 BLOCK_PREFIX = "Blocked by ASGP"
 ApprovalPoll = Literal["approved", "rejected", "pending"]
 
+UNAVAILABLE = "ASGP_UNAVAILABLE"
+RATE_LIMITED = "ASGP_RATE_LIMITED"
+REQUEST_REJECTED = "ASGP_REQUEST_REJECTED"
+VERIFICATION_ERROR = "ASGP_VERIFICATION_ERROR"
+RUN_TERMINATED = "RUN_TERMINATED"
+RUN_TERMINATED_UNAVAILABLE = "RUN_TERMINATED_ASGP_UNAVAILABLE"
+
 
 class RunTerminated(ASGPError):
-    """The run hit the block limit; the agent must stop."""
+    """The run hit a limit; the agent must stop.
+
+    ``reason_code`` is ``RUN_TERMINATED`` after too many blocks, or
+    ``RUN_TERMINATED_ASGP_UNAVAILABLE`` after too many consecutive outages.
+    """
+
+    def __init__(self, message: str, reason_code: str = RUN_TERMINATED) -> None:
+        self.reason_code = reason_code
+        super().__init__(message)
+
+
+def classify_failure(error: Exception) -> tuple[str, bool]:
+    """Map a verification failure to ``(reason_code, is_outage)``."""
+    if isinstance(error, RateLimited):
+        return RATE_LIMITED, True
+    if isinstance(error, RequestRejected):
+        return REQUEST_REJECTED, False
+    if isinstance(error, httpx.HTTPStatusError):  # verifiers that raise httpx errors directly
+        status = error.response.status_code
+        if status == 429:
+            return RATE_LIMITED, True
+        return (UNAVAILABLE, True) if status >= 500 else (REQUEST_REJECTED, False)
+    if isinstance(error, VerificationUnavailable | httpx.TransportError | OSError):
+        return UNAVAILABLE, True
+    return VERIFICATION_ERROR, False
 
 
 class ApprovalClient(Protocol):
@@ -57,6 +100,8 @@ class GuardDecision:
     tool_name: str
     approval_id: UUID | None = None
     call_id: str | None = None
+    unavailable: bool = False
+    """True when ASGP could not decide (outage or rate limit), not a policy decision."""
 
     @property
     def allowed(self) -> bool:
@@ -76,6 +121,7 @@ class ToolGuard:
         intent_token: str | None = None,
         content_guard: ContentGuard | None = None,
         max_blocks: int = 5,
+        max_unavailable: int = 10,
         approval_timeout_seconds: float = 300,
     ) -> None:
         self.verifier = verifier
@@ -83,18 +129,27 @@ class ToolGuard:
         self.intent_token = intent_token
         self.content_guard = content_guard
         self.max_blocks = max_blocks
+        self.max_unavailable = max_unavailable
         self.approval_timeout_seconds = approval_timeout_seconds
         self.blocks = 0
+        self.unavailable = 0
+        """Consecutive calls ASGP could not decide; reset by any decision ASGP makes."""
         self._cache: dict[str, GuardDecision] = {}
         self._lock = threading.Lock()
 
     @property
     def terminated(self) -> bool:
-        return self.blocks >= self.max_blocks
+        return self.blocks >= self.max_blocks or self.unavailable >= self.max_unavailable
 
     def ensure_running(self) -> None:
-        if self.terminated:
+        if self.blocks >= self.max_blocks:
             raise RunTerminated(f"ASGP stopped this run after {self.blocks} blocked tool calls")
+        if self.unavailable >= self.max_unavailable:
+            raise RunTerminated(
+                f"ASGP is unavailable: stopped this run after {self.unavailable} tool calls in a "
+                "row could not be verified (none of them ran)",
+                RUN_TERMINATED_UNAVAILABLE,
+            )
 
     def check(
         self, tool_name: str, arguments: Mapping[str, Any] | None, *, call_id: str | None = None
@@ -126,19 +181,24 @@ class ToolGuard:
                 approval_id=result.approval_id,
                 call_id=call_id,
             )
-        except Exception:  # fail closed on any verification problem
+        except Exception as error:  # fail closed on any verification problem
+            reason, outage = classify_failure(error)
             decision = GuardDecision(
                 outcome=DecisionOutcome.BLOCK,
-                reason_codes=("ASGP_UNAVAILABLE",),
+                reason_codes=(reason,),
                 action_id=action_id,
                 tool_name=tool_name,
                 call_id=call_id,
+                unavailable=outage,
             )
-        if decision.outcome is DecisionOutcome.BLOCK:
-            with self._lock:
-                self.blocks += 1
-        if call_id is not None:
-            with self._lock:
+        with self._lock:
+            if decision.unavailable:
+                self.unavailable += 1
+            else:
+                self.unavailable = 0
+                if decision.outcome is DecisionOutcome.BLOCK:
+                    self.blocks += 1
+            if call_id is not None:
                 self._cache[call_id] = decision
         return decision
 

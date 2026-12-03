@@ -203,8 +203,8 @@ class ASGPGateway:
         # is unregistered. Nothing here can let a call skip verification.
         try:
             decision = await asyncio.to_thread(self.guard.check, name, arguments or {})
-        except RunTerminated:
-            return _error(f"{BLOCK_PREFIX}: RUN_TERMINATED")
+        except RunTerminated as error:
+            return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
         if decision.outcome is DecisionOutcome.ESCALATE:
             approved = await asyncio.to_thread(self.guard.wait_for_approval, decision)
             if not approved:
