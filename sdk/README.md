@@ -1,5 +1,18 @@
 # ASGP SDK adapters
 
+## Install
+
+From a [GitHub release](https://github.com/HazemOraby/ASGP/releases). The package is not on PyPI, and the repository is private, so `gh` must be signed in with an account that can read it:
+
+```bash
+gh release download v0.1.0 -R HazemOraby/ASGP -p "asgp_sdk-*.whl" -D asgp-wheels
+pip install "asgp-wheels/asgp_sdk-0.1.0-py3-none-any.whl[langchain]"   # extras: langchain, claude, openai
+```
+
+From a checkout, for development: `pip install -e ./sdk`. The package ships `py.typed`.
+
+## Claude Agent SDK
+
 The Claude Agent SDK adapter offers a `can_use_tool` callback and a `PreToolUse` hook to
 authorize calls before execution. Enable result scanning separately:
 

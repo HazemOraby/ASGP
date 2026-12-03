@@ -16,8 +16,12 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend tests and lint
+    name: Backend tests and lint (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]  # requires-python is >=3.11
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -25,7 +29,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements-dev.txt
 
@@ -36,7 +40,39 @@ jobs:
         run: python -m pytest -q backend/tests sdk/tests gateway/tests
 
       - name: Run Ruff
-        run: python -m ruff check backend sdk gateway demo tests_support
+        if: matrix.python-version == '3.13'
+        run: python -m ruff check backend sdk gateway demo tests_support scripts
+
+  packages:
+    name: Build and install the packages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install build tools
+        run: python -m pip install build twine
+
+      - name: Build sdists and wheels
+        run: python scripts/packaging.py build
+
+      - name: twine check, py.typed and LICENSE
+        run: python scripts/packaging.py check
+
+      - name: Install the wheels into clean virtual environments
+        run: python scripts/packaging.py smoke
+
+      - name: Keep the built files
+        uses: actions/upload-artifact@v4
+        with:
+          name: asgp-dist
+          path: dist/
+          retention-days: 14
 
   frontend:
     name: Frontend build and lint
