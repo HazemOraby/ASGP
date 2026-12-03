@@ -1,2 +1,2 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
-:root{font-family:'DM Sans',sans-serif;color:#e8edf5;background:#080c14;font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh}button{font:inherit}
+:root{font-family:Arial,Segoe UI,sans-serif;color:#e8edf5;background:#080c14;font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh}button{font:inherit}
+code,pre,.mono{font-family:Consolas,'Courier New',monospace}
