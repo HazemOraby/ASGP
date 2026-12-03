@@ -116,10 +116,14 @@ class ASGPMiddleware(AgentMiddleware):
                     "message": "Approve or reject this action in ASGP, then resume the run.",
                 }
             )
-            status = self.guard.poll_approval(decision)
-            if status == "pending":
-                continue  # resumed before a human decided: pause again
-            return None if status == "approved" else decision.message
+            outcome = self.guard.check_approval(decision)
+            if outcome.status in ("pending", "unavailable"):
+                # Resumed before a human decided, or ASGP could not be asked: pause again (the
+                # call never runs without an approval consumed for this exact action).
+                continue
+            # Rejected, expired, already used, ...: tell the model what happened, not the
+            # original escalation reason.
+            return None if outcome.approved else outcome.message
 
     def _scan(self, result: ToolMessage | Command, call: dict[str, Any]) -> ToolMessage | Command:
         if not self.scan_results or not isinstance(result, ToolMessage):

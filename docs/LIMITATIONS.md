@@ -21,11 +21,13 @@ ASGP is a graduation-project prototype, not a universal agent sandbox.
 - Policy names are unique across all users, so a "name already exists" answer shows that someone uses that name.
 - One destination value is matched as a whole. The session boundary check accepts a string that ends in an allowed domain, so a tool that splits one string into several recipients (`"x@evil.test,y@allowed.test"`) can be misled; tools should take recipients as a list. Pre-approval matching refuses such values.
 - Intent tokens are bearer tokens bound to one session and anchor version. If `ASGP_INTENT_SIGNING_KEY` is not set, an ephemeral key is generated and tokens die with the process.
+- An expired or stale intent token blocks every call but, by design, does not count toward ending the session or raise its risk (ASGP-28), so an agent left running with an expired token keeps receiving blocks until the owner renews the token or revokes the session. Renewal needs the owner; with a fixed `ASGP_INTENT_TOKEN` the gateway also needs a restart (a token file does not).
 - The rule-based scope drafter is a heuristic; the human must read the drafted scope (including any folders or destinations the agent proposed) before confirming.
 - Fail-closed defaults cost usability: a parameter named like a destination (`email`, `to`, `url`, …) is blocked when the session has no allowed destinations, even when it is only a lookup key. Tools can declare `destination_parameters` / `path_parameters` explicitly.
 - PostgreSQL, local CORS, and Docker defaults are for a private demonstration environment.
 - Hash chaining makes detectable changes evident where continuity is available; it does not provide an external immutable timestamp or prevent database deletion.
 - The 19-seed (95-case) dataset is too small to support broad statistical claims, and seven seeds were written after the branch changes to exercise them. Reported rates apply only to the included labeled scenarios.
 - Tool results are scanned only when result scanning is enabled in an adapter or the gateway; scanning uses the same pattern-based detector.
+- The SDK retries a verification after a connection error. If the connection drops after ASGP has already received and recorded the request (for example, it is reset while the reply is being read), the retry is a new signed request. The audit log then shows two verified decisions for one tool call. Nothing runs without a decision; only the audit count is off by one.
 
 These constraints are part of the final result and should be stated during the defense.

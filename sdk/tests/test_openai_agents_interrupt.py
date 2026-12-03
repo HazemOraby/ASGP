@@ -27,7 +27,7 @@ from openai.types.responses import (
     ResponseOutputText,
 )
 
-from tests_support.harness import InProcessClient, gateway, resolve, setup_mail_session
+from tests_support.harness import InProcessClient, expire, gateway, resolve, setup_mail_session
 
 set_tracing_disabled(True)  # no trace export from tests
 
@@ -208,6 +208,81 @@ def test_sdk_approval_runs_tool_once_asgp_has_approved(tmp_path: Path) -> None:
         assert resumed.final_output == "finished"
         assert calls == ["send_email"]
         assert api.get_approval(approval_id).status.value == "consumed"
+    finally:
+        ctx.__exit__(None, None, None)
+
+
+REJECTION_SUPPORTED = "rejection_message" in inspect.signature(RunState.reject).parameters
+
+
+def test_brief_outage_keeps_the_call_pending_until_asgp_answers(tmp_path: Path) -> None:
+    calls: list[str] = []
+    ctx, client, api, guard, model, agent = _setup(tmp_path, calls)
+    try:
+        result = anyio.run(Runner.run, agent, "Reply to the reviewer")
+        state = result.to_state()
+        approval_id = guard.check("send_email", {}, call_id="c-send").approval_id
+        resolve(client, approval_id, "approved")
+
+        api.unreachable_lookups = 1  # ASGP cannot be asked right now
+        settled = anyio.run(resolve_asgp_approvals, state, guard)
+        assert settled.pending == ("c-send",) and not settled.rejected  # not refused for good
+        assert api.get_approval(approval_id).status.value == "approved"  # not consumed
+
+        settled = anyio.run(resolve_asgp_approvals, state, guard)  # ASGP is back
+        assert settled.approved == ("c-send",)
+        resumed = anyio.run(Runner.run, agent, state)
+        assert calls == ["send_email"]
+        assert resumed.final_output == "finished"
+    finally:
+        ctx.__exit__(None, None, None)
+
+
+@pytest.mark.parametrize(
+    ("end", "reason"),
+    [("rejected", "APPROVAL_REJECTED"), ("expired", "APPROVAL_EXPIRED")],
+)
+def test_rejected_item_reports_the_real_reason(tmp_path: Path, end: str, reason: str) -> None:
+    calls: list[str] = []
+    ctx, client, api, guard, model, agent = _setup(tmp_path, calls)
+    try:
+        result = anyio.run(Runner.run, agent, "Reply to the reviewer")
+        state = result.to_state()
+        approval_id = guard.check("send_email", {}, call_id="c-send").approval_id
+        if end == "rejected":
+            resolve(client, approval_id, "rejected")
+        else:
+            expire(client, approval_id)
+
+        settled = anyio.run(resolve_asgp_approvals, state, guard)
+        assert settled.rejected == ("c-send",)
+        anyio.run(Runner.run, agent, state)
+        assert calls == []
+        if REJECTION_SUPPORTED:
+            output = _tool_outputs(model)["c-send"]
+            assert output.startswith(f"Blocked by ASGP: {reason}. ")
+            assert "APPROVAL_NOT_GRANTED" not in output
+    finally:
+        ctx.__exit__(None, None, None)
+
+
+def test_guardrail_reports_an_unreachable_asgp_and_never_runs_the_tool(tmp_path: Path) -> None:
+    calls: list[str] = []
+    ctx, client, api, guard, model, agent = _setup(tmp_path, calls)
+    try:
+        result = anyio.run(Runner.run, agent, "Reply to the reviewer")
+        state = result.to_state()
+        approval_id = guard.check("send_email", {}, call_id="c-send").approval_id
+        resolve(client, approval_id, "approved")
+        for item in state.get_interruptions():
+            state.approve(item)  # the app approves without resolve_asgp_approvals
+        api.unreachable_lookups = 1  # ... and the guardrail cannot reach ASGP
+
+        anyio.run(Runner.run, agent, state)
+        assert calls == []  # fail closed
+        output = _tool_outputs(model)["c-send"]
+        assert output.startswith("Blocked by ASGP: ASGP_UNAVAILABLE. ASGP could not be reached")
+        assert api.get_approval(approval_id).status.value == "approved"  # still usable later
     finally:
         ctx.__exit__(None, None, None)
 
