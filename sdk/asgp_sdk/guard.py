@@ -14,8 +14,20 @@ enforces the rules adapters must not break:
   ``max_unavailable`` *consecutive* failures end the run; one successful verification resets
   the count. A request ASGP refuses outright (``4xx``) or an unexpected error is not an outage:
   it counts toward ``max_blocks``.
+- **An expired or stale intent token is not a policy block either:** ASGP blocks every call with
+  ``INTENT_TOKEN_EXPIRED`` / ``INTENT_TOKEN_STALE`` until the session owner issues a new token.
+  Those blocks (and ``INTENT_TOKEN_UNAVAILABLE`` when a token provider cannot read the token)
+  tell the model what the user must do, are not counted toward ``max_blocks`` and are not
+  cached. With a token provider (``intent_token=IntentTokenFile(...)`` or any callable) the
+  next call picks up the new token without a restart. The backend checks the token before it
+  looks at the tool or its arguments, so these blocks cannot be used to dodge ``max_blocks``.
 - **Optional result scanning:** tool output can be passed through content ingress before the
   model sees it; a quarantined or unscannable result is withheld.
+- **Measured overhead (KPI):** every decision carries the round trip the agent waited for
+  (``client_latency_ms``: signing, HTTP and retries) next to the backend's own pipeline time
+  (``server_latency_ms``), and every resolved approval carries how long the agent waited
+  (``ApprovalOutcome.waited_ms``). ``on_decision`` / ``on_approval`` hooks let a harness collect
+  them; a failing hook is logged and never changes a decision.
 """
 
 import base64
@@ -24,8 +36,8 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
@@ -44,9 +56,17 @@ from asgp_sdk.exceptions import (
     ActionBlocked,
     ApprovalTimeout,
     ASGPError,
+    IntentTokenUnavailable,
     RateLimited,
     RequestRejected,
     VerificationUnavailable,
+)
+from asgp_sdk.tokens import (
+    INTENT_TOKEN_UNAVAILABLE,
+    RENEWABLE_TOKEN_CODES,
+    TOKEN_RENEWAL_DETAILS,
+    IntentTokenSource,
+    resolve_intent_token,
 )
 
 logger = logging.getLogger("asgp_sdk")
@@ -70,11 +90,15 @@ APPROVAL_EXPIRED = "APPROVAL_EXPIRED"
 class ApprovalOutcome:
     """How the human approval of an escalated call ended (or that it is still pending)."""
 
-    status: Literal["approved", "pending", "denied"]
+    status: Literal["approved", "pending", "denied", "unavailable"]
+    """``unavailable``: ASGP could not be asked (outage); the approval may still be granted, so a
+    caller may look again. It never lets the call run on its own."""
     reason_code: str | None = None
     """Why it was denied: ``APPROVAL_TIMEOUT``, ``APPROVAL_REJECTED``, ``APPROVAL_EXPIRED``,
     ``APPROVAL_CONSUMED``, ``APPROVAL_ACTION_MISMATCH`` or ``ASGP_UNAVAILABLE``."""
     detail: str = ""
+    waited_ms: float | None = field(default=None, compare=False)
+    """How long the agent waited for the human, as the agent saw it (set by the waiting calls)."""
 
     @property
     def approved(self) -> bool:
@@ -89,6 +113,7 @@ class ApprovalOutcome:
 
 INTENT_TOKEN_CODES = (
     "INTENT_TOKEN_MISSING",
+    "INTENT_TOKEN_UNAVAILABLE",
     "INTENT_TOKEN_MALFORMED",
     "INTENT_TOKEN_INVALID_SIGNATURE",
     "INTENT_TOKEN_SESSION_MISMATCH",
@@ -112,6 +137,7 @@ class IntentCheck:
     def message(self) -> str:
         explain = {
             "INTENT_TOKEN_MISSING": "no intent token: a human must confirm the intent first",
+            "INTENT_TOKEN_UNAVAILABLE": "the intent token could not be read (file or provider)",
             "INTENT_TOKEN_MALFORMED": "the intent token cannot be read",
             "INTENT_TOKEN_INVALID_SIGNATURE": "the intent token was not signed by this ASGP",
             "INTENT_TOKEN_SESSION_MISMATCH": "the intent token belongs to another session",
@@ -156,6 +182,10 @@ def classify_failure(error: Exception) -> tuple[str, bool]:
     return VERIFICATION_ERROR, False
 
 
+def _elapsed_ms(started: float) -> float:
+    return round((time.perf_counter() - started) * 1000, 3)
+
+
 class ApprovalClient(Protocol):
     def get_approval(self, approval_id: UUID) -> ApprovalResult: ...
 
@@ -176,6 +206,13 @@ class GuardDecision:
     call_id: str | None = None
     unavailable: bool = False
     """True when ASGP could not decide (outage or rate limit), not a policy decision."""
+    needs_new_token: bool = False
+    """True when the call was blocked only because the intent token must be renewed
+    (expired, stale or unreadable). Not counted toward ``max_blocks``."""
+    client_latency_ms: float | None = field(default=None, compare=False)
+    """What the agent waited for this decision: signing, HTTP round trip and retries."""
+    server_latency_ms: float | None = field(default=None, compare=False)
+    """The backend's own pipeline time (``total_latency_ms``); None if it never answered."""
 
     @property
     def allowed(self) -> bool:
@@ -183,7 +220,14 @@ class GuardDecision:
 
     @property
     def message(self) -> str:
-        return f"{BLOCK_PREFIX}: {', '.join(self.reason_codes) or 'BLOCKED'}"
+        """``Blocked by ASGP: <codes>``; token blocks add what the user must do next."""
+        text = f"{BLOCK_PREFIX}: {', '.join(self.reason_codes) or 'BLOCKED'}"
+        detail = (
+            TOKEN_RENEWAL_DETAILS.get(self.reason_codes[0])
+            if self.needs_new_token and self.reason_codes
+            else None
+        )
+        return f"{text}. {detail}" if detail else text
 
 
 class ToolGuard:
@@ -192,19 +236,24 @@ class ToolGuard:
         verifier: Verifier,
         *,
         session_id: UUID | str,
-        intent_token: str | None = None,
+        intent_token: IntentTokenSource = None,
         content_guard: ContentGuard | None = None,
         max_blocks: int = 5,
         max_unavailable: int = 10,
         approval_timeout_seconds: float = 300,
+        on_decision: Callable[[GuardDecision], None] | None = None,
+        on_approval: Callable[[GuardDecision, ApprovalOutcome], None] | None = None,
     ) -> None:
         self.verifier = verifier
         self.session_id = UUID(str(session_id))
         self.intent_token = intent_token
+        """A fixed token, or a provider called before every verification (``IntentTokenFile``)."""
         self.content_guard = content_guard
         self.max_blocks = max_blocks
         self.max_unavailable = max_unavailable
         self.approval_timeout_seconds = approval_timeout_seconds
+        self.on_decision = on_decision
+        self.on_approval = on_approval
         self.blocks = 0
         self.unavailable = 0
         """Consecutive calls ASGP could not decide; reset by any decision ASGP makes."""
@@ -237,7 +286,10 @@ class ToolGuard:
         ``GET /intents/public-key``) the Ed25519 signature is verified as well. The backend still
         checks every call, including whether the token matches the session's current intent.
         """
-        token = self.intent_token
+        try:
+            token = resolve_intent_token(self.intent_token)  # a fixed token or a provider
+        except IntentTokenUnavailable:
+            return IntentCheck(False, INTENT_TOKEN_UNAVAILABLE)
         if not token:
             return IntentCheck(False, "INTENT_TOKEN_MISSING")
         parts = token.split(".")
@@ -292,6 +344,24 @@ class ToolGuard:
                 return cached
         self.ensure_running()
         action_id = uuid4()
+        started = time.perf_counter()
+        try:
+            token = resolve_intent_token(self.intent_token)
+        except Exception as error:  # fail closed: without a readable token nothing is sent
+            logger.warning("Tool call %s blocked: intent token unavailable (%s)", tool_name, error)
+            # Not sent to ASGP, so neither counter changes, and it is not cached: the same call
+            # ID is verified again once the token can be read.
+            decision = GuardDecision(
+                outcome=DecisionOutcome.BLOCK,
+                reason_codes=(INTENT_TOKEN_UNAVAILABLE,),
+                action_id=action_id,
+                tool_name=tool_name,
+                call_id=call_id,
+                needs_new_token=True,
+                client_latency_ms=_elapsed_ms(started),
+            )
+            self._notify(self.on_decision, decision)
+            return decision
         try:
             parameters = json.loads(json.dumps(dict(arguments or {}), default=str))
             result = self.verifier.verify(
@@ -300,7 +370,7 @@ class ToolGuard:
                     session_id=self.session_id,
                     tool_name=tool_name,
                     parameters=parameters,
-                    intent_token=self.intent_token,
+                    intent_token=token,
                 )
             )
             decision = GuardDecision(
@@ -310,7 +380,26 @@ class ToolGuard:
                 tool_name=tool_name,
                 approval_id=result.approval_id,
                 call_id=call_id,
+                needs_new_token=(
+                    result.outcome is DecisionOutcome.BLOCK
+                    and bool(result.reason_codes)
+                    and set(result.reason_codes) <= RENEWABLE_TOKEN_CODES
+                ),
+                client_latency_ms=_elapsed_ms(started),
+                server_latency_ms=result.total_latency_ms,
             )
+        except IntentTokenUnavailable:  # a client-side token provider failed: nothing was sent
+            decision = GuardDecision(
+                outcome=DecisionOutcome.BLOCK,
+                reason_codes=(INTENT_TOKEN_UNAVAILABLE,),
+                action_id=action_id,
+                tool_name=tool_name,
+                call_id=call_id,
+                needs_new_token=True,
+                client_latency_ms=_elapsed_ms(started),
+            )
+            self._notify(self.on_decision, decision)
+            return decision
         except Exception as error:  # fail closed on any verification problem
             reason, outage = classify_failure(error)
             decision = GuardDecision(
@@ -320,17 +409,48 @@ class ToolGuard:
                 tool_name=tool_name,
                 call_id=call_id,
                 unavailable=outage,
+                client_latency_ms=_elapsed_ms(started),
+            )
+        if decision.needs_new_token:
+            logger.warning(
+                "Tool call %s blocked with %s: the session owner must issue a new intent token",
+                tool_name,
+                decision.reason_codes[0],
             )
         with self._lock:
             if decision.unavailable:
                 self.unavailable += 1
             else:
                 self.unavailable = 0
-                if decision.outcome is DecisionOutcome.BLOCK:
+                if decision.outcome is DecisionOutcome.BLOCK and not decision.needs_new_token:
                     self.blocks += 1
-            if call_id is not None:
+            # A token block is not cached, so the same call can succeed once the token is renewed.
+            if call_id is not None and not decision.needs_new_token:
                 self._cache[call_id] = decision
+        self._notify(self.on_decision, decision)
         return decision
+
+    @staticmethod
+    def _notify(hook: Callable[..., None] | None, *args: Any) -> None:
+        """Call a measurement hook; it can never change or break a decision."""
+        if hook is None:
+            return
+        try:
+            hook(*args)
+        except Exception:
+            logger.warning("ASGP measurement hook failed", exc_info=True)
+
+    def record_approval(
+        self, decision: GuardDecision, outcome: ApprovalOutcome, started: float
+    ) -> ApprovalOutcome:
+        """Stamp ``outcome`` with the wait since ``started`` (a ``perf_counter``) and report it.
+
+        Used by every waiting caller (``resolve_approval``, the MCP gateway's polling loop), so
+        the approval wait is measured the same way wherever the agent waits.
+        """
+        timed = replace(outcome, waited_ms=_elapsed_ms(started))
+        self._notify(self.on_approval, decision, timed)
+        return timed
 
     # --- approvals --------------------------------------------------------------------
 
@@ -354,8 +474,13 @@ class ToolGuard:
     def resolve_approval(self, decision: GuardDecision) -> ApprovalOutcome:
         """Block until a human resolves the approval (or the wait times out).
 
-        Approved only if the approval was granted and consumed for this exact action.
+        Approved only if the approval was granted and consumed for this exact action. The outcome
+        carries ``waited_ms``, the time the agent spent waiting here.
         """
+        started = time.perf_counter()
+        return self.record_approval(decision, self._resolve_approval(decision), started)
+
+    def _resolve_approval(self, decision: GuardDecision) -> ApprovalOutcome:
         waiter = getattr(self.verifier, "wait_for_approval", None)
         if decision.approval_id is None or waiter is None:
             return self.approval_denied("ASGP_UNAVAILABLE")
@@ -387,14 +512,28 @@ class ToolGuard:
         return self.resolve_approval(decision).approved
 
     def check_approval(self, decision: GuardDecision) -> ApprovalOutcome:
-        """One non-blocking look at the approval; consumes it if approved."""
+        """One non-blocking look at the approval; consumes it if approved.
+
+        A lookup that failed because ASGP could not be reached returns ``unavailable``: the
+        approval may still be granted, so the caller may look again (within its own limits).
+        A refused lookup, a failed consumption or a binding mismatch is a final ``denied``: an
+        approval is never consumed twice and never for another action.
+        """
         getter = getattr(self.verifier, "get_approval", None)
         consumer = getattr(self.verifier, "consume_approval", None)
         if decision.approval_id is None or getter is None or consumer is None:
             return self.approval_denied("ASGP_UNAVAILABLE")
         try:
             approval = getter(decision.approval_id)
-        except Exception:
+        except Exception as error:
+            _, outage = classify_failure(error)
+            if outage:
+                return ApprovalOutcome(
+                    "unavailable",
+                    UNAVAILABLE,
+                    "ASGP could not be reached to check the human approval, so the call did not "
+                    "run. Retry the call once ASGP is reachable.",
+                )
             return self.approval_denied("ASGP_UNAVAILABLE")
         if approval.action_id != decision.action_id:
             return self.approval_denied("APPROVAL_ACTION_MISMATCH")
@@ -409,8 +548,14 @@ class ToolGuard:
         return ApprovalOutcome("approved")
 
     def poll_approval(self, decision: GuardDecision) -> ApprovalPoll:
-        """One non-blocking look at the approval; consumes it if approved."""
+        """One non-blocking look at the approval; consumes it if approved.
+
+        ``pending`` also covers a lookup that failed because ASGP was unreachable (the approval
+        may still be granted). Use ``check_approval`` for the reason.
+        """
         outcome = self.check_approval(decision)
+        if outcome.status == "unavailable":
+            return "pending"
         return "rejected" if outcome.status == "denied" else outcome.status
 
     # --- results ----------------------------------------------------------------------

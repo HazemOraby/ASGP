@@ -15,12 +15,14 @@ from asgp_sdk.exceptions import (
     ActionBlocked,
     ApprovalRequired,
     ContentQuarantined,
+    IntentTokenUnavailable,
     RateLimited,
     RequestRejected,
     VerificationUnavailable,
 )
 from asgp_sdk.guard import GuardDecision, IntentCheck, RunTerminated, ToolGuard
 from asgp_sdk.signing import ActionSigner, Ed25519KeyPair
+from asgp_sdk.tokens import IntentTokenFile, IntentTokenProvider, IntentTokenSource
 from asgp_sdk.tools import guard_content, protect_tool
 
 __all__ = [
@@ -41,6 +43,10 @@ __all__ = [
     "Ed25519KeyPair",
     "GuardDecision",
     "IntentCheck",
+    "IntentTokenFile",
+    "IntentTokenProvider",
+    "IntentTokenSource",
+    "IntentTokenUnavailable",
     "RateLimited",
     "RequestRejected",
     "RunTerminated",

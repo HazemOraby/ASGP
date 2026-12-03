@@ -13,10 +13,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from uuid import uuid4
 
+import httpx
 import pytest
 from asgp_sdk import ASGPClient, ToolGuard
 from asgp_sdk.adapters.raw import GuardedToolbox
-from asgp_sdk.exceptions import ApprovalTimeout
+from asgp_sdk.exceptions import ApprovalTimeout, RequestRejected, VerificationUnavailable
 from asgp_sdk.guard import ApprovalOutcome
 
 from tests_support.harness import InProcessClient, gateway, resolve, setup_mail_session
@@ -157,6 +158,70 @@ def test_client_wait_raises_approval_timeout_at_its_deadline() -> None:
             ASGPClient(url).wait_for_approval(
                 uuid4(), action_id, max_wait_seconds=0.2, poll_interval_seconds=0.05
             )
+
+
+def scripted_asgp(action_id, lookups: list[int | str]) -> tuple[ASGPClient, list[str]]:
+    """An ASGPClient whose approval lookups answer, in order, with an HTTP status (an error)
+    or an approval state; consumption succeeds. Returns the client and the requests seen."""
+    seen: list[str] = []
+    answers = iter(lookups)
+
+    def asgp(request: httpx.Request) -> httpx.Response:
+        seen.append(f"{request.method} {request.url.path}")
+        if request.method == "POST":
+            return httpx.Response(200, json={})
+        answer = next(answers)
+        if isinstance(answer, int):
+            return httpx.Response(answer)
+        approval_id = request.url.path.rsplit("/", 1)[-1]
+        return httpx.Response(
+            200, json={"approval_id": approval_id, "action_id": str(action_id), "status": answer}
+        )
+
+    client = ASGPClient(
+        "http://asgp.test",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(asgp)),
+        sleep=lambda _: None,
+    )
+    return client, seen
+
+
+def test_client_wait_tolerates_brief_lookup_failures() -> None:
+    action_id = uuid4()
+    client, seen = scripted_asgp(action_id, [503, "pending", 503, 503, "approved"])
+    client.wait_for_approval(uuid4(), action_id, max_wait_seconds=5, max_unavailable_polls=3)
+    assert [line.split()[0] for line in seen] == ["GET"] * 5 + ["POST"]  # consumed once
+
+
+def test_client_wait_fails_closed_after_too_many_failed_lookups_in_a_row() -> None:
+    action_id = uuid4()
+    client, seen = scripted_asgp(action_id, [503, 503, 503, "approved"])
+    with pytest.raises(VerificationUnavailable):
+        client.wait_for_approval(uuid4(), action_id, max_wait_seconds=5, max_unavailable_polls=3)
+    assert len(seen) == 3 and all(line.startswith("GET") for line in seen)  # never consumed
+
+
+def test_client_wait_stops_at_once_when_asgp_refuses_the_lookup() -> None:
+    action_id = uuid4()
+    client, seen = scripted_asgp(action_id, [404, "approved"])
+    with pytest.raises(RequestRejected):
+        client.wait_for_approval(uuid4(), action_id, max_wait_seconds=5)
+    assert len(seen) == 1
+
+
+def test_guard_reports_an_unreachable_asgp_as_unavailable_not_denied(tmp_path: Path) -> None:
+    with gateway(tmp_path) as client:
+        api = InProcessClient(client)
+        guard = ToolGuard(api, session_id=setup_mail_session(client))
+        decision = guard.check("send_email", SEND)
+        api.unreachable_lookups = 1
+        outcome = guard.check_approval(decision)
+        assert outcome.status == "unavailable" and not outcome.approved
+        assert outcome.reason_code == "ASGP_UNAVAILABLE"
+        assert guard.poll_approval(decision) == "pending"  # the lookup works again
+        resolve(client, decision.approval_id, "approved")
+        assert guard.check_approval(decision).approved
 
 
 # --- adapters that wait -------------------------------------------------------------------

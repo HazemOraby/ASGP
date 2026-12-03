@@ -87,7 +87,7 @@ def test_agent_drafts_human_confirms_and_token_binds_calls(tmp_path: Path) -> No
         register_mail_tools(client)
         draft = client.post(
             "/api/v1/intents/drafts",
-            json={"intent": "Summarize my last 5 emails"},
+            json={"owner": "alice", "intent": "Summarize my last 5 emails"},
             headers=h(AGENT),
         ).json()
         self_confirm = client.post(
@@ -129,6 +129,7 @@ def test_high_impact_tool_requested_by_intent_needs_approval_each_time(tmp_path:
         draft = client.post(
             "/api/v1/intents/drafts",
             json={
+                "owner": "alice",
                 "intent": "Read the latest email and send a reply to the reviewer",
                 "allowed_destinations": ["reviewer@example.test"],
             },
@@ -151,7 +152,9 @@ def test_human_can_edit_or_reject_a_draft(tmp_path: Path) -> None:
     with make_client(tmp_path) as client:
         register_mail_tools(client)
         first = client.post(
-            "/api/v1/intents/drafts", json={"intent": "Summarize emails"}, headers=h(AGENT)
+            "/api/v1/intents/drafts",
+            json={"owner": "alice", "intent": "Summarize emails"},
+            headers=h(AGENT),
         ).json()
         edited = client.post(
             f"/api/v1/intents/drafts/{first['draft_id']}/confirm",
@@ -159,13 +162,17 @@ def test_human_can_edit_or_reject_a_draft(tmp_path: Path) -> None:
             headers=h(USER),
         ).json()
         second = client.post(
-            "/api/v1/intents/drafts", json={"intent": "Summarize emails"}, headers=h(AGENT)
+            "/api/v1/intents/drafts",
+            json={"owner": "alice", "intent": "Summarize emails"},
+            headers=h(AGENT),
         ).json()
         rejected = client.post(
             f"/api/v1/intents/drafts/{second['draft_id']}/reject", headers=h(USER)
         ).json()
         invalid = client.post(
-            "/api/v1/intents/drafts", json={"intent": "Do nothing useful"}, headers=h(AGENT)
+            "/api/v1/intents/drafts",
+            json={"owner": "alice", "intent": "Do nothing useful"},
+            headers=h(AGENT),
         ).json()
         empty_confirm = client.post(
             f"/api/v1/intents/drafts/{invalid['draft_id']}/confirm", json={}, headers=h(USER)
@@ -186,7 +193,9 @@ def test_intent_token_rejects_forgery_other_sessions_stale_and_expired(tmp_path:
 
         def confirmed_session() -> tuple[str, str]:
             draft = client.post(
-                "/api/v1/intents/drafts", json={"intent": "Read emails"}, headers=h(AGENT)
+                "/api/v1/intents/drafts",
+                json={"owner": "alice", "intent": "Read emails"},
+                headers=h(AGENT),
             ).json()
             body = client.post(
                 f"/api/v1/intents/drafts/{draft['draft_id']}/confirm", json={}, headers=h(USER)
@@ -233,9 +242,13 @@ def test_intent_token_rejects_forgery_other_sessions_stale_and_expired(tmp_path:
     assert results["garbage"]["reason_codes"] == ["INTENT_TOKEN_MALFORMED"]
     assert results["other_session"]["reason_codes"] == ["INTENT_TOKEN_SESSION_MISMATCH"]
     assert results["stale"]["reason_codes"] == ["INTENT_TOKEN_STALE"]
-    # The re-issued token is accepted; the four forged/stale attempts above raised session
-    # suspicion to 80, so the call still goes to a human instead of being allowed silently.
-    assert results["reissued"]["reason_codes"] == ["SESSION_RISK_REQUIRES_REVIEW"]
+    # The re-issued token is accepted. The three forged attempts above each raised session
+    # suspicion (+20); the stale token did not (ASGP-28: an expired or stale token comes from
+    # time passing or the user's own intent change, not from the agent), so risk is 60, below
+    # the review threshold, and the renewed session works again.
+    assert results["stale"]["risk_delta"] == 0
+    assert results["reissued"]["risk_before"] == 60
+    assert results["reissued"]["reason_codes"] == ["TOOL_ALLOWED"]
     assert results["expired"]["reason_codes"] == ["INTENT_TOKEN_EXPIRED"]
     assert agent_reissue.status_code == 403
     # Offline verification with only the published public key.

@@ -43,6 +43,55 @@ jobs:
         if: matrix.python-version == '3.13'
         run: python -m ruff check backend sdk gateway demo tests_support scripts
 
+  postgres:
+    name: Backend on PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: asgp
+          POSTGRES_PASSWORD: asgp
+          POSTGRES_DB: asgp_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U asgp" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      ASGP_ENVIRONMENT: test
+      MIGRATE_URL: postgresql+psycopg://asgp:asgp@localhost:5432/asgp_migrate
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Create the migration database
+        run: PGPASSWORD=asgp psql -h localhost -U asgp -d asgp_test -c "CREATE DATABASE asgp_migrate"
+
+      - name: Migrations on an empty database (up, down, up) and model drift check
+        working-directory: backend
+        env:
+          ASGP_DATABASE_URL: ${{ env.MIGRATE_URL }}
+        run: |
+          python -m alembic upgrade head
+          python -m alembic downgrade base
+          python -m alembic upgrade head
+          python -m alembic check
+
+      - name: Python tests on PostgreSQL
+        env:
+          ASGP_TEST_DATABASE_URL: postgresql+psycopg://asgp:asgp@localhost:5432/asgp_test
+        run: python -m pytest -q backend/tests sdk/tests gateway/tests
+
   packages:
     name: Build and install the packages
     runs-on: ubuntu-latest
@@ -75,7 +124,7 @@ jobs:
           retention-days: 14
 
   frontend:
-    name: Frontend build and lint
+    name: Frontend build, lint and tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -104,3 +153,6 @@ jobs:
 
       - name: Lint frontend
         run: pnpm lint
+
+      - name: Test frontend
+        run: pnpm test

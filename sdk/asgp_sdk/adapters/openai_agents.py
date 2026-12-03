@@ -152,9 +152,12 @@ def asgp_tool_input_guardrail(
             if approval_mode == "interrupt":
                 # The run paused and resumed: run only if the ASGP approval is approved, and
                 # consume it exactly once (already consumed by resolve_asgp_approvals, or now).
-                approved = _take_approved_call(guard, call_id) or (
-                    await asyncio.to_thread(guard.poll_approval, decision) == "approved"
-                )
+                approved = _take_approved_call(guard, call_id)
+                if not approved:
+                    approval = await asyncio.to_thread(guard.check_approval, decision)
+                    approved = approval.approved
+                    if approval.status in ("denied", "unavailable"):
+                        message, reason_codes = approval.message, [str(approval.reason_code)]
             else:
                 approval = await asyncio.to_thread(guard.resolve_approval, decision)
                 approved = approval.approved
@@ -329,8 +332,11 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
     For each interruption of a tool wrapped with ``approval_mode="interrupt"``:
 
     - ASGP approved the call -> ``state.approve`` (the approval is consumed now, exactly once);
-    - ASGP rejected it, it expired, or anything fails -> ``state.reject`` (fail closed);
-    - still pending -> left paused and reported in ``pending``.
+    - ASGP rejected it, it expired, it was already used, or its check fails ->
+      ``state.reject`` with the reason (``APPROVAL_REJECTED``, ``APPROVAL_EXPIRED``, ...; fail
+      closed);
+    - still pending, or ASGP could not be reached to check it -> left paused and reported in
+      ``pending`` (call this again later; the call never runs without an ASGP approval).
 
     Never approves calls of other tools (``skipped``). Call ``Runner.run(agent, state)`` after.
     """
@@ -367,15 +373,17 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
             _reject(state, item, decision.message)
             rejected.append(label)
             continue
-        poll = await asyncio.to_thread(guard.poll_approval, decision)
-        if poll == "approved":
+        outcome = await asyncio.to_thread(guard.check_approval, decision)
+        if outcome.approved:
             _remember(_APPROVED_CALLS, guard, call_id)
             state.approve(item)
             approved.append(label)
-        elif poll == "pending":
+        elif outcome.status in ("pending", "unavailable"):
+            # Not decided yet, or ASGP could not be asked right now: leave it paused, so a
+            # brief outage does not refuse the call for good. Call this function again later.
             pending.append(label)
         else:
-            _reject(state, item, f"{BLOCK_PREFIX}: APPROVAL_NOT_GRANTED")
+            _reject(state, item, outcome.message)  # the real reason: rejected, expired, ...
             rejected.append(label)
     return ApprovalResolution(
         approved=tuple(approved),

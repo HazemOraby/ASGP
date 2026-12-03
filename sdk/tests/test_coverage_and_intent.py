@@ -22,7 +22,9 @@ def confirmed_session(client) -> dict[str, Any]:
         "/api/v1/tools/register", json={"name": "read_email", "category": "read"}, headers=h(ADMIN)
     ).raise_for_status()
     draft = client.post(
-        "/api/v1/intents/drafts", json={"intent": "Read my emails"}, headers=h(AGENT)
+        "/api/v1/intents/drafts",
+        json={"owner": "alice", "intent": "Read my emails"},
+        headers=h(AGENT),
     ).json()
     response = client.post(
         f"/api/v1/intents/drafts/{draft['draft_id']}/confirm", json={}, headers=h(USER)
@@ -291,3 +293,17 @@ def test_claude_agent_coverage() -> None:
     assert claude_agent.check_coverage(partial).unchecked
 
     assert claude_agent.check_coverage(ClaudeAgentOptions()).unguarded == ("all tools",)
+
+
+def test_check_intent_reads_a_token_provider(tmp_path: Path) -> None:
+    from asgp_sdk import IntentTokenFile
+
+    with gateway(tmp_path) as client:
+        confirmed = confirmed_session(client)
+        token_file = tmp_path / "intent-token"
+        token_file.write_text(confirmed["intent_token"]["token"])
+        guard = guard_for(client, confirmed, IntentTokenFile(token_file))
+        assert guard.check_intent(confirmed["intent_token"]["public_key"]).valid
+
+        token_file.unlink()  # the provider can no longer read the token
+        assert guard.check_intent().reason_code == "INTENT_TOKEN_UNAVAILABLE"

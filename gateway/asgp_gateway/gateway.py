@@ -121,6 +121,29 @@ _MAX_STRUCTURED_STRINGS = 10_000
 _MAX_STRUCTURED_CHARS = 1_000_000
 
 
+def _log_governance(
+    name: str, decision: GuardDecision, approval: ApprovalOutcome | None, started: float
+) -> None:
+    """One line per call: how long the governance step held it, and where the time went (KPI)."""
+    if not logger.isEnabledFor(logging.INFO):
+        return
+    parts = [f"ASGP round trip {decision.client_latency_ms or 0:.1f} ms"]
+    if decision.server_latency_ms is not None:
+        parts.append(f"backend pipeline {decision.server_latency_ms:.1f} ms")
+    if approval is not None:
+        parts.append(f"approval wait {approval.waited_ms or 0:.1f} ms")
+    outcome = decision.outcome.value
+    if approval is not None:
+        outcome = "ALLOW (approved)" if approval.approved else approval.reason_code or "DENIED"
+    logger.info(
+        "Governance for %s: %s in %.1f ms (%s)",
+        name,
+        outcome,
+        (time.perf_counter() - started) * 1000,
+        ", ".join(parts),
+    )
+
+
 def _error(text: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=True)
 
@@ -182,6 +205,7 @@ class ASGPGateway:
         refresh_seconds: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
         approval_poll_seconds: float = 2.0,
+        max_unavailable_polls: int = 5,
     ) -> None:
         self.guard = guard
         self.upstreams = dict(upstreams)
@@ -191,6 +215,9 @@ class ASGPGateway:
         self.registered_tools = registered_tools
         self.refresh_seconds = refresh_seconds
         self.approval_poll_seconds = approval_poll_seconds
+        self.max_unavailable_polls = max_unavailable_polls
+        """Approval checks in a row that may fail because ASGP is unreachable before the wait
+        ends with ``ASGP_UNAVAILABLE`` (the wait also ends at the approval timeout)."""
         self._clock = clock
         self._registered: frozenset[str] = frozenset()  # nothing known yet: advertise nothing
         self._fetched_at = -math.inf
@@ -260,11 +287,14 @@ class ASGPGateway:
         """Poll ASGP until the human decides or ``guard.approval_timeout_seconds`` runs out.
 
         Between polls a progress notification (seconds waited out of the timeout) tells the
-        client that the call is alive and waiting for a human. Fails closed: only an approval
-        that is granted and consumed for this exact action lets the call through.
+        client that the call is alive and waiting for a human. A check that fails because ASGP
+        is unreachable does not end the wait: up to ``max_unavailable_polls`` such checks in a
+        row are tolerated, then the wait ends with ``ASGP_UNAVAILABLE``. Fails closed: only an
+        approval that is granted and consumed for this exact action lets the call through.
         """
         timeout = self.guard.approval_timeout_seconds
         started = time.monotonic()
+        measured_from = time.perf_counter()
         logger.info(
             "Tool call %s waits up to %g s for human approval %s (action %s)",
             decision.tool_name,
@@ -273,23 +303,39 @@ class ASGPGateway:
             decision.action_id,
         )
         last_progress = -1.0
+        failed_checks = 0
         while True:
             outcome = await asyncio.to_thread(self.guard.check_approval, decision)
-            if outcome.status != "pending":
+            if outcome.status == "unavailable":
+                failed_checks += 1
+                logger.warning(
+                    "Approval %s: ASGP unreachable (%d of %d checks in a row)",
+                    decision.approval_id,
+                    failed_checks,
+                    self.max_unavailable_polls,
+                )
+                if failed_checks >= self.max_unavailable_polls:  # fail closed: ASGP_UNAVAILABLE
+                    return self.guard.record_approval(decision, outcome, measured_from)
+            elif outcome.status != "pending":
                 logger.info(
                     "Approval %s ended: %s", decision.approval_id, outcome.reason_code or "APPROVED"
                 )
-                return outcome
+                return self.guard.record_approval(decision, outcome, measured_from)
+            else:
+                failed_checks = 0
             elapsed = time.monotonic() - started
             remaining = timeout - elapsed
             if remaining <= 0:
                 logger.info("Approval %s timed out after %g s", decision.approval_id, timeout)
-                return self.guard.approval_denied(APPROVAL_TIMEOUT)
+                return self.guard.record_approval(
+                    decision, self.guard.approval_denied(APPROVAL_TIMEOUT), measured_from
+                )
             if report_progress is not None:
                 # Progress must increase with every notification.
                 last_progress = max(round(elapsed, 1), last_progress + 0.1)
+                note = " (ASGP is unreachable right now, still waiting)" if failed_checks else ""
                 message = (
-                    f"Waiting for human approval in the ASGP dashboard "
+                    f"Waiting for human approval in the ASGP dashboard{note} "
                     f"({math.ceil(remaining)} s left, approval {decision.approval_id})"
                 )
                 try:
@@ -309,15 +355,18 @@ class ASGPGateway:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
         # A tool hidden from tools/list still goes through ASGP below, which blocks it while it
         # is unregistered. Nothing here can let a call skip verification.
+        started = time.perf_counter()
         try:
             decision = await asyncio.to_thread(self.guard.check, name, arguments or {})
         except RunTerminated as error:
             return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
+        approval: ApprovalOutcome | None = None
         if decision.outcome is DecisionOutcome.ESCALATE:
             approval = await self.wait_for_approval(decision, report_progress)
-            if not approval.approved:
-                return _error(approval.message)
-        elif decision.outcome is not DecisionOutcome.ALLOW:
+        _log_governance(name, decision, approval, started)
+        if approval is not None and not approval.approved:
+            return _error(approval.message)
+        if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
             return _error(decision.message)
         try:
             result = await self.upstreams[route.upstream].call_tool(
