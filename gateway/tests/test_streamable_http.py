@@ -197,7 +197,7 @@ def test_streamable_http_cli_end_to_end(tmp_path: Path) -> None:
                         {"name": "mail", "command": sys.executable, "args": [str(upstream)]}
                     ],
                     "tools": {
-                        "read_email": {"category": "read"},
+                        "read_email": {"category": "read", "sensitivity": "low"},
                         "delete_email": {"category": "delete", "sensitivity": "high"},
                     },
                 }
