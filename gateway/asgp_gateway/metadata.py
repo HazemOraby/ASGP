@@ -21,7 +21,7 @@ def fingerprint(tool: types.Tool) -> str:
 
 
 def scan_metadata(tool: types.Tool, scan: Callable[[str], bool]) -> bool:
-    """Scan all model-visible input schema strings, including property names."""
+    """Scan all model-visible metadata, including names and input-schema strings."""
 
     def clean(value: Any) -> bool:
         if isinstance(value, str):
@@ -33,7 +33,7 @@ def scan_metadata(tool: types.Tool, scan: Callable[[str], bool]) -> bool:
         return True
 
     try:
-        return clean(tool.description or "") and clean(tool.input_schema)
+        return clean(tool.name) and clean(tool.description or "") and clean(tool.input_schema)
     except Exception:
         return False
 
