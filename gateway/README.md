@@ -48,10 +48,10 @@ This command does not require `ASGP_SESSION_ID`, `ASGP_INTENT_TOKEN`, or an agen
 ## 2. Confirm the intent (human)
 
 ```bash
-# agent/app drafts a scope
+# agent/app drafts a scope; "owner" names the user key that must confirm it
 curl -s -X POST $ASGP/api/v1/intents/drafts -H "X-ASGP-Key: $AGENT_KEY" \
-     -H 'Content-Type: application/json' -d '{"intent": "Read my project notes"}'
-# the human reviews the summary and confirms (user key)
+     -H 'Content-Type: application/json' -d '{"intent": "Read my project notes", "owner": "alice"}'
+# the owner reviews the summary and confirms with their own user key (any other key gets 404)
 curl -s -X POST $ASGP/api/v1/intents/drafts/<draft_id>/confirm -H "X-ASGP-Key: $USER_KEY" \
      -H 'Content-Type: application/json' -d '{"allowed_paths": ["/home/me/projects/demo"]}'
 # -> session.session_id and intent_token.token

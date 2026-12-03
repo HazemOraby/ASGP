@@ -47,7 +47,9 @@ def test_direct_creation_records_the_creating_user_as_owner(client: TestClient) 
 
 def test_draft_confirmation_records_the_confirming_user_as_owner(client: TestClient) -> None:
     draft = client.post(
-        f"{API}/intents/drafts", json={"intent": "Read the quarterly report"}, headers=h(AGENT)
+        f"{API}/intents/drafts",
+        json={"owner": "bob", "intent": "Read the quarterly report"},
+        headers=h(AGENT),
     )
     assert draft.status_code == 201, draft.text
     confirmed = client.post(

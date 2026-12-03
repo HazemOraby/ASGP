@@ -177,6 +177,7 @@ class DatabaseStore:
                     proposal=self._draft_proposal(draft),
                     drafted_by=draft.drafted_by,
                     created_by=draft.created_by,
+                    owner=draft.owner,
                     created_at=draft.created_at,
                     expires_at=draft.expires_at,
                 )
@@ -264,6 +265,7 @@ class DatabaseStore:
             summary=proposal["summary"],
             drafted_by=record.drafted_by,
             created_by=record.created_by,
+            owner=record.owner,
             created_at=record.created_at,
             expires_at=record.expires_at,
             session_id=UUID(record.session_id) if record.session_id else None,

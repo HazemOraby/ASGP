@@ -38,7 +38,9 @@ class IntentService:
         self.tokens = tokens
         self.draft_ttl = timedelta(seconds=draft_ttl_seconds)
 
-    def create_draft(self, request: IntentDraftCreate, created_by: str) -> IntentDraft:
+    def create_draft(
+        self, request: IntentDraftCreate, created_by: str, owner: str
+    ) -> IntentDraft:
         registry = self.store.list_tools()
         if request.candidate_tools is not None:
             wanted = set(request.candidate_tools)
@@ -58,6 +60,7 @@ class IntentService:
             summary=summarize(proposal, request.allowed_paths, request.allowed_destinations),
             drafted_by=proposal.drafted_by,
             created_by=created_by,
+            owner=owner,
             created_at=now,
             expires_at=now + self.draft_ttl,
         )
