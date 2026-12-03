@@ -63,3 +63,28 @@ cd frontend
 pnpm build
 pnpm lint
 ```
+
+### The same checks on PostgreSQL
+
+Production runs `alembic upgrade head` on PostgreSQL, so CI also runs the migrations and the Python test suite there (the `Backend on PostgreSQL` job). To run it locally, start a throw-away PostgreSQL 16 (Docker shown; any local server works), then:
+
+```powershell
+docker run --rm -d --name asgp-pg -p 5432:5432 -e POSTGRES_USER=asgp -e POSTGRES_PASSWORD=asgp -e POSTGRES_DB=asgp_test postgres:16
+docker exec asgp-pg createdb -U asgp asgp_migrate
+
+# migrations: empty database -> head -> base -> head, then compare models with the migrated schema
+$env:ASGP_DATABASE_URL = "postgresql+psycopg://asgp:asgp@localhost:5432/asgp_migrate"
+cd backend
+..\.venv\Scripts\python.exe -m alembic upgrade head
+..\.venv\Scripts\python.exe -m alembic downgrade base
+..\.venv\Scripts\python.exe -m alembic upgrade head
+..\.venv\Scripts\python.exe -m alembic check
+cd ..
+
+# the test suite: every app the tests create uses this database, reset before each test
+$env:ASGP_TEST_DATABASE_URL = "postgresql+psycopg://asgp:asgp@localhost:5432/asgp_test"
+.\.venv\Scripts\python.exe -m pytest -q backend\tests sdk\tests gateway\tests
+docker stop asgp-pg
+```
+
+`ASGP_TEST_DATABASE_URL` must point at a database you can throw away: the test run drops and recreates its `public` schema before every test. The Alembic migration tests keep using their own SQLite files; the `alembic` commands above cover PostgreSQL.
