@@ -75,7 +75,7 @@ def test_guard_sends_intent_token_and_scans_results(tmp_path: Path) -> None:
         ).raise_for_status()
         draft = client.post(
             "/api/v1/intents/drafts",
-            json={"intent": "Read my emails"},
+            json={"owner": "alice", "intent": "Read my emails"},
             headers=h("agent-key-0123456789abcdef"),
         ).json()
         confirmed = client.post(

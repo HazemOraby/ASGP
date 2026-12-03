@@ -104,7 +104,7 @@ def test_stdio_gateway_end_to_end(tmp_path: Path) -> None:
         assert "Registered 2 tool(s)" in registered.stdout
         draft = httpx.post(
             f"{base}/api/v1/intents/drafts",
-            json={"intent": "Read my latest emails"},
+            json={"owner": "alice", "intent": "Read my latest emails"},
             headers=h(AGENT),
         ).json()
         confirmed = httpx.post(

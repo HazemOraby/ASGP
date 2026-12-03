@@ -211,6 +211,9 @@ class IntentDraftRecord(Base):
     proposal: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     drafted_by: Mapped[str] = mapped_column(String(120), nullable=False)
     created_by: Mapped[str] = mapped_column(String(120), nullable=False)
+    # The human who must confirm the draft. NULL only for drafts created before ASGP-54, which no
+    # caller matches (every key gets 404).
+    owner: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)

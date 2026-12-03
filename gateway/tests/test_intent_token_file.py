@@ -26,7 +26,9 @@ def confirmed_session(client) -> tuple[str, str]:
         "/api/v1/tools/register", json={"name": "read_email", "category": "read"}, headers=h(ADMIN)
     ).raise_for_status()
     draft = client.post(
-        "/api/v1/intents/drafts", json={"intent": "Read my emails"}, headers=h(AGENT)
+        "/api/v1/intents/drafts",
+        json={"owner": "alice", "intent": "Read my emails"},
+        headers=h(AGENT),
     ).json()
     body = client.post(
         f"/api/v1/intents/drafts/{draft['draft_id']}/confirm",
