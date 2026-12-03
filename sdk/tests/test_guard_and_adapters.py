@@ -45,15 +45,17 @@ class Unreachable:
 
 
 def test_guard_fails_closed_caches_by_call_id_and_terminates_runs() -> None:
-    guard = ToolGuard(Unreachable(), session_id=uuid4(), max_blocks=2)
+    guard = ToolGuard(Unreachable(), session_id=uuid4(), max_blocks=2, max_unavailable=2)
     first = guard.check("read_email", {}, call_id="c1")
     again = guard.check("read_email", {}, call_id="c1")
     assert first.outcome is DecisionOutcome.BLOCK
     assert first.reason_codes == ("ASGP_UNAVAILABLE",)
-    assert again is first and guard.blocks == 1  # cached, not re-verified
+    assert again is first and guard.unavailable == 1  # cached, not re-verified
+    assert guard.blocks == 0  # an outage is not a policy block
     guard.check("read_email", {}, call_id="c2")
-    with pytest.raises(RunTerminated):
+    with pytest.raises(RunTerminated) as raised:
         guard.check("read_email", {}, call_id="c3")
+    assert raised.value.reason_code == "RUN_TERMINATED_ASGP_UNAVAILABLE"
 
 
 def test_guard_sends_intent_token_and_scans_results(tmp_path: Path) -> None:

@@ -50,6 +50,8 @@ def build_guard(config: GatewayConfig) -> ToolGuard:
         timeout_seconds=config.asgp.timeout_seconds,
         api_key=agent_key,
         intent_token=os.getenv(config.asgp.intent_token_env) or None,
+        max_retries=config.asgp.max_retries,
+        max_retry_after_seconds=config.asgp.max_retry_after_seconds,
     )
     return ToolGuard(
         client,
@@ -57,6 +59,7 @@ def build_guard(config: GatewayConfig) -> ToolGuard:
         intent_token=client.intent_token,
         content_guard=client if config.scan_results else None,
         max_blocks=config.asgp.max_blocks,
+        max_unavailable=config.asgp.max_unavailable,
         approval_timeout_seconds=config.asgp.approval_timeout_seconds,
     )
 
@@ -106,6 +109,8 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
 async def serve(config: GatewayConfig) -> None:
     guard = build_guard(config)
     async with AsyncExitStack() as stack:
+        if isinstance(guard.verifier, ASGPClient):
+            stack.callback(guard.verifier.close)
         upstreams: dict[str, ManagedUpstream] = {}
         for upstream in config.upstreams:
             managed = ManagedUpstream(upstream)

@@ -7,12 +7,29 @@ An MCP server that sits between an MCP client (Claude Desktop, Cursor, any agent
 | ALLOW | the upstream result (scanned by content ingress if `scan_results`) | yes |
 | BLOCK | `isError: true`, `Blocked by ASGP: <reasons>` | **no** |
 | ESCALATE | waits for the human in the ASGP dashboard (`approval_timeout_seconds`), with progress notifications; then the result, or `APPROVAL_REJECTED` / `APPROVAL_TIMEOUT` (see [Waiting for human approval](#waiting-for-human-approval-escalate)) | only if approved |
-| gateway unreachable / error | `Blocked by ASGP: ASGP_UNAVAILABLE` (fail closed) | **no** |
-| too many blocks | `Blocked by ASGP: RUN_TERMINATED` | **no** |
+| ASGP unreachable or `5xx` (after retries) | `Blocked by ASGP: ASGP_UNAVAILABLE` (fail closed) | **no** |
+| ASGP rate limit `429` (after retries) | `Blocked by ASGP: ASGP_RATE_LIMITED` (fail closed) | **no** |
+| ASGP refuses the request (other `4xx`) | `Blocked by ASGP: ASGP_REQUEST_REJECTED` | **no** |
+| too many blocks (`asgp.max_blocks`, default 5) | `Blocked by ASGP: RUN_TERMINATED` | **no** |
+| ASGP unavailable for `asgp.max_unavailable` calls in a row (default 10) | `Blocked by ASGP: RUN_TERMINATED_ASGP_UNAVAILABLE` | **no** |
+
+Connection errors, `5xx` and `429` are retried `asgp.max_retries` times (default 2) with backoff; a `429` waits for `Retry-After` up to `asgp.max_retry_after_seconds` (default 10). Outages and rate limits are not counted as policy blocks: they stop the run only after `max_unavailable` failures in a row, and one successful verification resets that count.
 
 Use the gateway when you **don't own the agent code** but its tools are MCP servers (see `docs/context/DESIGN.md` §5). It is bypass-resistant only if the upstream servers can be reached **only** through the gateway — e.g. the gateway launches them over stdio, as below.
 
 ## Install
+
+From a [GitHub release](https://github.com/HazemOraby/ASGP/releases), without a checkout. The gateway needs the `asgp-sdk` wheel from the same release, which is not on PyPI. The repository is private, so `gh` must be signed in with an account that can read it:
+
+```bash
+gh release download v0.1.0 -R HazemOraby/ASGP -p "*.whl" -D asgp-wheels
+pip install asgp-wheels/asgp_sdk-0.1.0-py3-none-any.whl asgp-wheels/asgp_gateway-0.1.0-py3-none-any.whl
+asgp-gateway --help
+```
+
+Name both wheel files: pip then takes `asgp-sdk` from the release, never from a package index. Other dependencies come from PyPI.
+
+From a checkout, for development:
 
 ```bash
 pip install -e ./sdk -e ./gateway
@@ -89,7 +106,8 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 ## Behaviour notes
 
 - Name clashes across upstreams are exposed as `<upstream>__<tool>`; register that name in ASGP.
-- With `scan_results` (default on), text results pass through content ingress; quarantined output is replaced, non-text output is withheld, and `structuredContent` is dropped (output schemas are not advertised) because it is not scanned.
+- With `scan_results` (default on), text results pass through content ingress; quarantined output is replaced and non-text output is withheld.
+- `structuredContent` is scanned too: every object key and string value is extracted (document order, joined so a payload split across fields is still seen) and scanned in overlapping 100,000-character chunks. Clean structured output and the tool's `outputSchema` pass through unchanged. If any part is quarantined, a text block of the same result is quarantined, the scanner fails, or the output is past the bounds (depth 32, 10,000 strings, 1,000,000 characters) or not plain JSON, `structuredContent` is withheld, `[ASGP quarantined this structured tool output]` is appended and the result is marked `isError`, so clients do not expect output matching the schema.
 - Upstream exceptions become `isError` results and never leak stack traces.
 - Transport: `stdio` (default) or `streamable-http` (`asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp`).
 - For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.

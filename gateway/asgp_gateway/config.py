@@ -84,7 +84,13 @@ class ASGPConnection(BaseModel):
     approval_poll_seconds: float = Field(default=2, gt=0, le=60)
     """How often the gateway checks a pending approval (and sends a progress notification)."""
     max_blocks: int = Field(default=5, ge=1)
+    max_unavailable: int = Field(default=10, ge=1)
+    """Consecutive calls ASGP could not verify (outage, rate limit) before the run is stopped."""
     timeout_seconds: float = Field(default=10, gt=0, le=120)
+    max_retries: int = Field(default=2, ge=0, le=10)
+    """Retries for connection errors, ``5xx`` and ``429`` before a call fails closed."""
+    max_retry_after_seconds: float = Field(default=10, ge=0, le=120)
+    """Longest ``Retry-After`` the gateway waits for; a longer one fails the call at once."""
 
     def resolved_session_id(self) -> str:
         session_id = os.getenv(self.session_id_env) or self.session_id

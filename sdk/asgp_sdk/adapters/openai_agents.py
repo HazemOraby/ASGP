@@ -138,11 +138,11 @@ def asgp_tool_input_guardrail(
                 guard.check, tool_name, arguments, call_id=call_id
             )
         except RunTerminated as error:
-            info = {"tool": tool_name, "reason_codes": ["RUN_TERMINATED"], "error": str(error)}
+            info = {"tool": tool_name, "reason_codes": [error.reason_code], "error": str(error)}
             if raise_on_terminate:
                 return ToolGuardrailFunctionOutput.raise_exception(output_info=info)
             return ToolGuardrailFunctionOutput.reject_content(
-                f"{BLOCK_PREFIX}: RUN_TERMINATED",
+                f"{BLOCK_PREFIX}: {error.reason_code}",
                 output_info=info,
             )
 
@@ -354,8 +354,8 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
             decision = await asyncio.to_thread(
                 guard.check, item.tool_name, arguments, call_id=call_id
             )
-        except RunTerminated:
-            _reject(state, item, f"{BLOCK_PREFIX}: RUN_TERMINATED")
+        except RunTerminated as error:
+            _reject(state, item, f"{BLOCK_PREFIX}: {error.reason_code}")
             rejected.append(label)
             continue
         if decision.outcome is DecisionOutcome.ALLOW:

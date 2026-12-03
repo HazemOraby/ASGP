@@ -15,3 +15,6 @@ tmp/
 /Grad*tmp*/
 /docs/DEFENSE_QA_AR.md
 /docs/DEFENSE_QA_EN.md
+# copies of the root LICENSE made only while building wheels (scripts/packaging.py)
+/sdk/LICENSE
+/gateway/LICENSE
