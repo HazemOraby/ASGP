@@ -40,6 +40,7 @@ from asgp_sdk.contracts import (
 )
 from asgp_sdk.exceptions import (
     ActionBlocked,
+    ApprovalTimeout,
     RateLimited,
     RequestRejected,
     VerificationUnavailable,
@@ -246,4 +247,4 @@ class ASGPClient:
             }:
                 raise ActionBlocked((f"APPROVAL_{approval.status.value.upper()}",))
             self._sleep(poll_interval_seconds)
-        raise VerificationUnavailable("Approval wait timed out")
+        raise ApprovalTimeout("Approval wait timed out")

@@ -147,6 +147,7 @@ def asgp_tool_input_guardrail(
             )
 
         if decision.outcome is DecisionOutcome.ESCALATE:
+            message, reason_codes = decision.message, list(decision.reason_codes)
             if approval_mode == "interrupt":
                 # The run paused and resumed: run only if the ASGP approval is approved, and
                 # consume it exactly once (already consumed by resolve_asgp_approvals, or now).
@@ -154,13 +155,16 @@ def asgp_tool_input_guardrail(
                     await asyncio.to_thread(guard.poll_approval, decision) == "approved"
                 )
             else:
-                approved = await asyncio.to_thread(guard.wait_for_approval, decision)
+                approval = await asyncio.to_thread(guard.resolve_approval, decision)
+                approved = approval.approved
+                if not approved:
+                    message, reason_codes = approval.message, [str(approval.reason_code)]
             if not approved:
                 return ToolGuardrailFunctionOutput.reject_content(
-                    decision.message,
+                    message,
                     output_info={
                         "action_id": str(decision.action_id),
-                        "reason_codes": list(decision.reason_codes),
+                        "reason_codes": reason_codes,
                     },
                 )
         elif decision.outcome is not DecisionOutcome.ALLOW:

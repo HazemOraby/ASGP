@@ -49,23 +49,24 @@ _SCAN_OVERLAP = 2_000
 async def _decide(
     guard: ToolGuard, tool_name: str, tool_input: dict[str, Any], call_id: str | None
 ):
+    """Return ``(message for a denial, allowed)``; waits for the human on ESCALATE."""
     decision: GuardDecision = await asyncio.to_thread(
         guard.check, tool_name, tool_input, call_id=call_id
     )
     if decision.outcome is DecisionOutcome.ESCALATE:
-        approved = await asyncio.to_thread(guard.wait_for_approval, decision)
-        return decision, approved
-    return decision, decision.outcome is DecisionOutcome.ALLOW
+        approval = await asyncio.to_thread(guard.resolve_approval, decision)
+        return approval.message, approval.approved
+    return decision.message, decision.outcome is DecisionOutcome.ALLOW
 
 
 def asgp_can_use_tool(guard: ToolGuard):
     async def can_use_tool(
         tool_name: str, tool_input: dict[str, Any], context: ToolPermissionContext
     ) -> PermissionResultAllow | PermissionResultDeny:
-        decision, allowed = await _decide(guard, tool_name, tool_input, context.tool_use_id)
+        message, allowed = await _decide(guard, tool_name, tool_input, context.tool_use_id)
         if allowed:
             return PermissionResultAllow()  # never rewrites the input
-        return PermissionResultDeny(message=decision.message, interrupt=guard.terminated)
+        return PermissionResultDeny(message=message, interrupt=guard.terminated)
 
     return can_use_tool
 
@@ -74,7 +75,7 @@ def asgp_pre_tool_use_hook(guard: ToolGuard):
     async def hook(input_data: dict[str, Any], tool_use_id: str | None, context: Any) -> dict:
         if input_data.get("hook_event_name") != "PreToolUse":
             return {}
-        decision, allowed = await _decide(
+        message, allowed = await _decide(
             guard,
             input_data.get("tool_name", ""),
             input_data.get("tool_input") or {},
@@ -86,7 +87,7 @@ def asgp_pre_tool_use_hook(guard: ToolGuard):
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny",
-                "permissionDecisionReason": decision.message,
+                "permissionDecisionReason": message,
             }
         }
         if guard.terminated:

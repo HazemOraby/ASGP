@@ -13,7 +13,7 @@ from asgp_sdk.contracts import (
     ContentIngressResult,
     VerificationResult,
 )
-from asgp_sdk.exceptions import ActionBlocked, VerificationUnavailable
+from asgp_sdk.exceptions import ActionBlocked, ApprovalTimeout
 from fastapi.testclient import TestClient
 
 ADMIN = "admin-key-0123456789abcdef"
@@ -66,7 +66,7 @@ class InProcessClient:
             self.on_wait(approval_id)
         approval = self.get_approval(approval_id)
         if approval.status is ApprovalState.PENDING:
-            raise VerificationUnavailable("Approval wait timed out")
+            raise ApprovalTimeout("Approval wait timed out")
         if approval.status is not ApprovalState.APPROVED:
             raise ActionBlocked((f"APPROVAL_{approval.status.value.upper()}",))
         self.consume_approval(approval_id, action_id)

@@ -425,6 +425,7 @@ def test_claude_agent_sdk_permission_callback_and_hook(tmp_path: Path) -> None:
     assert isinstance(deny, PermissionResultDeny)
     assert deny.message == "Blocked by ASGP: TOOL_EXPLICITLY_FORBIDDEN"
     assert isinstance(rejected, PermissionResultDeny)  # human rejected the escalation
+    assert rejected.message.startswith("Blocked by ASGP: APPROVAL_REJECTED.")
     assert hook_allow == {}  # no opinion: the SDK's own permission rules still apply
     assert hook_deny["hookSpecificOutput"]["permissionDecision"] == "deny"
     assert hook_deny["hookSpecificOutput"]["permissionDecisionReason"] == (

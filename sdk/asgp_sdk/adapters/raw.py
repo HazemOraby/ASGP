@@ -47,8 +47,9 @@ class GuardedToolbox:
             return f"{BLOCK_PREFIX}: INVALID_ARGUMENTS", True
         decision = self.guard.check(name, arguments or {}, call_id=call_id)
         if decision.outcome is DecisionOutcome.ESCALATE:
-            if not self.guard.wait_for_approval(decision):
-                return decision.message, True
+            approval = self.guard.resolve_approval(decision)
+            if not approval.approved:
+                return approval.message, True
         elif decision.outcome is not DecisionOutcome.ALLOW:
             return decision.message, True
         try:
