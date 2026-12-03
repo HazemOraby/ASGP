@@ -7,7 +7,7 @@ import anyio
 import httpx
 import mcp_types as types
 import pytest
-from asgp_gateway.cli import build_guard, register_tools
+from asgp_gateway.cli import build_guard, register, register_tools
 from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway
 from asgp_sdk import ToolGuard
@@ -202,6 +202,65 @@ def test_gateway_prefixes_clashing_tool_names(tmp_path: Path) -> None:
     assert {"work__read_email", "personal__read_email"} <= names
     assert personal.calls == ["read_email"] and work.calls == []
     assert not result.is_error
+
+
+def test_example_covers_reference_filesystem_tools() -> None:
+    config = GatewayConfig.load(Path(__file__).parents[1] / "example.gateway.json")
+    assert set(config.tools) == {
+        "read_file",
+        "read_text_file",
+        "read_media_file",
+        "read_multiple_files",
+        "write_file",
+        "edit_file",
+        "create_directory",
+        "list_directory",
+        "list_directory_with_sizes",
+        "directory_tree",
+        "move_file",
+        "search_files",
+        "get_file_info",
+        "list_allowed_directories",
+    }
+
+
+def test_register_without_agent_session(tmp_path: Path, monkeypatch) -> None:
+    from asgp_gateway import cli
+
+    upstream = Upstream()
+    config = GatewayConfig.model_validate(
+        {
+            "asgp": {"base_url": "http://asgp.test"},
+            "upstreams": [{"name": "mail", "url": "http://upstream.test/mcp"}],
+            "tools": {"read_email": {"sensitivity": "low", "category": "read"}},
+        }
+    )
+
+    class LocalClient:
+        def __init__(self, _target):
+            self.client = Client(upstream.server)
+
+        async def __aenter__(self):
+            return await self.client.__aenter__()
+
+        async def __aexit__(self, *args):
+            return await self.client.__aexit__(*args)
+
+    monkeypatch.setattr(cli, "Client", LocalClient)
+    monkeypatch.delenv("ASGP_AGENT_KEY", raising=False)
+    monkeypatch.delenv("ASGP_SESSION_ID", raising=False)
+    monkeypatch.delenv("ASGP_INTENT_TOKEN", raising=False)
+    monkeypatch.setenv("ASGP_ADMIN_KEY", ADMIN)
+    with gateway(tmp_path) as client:
+        monkeypatch.setattr(
+            httpx,
+            "post",
+            lambda url, json, headers, timeout: client.post(
+                url.replace("http://asgp.test", ""), json=json, headers=headers
+            ),
+        )
+        assert anyio.run(register, config) == ["read_email"]
+        assert client.get("/api/v1/tools", headers=h(USER)).json()[0]["name"] == "read_email"
 
 
 def test_config_validation_and_tool_registration(tmp_path: Path, monkeypatch) -> None:
