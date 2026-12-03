@@ -126,8 +126,34 @@ async def serve(config: GatewayConfig) -> None:
         await server.run(read_stream, write_stream, server.create_initialization_options())
 
 
+async def register(config: GatewayConfig) -> list[str]:
+    """Discover and register configured tools without creating an agent session."""
+    if not os.getenv(config.asgp.admin_key_env):
+        raise SystemExit(f"asgp-gateway register needs {config.asgp.admin_key_env}")
+    async with AsyncExitStack() as stack:
+        upstreams: dict[str, Any] = {}
+        for upstream in config.upstreams:
+            target: Any = upstream.url
+            if upstream.command is not None:
+                target = StdioServerParameters(
+                    command=upstream.command,
+                    args=upstream.args,
+                    env={**os.environ, **upstream.env} if upstream.env else None,
+                )
+            upstreams[upstream.name] = await stack.enter_async_context(Client(target))
+        gateway = ASGPGateway(None, upstreams, scan_results=config.scan_results)
+        await gateway.discover()
+        return register_tools(config, gateway)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="ASGP MCP gateway (stdio or streamable-http)")
+    parser.add_argument(
+        "action",
+        nargs="?",
+        choices=("register",),
+        help="Register tools before drafting an intent",
+    )
     parser.add_argument("--config", required=True, help="Path to gateway JSON config")
     parser.add_argument(
         "--transport",
@@ -154,6 +180,10 @@ def main(argv: list[str] | None = None) -> None:
         updates["path"] = args.path
     if updates:
         config = config.model_copy(update=updates)
+    if args.action == "register":
+        registered = anyio.run(register, config)
+        print(f"Registered {len(registered)} tool(s): {', '.join(registered)}")
+        return
     if config.transport == "streamable-http":
         resolve_http_bearer_token(config)  # fail fast, before connecting upstreams
     anyio.run(serve, config)

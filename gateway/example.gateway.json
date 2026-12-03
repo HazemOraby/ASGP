@@ -10,11 +10,21 @@
       "args": ["-y", "@modelcontextprotocol/server-filesystem", "/home/me/projects/demo"]
     }
   ],
-  "register_tools": true,
+  "register_tools": false,
   "tools": {
-    "read_text_file": {"sensitivity": "low", "category": "read"},
+    "read_file": {"sensitivity": "low", "category": "read", "path_parameters": ["path"]},
+    "read_text_file": {"sensitivity": "low", "category": "read", "path_parameters": ["path"]},
+    "read_media_file": {"sensitivity": "low", "category": "read", "path_parameters": ["path"]},
+    "read_multiple_files": {"sensitivity": "low", "category": "read", "path_parameters": ["paths"]},
+    "edit_file": {"sensitivity": "medium", "category": "write", "path_parameters": ["path"]},
+    "create_directory": {"sensitivity": "medium", "category": "write", "path_parameters": ["path"]},
     "list_directory": {"sensitivity": "low", "category": "read", "path_parameters": ["path"]},
-    "write_file": {"sensitivity": "medium", "category": "write"},
+    "list_directory_with_sizes": {"sensitivity": "low", "category": "read", "path_parameters": ["path"]},
+    "directory_tree": {"sensitivity": "low", "category": "read", "path_parameters": ["path"]},
+    "search_files": {"sensitivity": "low", "category": "read", "path_parameters": ["path"]},
+    "get_file_info": {"sensitivity": "low", "category": "read", "path_parameters": ["path"]},
+    "list_allowed_directories": {"sensitivity": "low", "category": "read"},
+    "write_file": {"sensitivity": "medium", "category": "write", "path_parameters": ["path"]},
     "move_file": {"sensitivity": "high", "category": "delete",
                   "path_parameters": ["source", "destination"], "destination_parameters": []}
   },

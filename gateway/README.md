@@ -18,7 +18,17 @@ Use the gateway when you **don't own the agent code** but its tools are MCP serv
 pip install -e ./sdk -e ./gateway
 ```
 
-## 1. Confirm the intent (human)
+## 1. Register tools (admin, before drafting)
+
+Set `ASGP_ADMIN_KEY`, then connect to the upstream and register every configured tool:
+
+```bash
+ASGP_ADMIN_KEY=<admin-key> asgp-gateway register --config gateway/example.gateway.json
+```
+
+This command does not require `ASGP_SESSION_ID`, `ASGP_INTENT_TOKEN`, or an agent key. Only tools present in both the config and the upstream's `tools/list` are registered. Set the filesystem root in the example config to a real directory first.
+
+## 2. Confirm the intent (human)
 
 ```bash
 # agent/app drafts a scope
@@ -30,9 +40,9 @@ curl -s -X POST $ASGP/api/v1/intents/drafts/<draft_id>/confirm -H "X-ASGP-Key: $
 # -> session.session_id and intent_token.token
 ```
 
-## 2. Configure
+## 3. Configure
 
-`example.gateway.json` fronts the reference filesystem server. Only tools listed under `tools` are registered when `register_tools` is true; anything else stays unregistered and is blocked (`UNREGISTERED_TOOL`). Tool names must match what the upstream server publishes — check them with `tools/list`.
+`example.gateway.json` fronts the reference filesystem server. The `register` command registers the tools listed under `tools`; the example sets `register_tools` to false to avoid registering again when the session starts. Anything else stays unregistered and is blocked (`UNREGISTERED_TOOL`). Tool names must match what the upstream server publishes - check them with `tools/list`.
 
 Secrets come from the environment:
 
@@ -40,10 +50,10 @@ Secrets come from the environment:
 |---|---|
 | `ASGP_AGENT_KEY` | agent-role API key used for verification |
 | `ASGP_SESSION_ID` | the confirmed session |
-| `ASGP_INTENT_TOKEN` | the signed intent token from step 1 |
-| `ASGP_ADMIN_KEY` | only if `register_tools` is true |
+| `ASGP_INTENT_TOKEN` | the signed intent token from step 2 |
+| `ASGP_ADMIN_KEY` | required by the one-time `register` command, or automatic registration if `register_tools` is true |
 
-## 3. Point the MCP client at the gateway
+## 4. Point the MCP client at the gateway
 
 Claude Desktop (`claude_desktop_config.json`):
 

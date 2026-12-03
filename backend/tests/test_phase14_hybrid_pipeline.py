@@ -175,6 +175,9 @@ def test_human_can_edit_or_reject_a_draft(tmp_path: Path) -> None:
     assert rejected["status"] == "rejected"
     assert rejected["resolved_by"] == "alice"
     assert empty_confirm.status_code == 422  # a scope needs at least one allowed tool
+    assert empty_confirm.json()["detail"] == (
+        "No registered tool matches this intent; register tools first"
+    )
 
 
 def test_intent_token_rejects_forgery_other_sessions_stale_and_expired(tmp_path: Path) -> None:
