@@ -102,6 +102,7 @@ class GatewayConfig(BaseModel):
     """``registered``: advertise only tools registered in ASGP. ``all``: every upstream tool."""
     tools_refresh_seconds: float = Field(default=30, gt=0, le=3600)
     scan_results: bool = True
+    tool_lock_file: str | None = None
     transport: Literal["stdio", "streamable-http"] = "stdio"
     host: str = "127.0.0.1"
     port: int = Field(default=8090, ge=1, le=65535)

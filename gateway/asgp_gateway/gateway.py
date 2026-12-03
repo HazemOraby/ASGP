@@ -30,6 +30,7 @@ import math
 import time
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import mcp_types as types
@@ -42,6 +43,8 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Match
+
+from asgp_gateway.metadata import fingerprint, load_pins, scan_metadata
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +124,8 @@ class ASGPGateway:
         registered_tools: RegisteredTools | None = None,
         refresh_seconds: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
+        metadata_scan: Callable[[str], bool] | None = None,
+        lock_file: Path | None = None,
     ) -> None:
         self.guard = guard
         self.upstreams = dict(upstreams)
@@ -134,6 +139,9 @@ class ASGPGateway:
         self._fetched_at = -math.inf
         self._refresh_lock = asyncio.Lock()
         self._events = InMemorySubscriptionBus()
+        self.metadata_scan = metadata_scan
+        self.lock_file = lock_file
+        self.hidden_reasons: dict[str, str] = {}
 
     async def discover(self) -> dict[str, Route]:
         """Collect upstream tools. Name clashes are exposed as ``<upstream>__<tool>``."""
@@ -149,21 +157,39 @@ class ASGPGateway:
         for _, tool in listed:
             counts[tool.name] = counts.get(tool.name, 0) + 1
         routes: dict[str, Route] = {}
+        hidden: dict[str, str] = {}
+        try:
+            pins = load_pins(self.lock_file) if self.lock_file else {}
+        except (ValueError, OSError) as error:
+            logger.warning("Invalid tool lock file: %s", error)
+            pins = {}
         for upstream_name, tool in listed:
             exposed = tool.name if counts[tool.name] == 1 else f"{upstream_name}__{tool.name}"
+            if self.metadata_scan is not None and not await asyncio.to_thread(
+                scan_metadata, tool, self.metadata_scan
+            ):
+                hidden[exposed] = "TOOL_METADATA_QUARANTINED"
+                logger.warning("Tool metadata quarantined: %s", exposed)
+            elif self.lock_file is not None and pins.get(exposed) != fingerprint(tool):
+                hidden[exposed] = "TOOL_DEFINITION_CHANGED"
+                logger.warning("Tool definition unpinned or changed: %s", exposed)
             update: dict[str, Any] = {"name": exposed}
             if self.scan_results:
                 # Structured output is not scanned and is therefore dropped; stop advertising it.
                 update["output_schema"] = None
             routes[exposed] = Route(upstream_name, tool.name, tool.model_copy(update=update))
         self.routes = routes
+        self.hidden_reasons = hidden
         return routes
 
     def visible_names(self) -> list[str]:
         """Exposed tool names the gateway advertises right now."""
-        if self.registered_tools is None:
-            return list(self.routes)
-        return [name for name in self.routes if name in self._registered]
+        return [
+            name
+            for name in self.routes
+            if name not in self.hidden_reasons
+            and (self.registered_tools is None or name in self._registered)
+        ]
 
     async def refresh_registered(self, *, force: bool = False) -> bool:
         """Re-read the ASGP tool registry if it is due. True if the advertised list changed.
@@ -196,6 +222,12 @@ class ASGPGateway:
         )
 
     async def call_tool(self, name: str, arguments: dict[str, Any] | None) -> types.CallToolResult:
+        if self.metadata_scan is not None or self.lock_file is not None:
+            await (
+                self.discover()
+            )  # a changed upstream definition cannot be called through a stale route
+        if name in self.hidden_reasons:
+            return _error(f"{BLOCK_PREFIX}: {self.hidden_reasons[name]}")
         route = self.routes.get(name)
         if route is None:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")

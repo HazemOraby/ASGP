@@ -10,6 +10,7 @@ import logging
 import os
 import sys
 from contextlib import AsyncExitStack
+from pathlib import Path
 from typing import Any
 
 import anyio
@@ -23,6 +24,7 @@ from mcp.server.stdio import stdio_server
 
 from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
+from asgp_gateway.metadata import fingerprint, load_pins, save_pins
 from asgp_gateway.upstream import ManagedUpstream
 
 logger = logging.getLogger("asgp_gateway")
@@ -72,13 +74,33 @@ def registered_tool_names(config: GatewayConfig) -> list[str]:
     return [str(tool["name"]) for tool in response.json()]
 
 
+def scan_tool_text(config: GatewayConfig, text: str, *, admin: bool = False) -> bool:
+    """Check untrusted metadata with ASGP; scanner failures fail closed."""
+    key_env = config.asgp.admin_key_env if admin else config.asgp.agent_key_env
+    try:
+        response = httpx.post(
+            f"{config.asgp.base_url.rstrip('/')}/api/v1/content/scan",
+            json={"content": text},
+            headers={"X-ASGP-Key": os.getenv(key_env) or ""},
+            timeout=config.asgp.timeout_seconds,
+        )
+        response.raise_for_status()
+        return response.json().get("suspicious") is False
+    except (httpx.HTTPError, ValueError):
+        logger.warning("Tool metadata scan unavailable; withholding tool")
+        return False
+
+
 def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
     """Register configured tools in ASGP (admin key). Unlisted tools stay unregistered → BLOCK."""
     admin_key = os.getenv(config.asgp.admin_key_env)
     if not admin_key:
         raise SystemExit(f"register_tools needs {config.asgp.admin_key_env}")
     registered: list[str] = []
+    pins = load_pins(gateway.lock_file) if gateway.lock_file else {}
     for exposed, route in gateway.routes.items():
+        if gateway.hidden_reasons.get(exposed) == "TOOL_METADATA_QUARANTINED":
+            continue
         policy = config.tools.get(exposed)
         if policy is None:
             continue
@@ -100,6 +122,9 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
         )
         response.raise_for_status()
         registered.append(exposed)
+        if gateway.lock_file:
+            pins[exposed] = fingerprint(route.tool.model_copy(update={"name": route.original_name}))
+            save_pins(gateway.lock_file, pins)
     return registered
 
 
@@ -123,6 +148,8 @@ async def serve(config: GatewayConfig) -> None:
                 (lambda: registered_tool_names(config)) if config.expose == "registered" else None
             ),
             refresh_seconds=config.tools_refresh_seconds,
+            metadata_scan=lambda text: scan_tool_text(config, text),
+            lock_file=Path(config.tool_lock_file) if config.tool_lock_file else None,
         )
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
@@ -167,7 +194,13 @@ async def register(config: GatewayConfig) -> list[str]:
                     env={**os.environ, **upstream.env} if upstream.env else None,
                 )
             upstreams[upstream.name] = await stack.enter_async_context(Client(target))
-        gateway = ASGPGateway(None, upstreams, scan_results=config.scan_results)
+        gateway = ASGPGateway(
+            None,
+            upstreams,
+            scan_results=config.scan_results,
+            metadata_scan=lambda text: scan_tool_text(config, text, admin=True),
+            lock_file=Path(config.tool_lock_file) if config.tool_lock_file else None,
+        )
         await gateway.discover()
         return register_tools(config, gateway)
 
@@ -195,6 +228,10 @@ def main(argv: list[str] | None = None) -> None:
     # stdout carries the MCP protocol in stdio mode; logs go to stderr.
     logging.basicConfig(stream=sys.stderr, level=args.log_level.upper())
     config = GatewayConfig.load(args.config)
+    if config.tool_lock_file is None:
+        config = config.model_copy(
+            update={"tool_lock_file": str(Path(args.config).resolve()) + ".lock.json"}
+        )
     updates: dict[str, Any] = {}
     if args.transport is not None:
         updates["transport"] = args.transport
