@@ -27,5 +27,6 @@ ASGP is a graduation-project prototype, not a universal agent sandbox.
 - Hash chaining makes detectable changes evident where continuity is available; it does not provide an external immutable timestamp or prevent database deletion.
 - The 19-seed (95-case) dataset is too small to support broad statistical claims, and seven seeds were written after the branch changes to exercise them. Reported rates apply only to the included labeled scenarios.
 - Tool results are scanned only when result scanning is enabled in an adapter or the gateway; scanning uses the same pattern-based detector.
+- The SDK retries a verification after a connection error. If the connection drops after ASGP has already received and recorded the request (for example, it is reset while the reply is being read), the retry is a new signed request. The audit log then shows two verified decisions for one tool call. Nothing runs without a decision; only the audit count is off by one.
 
 These constraints are part of the final result and should be stated during the defense.
