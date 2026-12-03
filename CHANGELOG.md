@@ -23,6 +23,10 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 - The approval wait survives brief ASGP outages: up to `asgp.approval_max_unavailable_polls`
   (default 5) failed checks in a row, reported in the progress message, before it ends with
   `ASGP_UNAVAILABLE`.
+- Sampling, elicitation and roots requests from an upstream are refused by design, as their own
+  requests and inside `InputRequiredResult`. The gateway offers none of these capabilities and
+  refuses to connect if it would. Upstream log messages go to the gateway log, never to the
+  model.
 
 ## [0.1.0] - not yet released
 
