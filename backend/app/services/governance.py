@@ -12,7 +12,7 @@ from app.services.ai import IntentAlignmentService
 from app.services.behavior import BehavioralAnalyzer
 from app.services.crypto import RequestCryptoVerifier
 from app.services.injection import InjectionDetector
-from app.services.intent_tokens import IntentTokenService
+from app.services.intent_tokens import RENEWABLE_TOKEN_CODES, IntentTokenService
 from app.services.judge import Judge, JudgeRequest
 from app.services.policy import PermissionPolicy
 from app.services.risk import DecisionLayer, RiskAssessment, RiskEngine
@@ -295,7 +295,11 @@ class GovernanceService:
         actor: str | None,
     ) -> ActionVerification:
         with timer.stage("risk_evaluation"):
-            assessment = self.risk.hard_block(session.risk_score if session else 0, reason_code)
+            assessment = self.risk.hard_block(
+                session.risk_score if session else 0,
+                reason_code,
+                suspicious=reason_code not in RENEWABLE_TOKEN_CODES,
+            )
         return self._record(
             action, session, assessment, (reason_code,), timer=timer, actor=actor
         )
@@ -316,6 +320,7 @@ class GovernanceService:
             assessment.outcome is DecisionType.BLOCK
             and session is not None
             and session.status is SessionStatus.ACTIVE
+            and not set(reason_codes) <= RENEWABLE_TOKEN_CODES  # an expired/stale token: renew
             and self.store.count_blocks(session.session_id) + 1 >= self.max_blocks_per_session
         ):
             reason_codes = (*reason_codes, TERMINATION_REASON)

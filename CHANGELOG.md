@@ -29,6 +29,10 @@ First packaged release.
   callback, `PreToolUse` hook and optional `PostToolUse` result scanning; OpenAI Agents SDK tool
   guardrails, including native tool approval (`approval_mode="interrupt"`).
 - `protect_tool` decorator and `guard_content` helper.
+- Intent token providers: `ToolGuard` and `ASGPClient` accept a callable (or `IntentTokenFile`)
+  as well as a fixed token. `INTENT_TOKEN_EXPIRED` / `INTENT_TOKEN_STALE` blocks tell the user to
+  renew the token, are not counted toward `max_blocks` and are not cached, so a renewed token is
+  picked up without a restart.
 
 ### asgp-gateway
 
@@ -37,6 +41,8 @@ First packaged release.
   bearer token, required off loopback).
 - Advertises only tools registered in ASGP by default, and `asgp-gateway register` registers
   configured tools before an intent is drafted.
+- `ASGP_INTENT_TOKEN_FILE` / `asgp.intent_token_file`: the intent token is read from a file on
+  every call, so the session owner renews an expired or stale token without restarting the host.
 - Upstream headers from environment variables, separate connect and call timeouts, and
   reconnection with backoff.
 - With `scan_results`, `structuredContent` is scanned instead of dropped. Clean structured output
