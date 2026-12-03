@@ -48,12 +48,15 @@ from asgp_sdk.guard import (
     ToolGuard,
 )
 from mcp.server import Server
+from mcp.server.streamable_http import MCP_SESSION_ID_HEADER
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ToolsListChanged
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Match
+
+from asgp_gateway.clients import ClientGuards
 
 logger = logging.getLogger(__name__)
 
@@ -196,7 +199,7 @@ async def _notify_tools_changed(ctx: Any, bus: InMemorySubscriptionBus) -> None:
 class ASGPGateway:
     def __init__(
         self,
-        guard: ToolGuard,
+        guard: ToolGuard | None,
         upstreams: Mapping[str, UpstreamClient],
         *,
         scan_results: bool = True,
@@ -206,8 +209,11 @@ class ASGPGateway:
         clock: Callable[[], float] = time.monotonic,
         approval_poll_seconds: float = 2.0,
         max_unavailable_polls: int = 5,
+        client_guards: ClientGuards | None = None,
     ) -> None:
         self.guard = guard
+        self.client_guards = client_guards
+        """Per-client mode (ASGP-20): each HTTP client's headers select its own guard."""
         self.upstreams = dict(upstreams)
         self.scan_results = scan_results
         self.name = name
@@ -282,7 +288,10 @@ class ASGPGateway:
         )
 
     async def wait_for_approval(
-        self, decision: GuardDecision, report_progress: ReportProgress | None = None
+        self,
+        decision: GuardDecision,
+        report_progress: ReportProgress | None = None,
+        guard: ToolGuard | None = None,
     ) -> ApprovalOutcome:
         """Poll ASGP until the human decides or ``guard.approval_timeout_seconds`` runs out.
 
@@ -292,7 +301,8 @@ class ASGPGateway:
         row are tolerated, then the wait ends with ``ASGP_UNAVAILABLE``. Fails closed: only an
         approval that is granted and consumed for this exact action lets the call through.
         """
-        timeout = self.guard.approval_timeout_seconds
+        guard = guard or self.guard
+        timeout = guard.approval_timeout_seconds
         started = time.monotonic()
         measured_from = time.perf_counter()
         logger.info(
@@ -305,7 +315,7 @@ class ASGPGateway:
         last_progress = -1.0
         failed_checks = 0
         while True:
-            outcome = await asyncio.to_thread(self.guard.check_approval, decision)
+            outcome = await asyncio.to_thread(guard.check_approval, decision)
             if outcome.status == "unavailable":
                 failed_checks += 1
                 logger.warning(
@@ -315,20 +325,20 @@ class ASGPGateway:
                     self.max_unavailable_polls,
                 )
                 if failed_checks >= self.max_unavailable_polls:  # fail closed: ASGP_UNAVAILABLE
-                    return self.guard.record_approval(decision, outcome, measured_from)
+                    return guard.record_approval(decision, outcome, measured_from)
             elif outcome.status != "pending":
                 logger.info(
                     "Approval %s ended: %s", decision.approval_id, outcome.reason_code or "APPROVED"
                 )
-                return self.guard.record_approval(decision, outcome, measured_from)
+                return guard.record_approval(decision, outcome, measured_from)
             else:
                 failed_checks = 0
             elapsed = time.monotonic() - started
             remaining = timeout - elapsed
             if remaining <= 0:
                 logger.info("Approval %s timed out after %g s", decision.approval_id, timeout)
-                return self.guard.record_approval(
-                    decision, self.guard.approval_denied(APPROVAL_TIMEOUT), measured_from
+                return guard.record_approval(
+                    decision, guard.approval_denied(APPROVAL_TIMEOUT), measured_from
                 )
             if report_progress is not None:
                 # Progress must increase with every notification.
@@ -349,7 +359,9 @@ class ASGPGateway:
         name: str,
         arguments: dict[str, Any] | None,
         report_progress: ReportProgress | None = None,
+        guard: ToolGuard | None = None,
     ) -> types.CallToolResult:
+        guard = guard or self.guard
         route = self.routes.get(name)
         if route is None:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
@@ -357,12 +369,12 @@ class ASGPGateway:
         # is unregistered. Nothing here can let a call skip verification.
         started = time.perf_counter()
         try:
-            decision = await asyncio.to_thread(self.guard.check, name, arguments or {})
+            decision = await asyncio.to_thread(guard.check, name, arguments or {})
         except RunTerminated as error:
             return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
         approval: ApprovalOutcome | None = None
         if decision.outcome is DecisionOutcome.ESCALATE:
-            approval = await self.wait_for_approval(decision, report_progress)
+            approval = await self.wait_for_approval(decision, report_progress, guard)
         _log_governance(name, decision, approval, started)
         if approval is not None and not approval.approved:
             return _error(approval.message)
@@ -385,15 +397,18 @@ class ASGPGateway:
             return _error(f"Upstream tool error: {type(error).__name__}")
         if not self.scan_results:
             return result
-        return await asyncio.to_thread(self._scan, name, result)
+        return await asyncio.to_thread(self._scan, name, result, guard)
 
-    def _scan(self, name: str, result: types.CallToolResult) -> types.CallToolResult:
+    def _scan(
+        self, name: str, result: types.CallToolResult, guard: ToolGuard | None = None
+    ) -> types.CallToolResult:
+        guard = guard or self.guard
         source = f"mcp:{name}"
         content: list[Any] = []
         quarantined = False
         for block in result.content:
             if isinstance(block, types.TextContent):
-                scanned = self.guard.scan_result(block.text, source=source)
+                scanned = guard.scan_result(block.text, source=source)
                 # Clean ingress returns the scanned text unchanged; anything else is a notice.
                 quarantined = quarantined or scanned != block.text[:_SCAN_CHUNK_SIZE]
                 content.append(block.model_copy(update={"text": scanned}))
@@ -406,7 +421,7 @@ class ASGPGateway:
                 )
         update: dict[str, Any] = {"content": content}
         if result.structured_content is not None and (
-            quarantined or not self._structured_clean(result.structured_content, source)
+            quarantined or not self._structured_clean(result.structured_content, source, guard)
         ):
             # Fail closed: the agent never sees structured output that did not scan clean. The
             # result becomes an error so clients do not expect output matching the tool's schema.
@@ -414,8 +429,9 @@ class ASGPGateway:
             update.update(structured_content=None, is_error=True)
         return result.model_copy(update=update)
 
-    def _structured_clean(self, value: Any, source: str) -> bool:
+    def _structured_clean(self, value: Any, source: str, guard: ToolGuard | None = None) -> bool:
         """True only if every key and string in ``value`` was scanned and found clean."""
+        guard = guard or self.guard
         try:
             strings = _structured_strings(value)
             if strings is None:
@@ -424,7 +440,7 @@ class ASGPGateway:
             step = _SCAN_CHUNK_SIZE - _SCAN_OVERLAP
             for start in range(0, len(text), step):
                 chunk = text[start : start + _SCAN_CHUNK_SIZE]
-                if self.guard.scan_result(chunk, source=source) != chunk:
+                if guard.scan_result(chunk, source=source) != chunk:
                     return False
                 if start + _SCAN_CHUNK_SIZE >= len(text):
                     break
@@ -442,8 +458,17 @@ class ASGPGateway:
         ) -> types.CallToolResult:
             if await self.refresh_registered():
                 await _notify_tools_changed(ctx, self._events)
+            guard = self.guard
+            if self.client_guards is not None:
+                resolved = self._client_guard(ctx)
+                if isinstance(resolved, str):  # fail closed: no usable session for this client
+                    return _error(f"{BLOCK_PREFIX}: {resolved}")
+                guard = resolved
             return await self.call_tool(
-                params.name, params.arguments, report_progress=ctx.session.report_progress
+                params.name,
+                params.arguments,
+                report_progress=ctx.session.report_progress,
+                guard=guard,
             )
 
         extra: dict[str, Any] = {}
@@ -456,6 +481,15 @@ class ASGPGateway:
             on_call_tool=on_call_tool,
             **extra,
         )
+
+    def _client_guard(self, ctx: Any) -> ToolGuard | str:
+        """Per-client mode: the guard named by this request's ``X-ASGP-*`` headers."""
+        assert self.client_guards is not None
+        request = getattr(ctx, "request", None)
+        headers = getattr(request, "headers", None)
+        if headers is None:
+            return self.client_guards.resolve(None)
+        return self.client_guards.resolve(dict(headers), headers.get(MCP_SESSION_ID_HEADER))
 
     def build_http_app(
         self,
@@ -501,6 +535,10 @@ class ASGPGateway:
                     await response(scope, receive, send)
                     return
             await session_manager.handle_request(scope, receive, send)
+            if self.client_guards is not None and scope.get("method") == "DELETE":
+                ended = Request(scope).headers.get(MCP_SESSION_ID_HEADER)
+                if ended:  # the client closed its MCP session: release its guard
+                    self.client_guards.release(ended)
 
         return Starlette(
             routes=[_ExactASGIRoute(mount_path, handle_request, {"GET", "POST", "DELETE"})],

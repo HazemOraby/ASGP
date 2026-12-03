@@ -25,6 +25,7 @@ from mcp import Client, StdioServerParameters
 from mcp.server.lowlevel import NotificationOptions
 from mcp.server.stdio import stdio_server
 
+from asgp_gateway.clients import ClientGuards
 from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
 from asgp_gateway.upstream import ManagedUpstream
@@ -65,26 +66,53 @@ def resolve_intent_token_source(config: GatewayConfig) -> IntentTokenSource:
     return source
 
 
-def build_guard(config: GatewayConfig) -> ToolGuard:
+def build_client(config: GatewayConfig) -> ASGPClient:
     agent_key = os.getenv(config.asgp.agent_key_env)
     if not agent_key:
         raise SystemExit(f"Set {config.asgp.agent_key_env} to an ASGP agent API key")
-    client = ASGPClient(
+    return ASGPClient(
         config.asgp.base_url,
         timeout_seconds=config.asgp.timeout_seconds,
         api_key=agent_key,
         max_retries=config.asgp.max_retries,
         max_retry_after_seconds=config.asgp.max_retry_after_seconds,
     )
+
+
+def new_guard(
+    config: GatewayConfig, client: ASGPClient, session_id: str, intent_token: IntentTokenSource
+) -> ToolGuard:
     return ToolGuard(
         client,
-        session_id=config.asgp.resolved_session_id(),
-        intent_token=resolve_intent_token_source(config),
+        session_id=session_id,
+        intent_token=intent_token,
         content_guard=client if config.scan_results else None,
         max_blocks=config.asgp.max_blocks,
         max_unavailable=config.asgp.max_unavailable,
         approval_timeout_seconds=config.asgp.approval_timeout_seconds,
     )
+
+
+def build_guard(config: GatewayConfig) -> ToolGuard:
+    """The one guard every client shares (stdio, and HTTP without ``per_client_sessions``)."""
+    client = build_client(config)
+    return new_guard(
+        config,
+        client,
+        config.asgp.resolved_session_id(),
+        resolve_intent_token_source(config),
+    )
+
+
+def build_client_guards(config: GatewayConfig) -> tuple[ClientGuards, ASGPClient]:
+    """Per-client mode (ASGP-20): one shared ASGP client, one guard per client session."""
+    client = build_client(config)
+    guards = ClientGuards(
+        lambda session_id, token: new_guard(config, client, session_id, token),
+        idle_seconds=config.client_session_idle_seconds,
+        max_sessions=config.max_client_sessions,
+    )
+    return guards, client
 
 
 def registered_tool_names(config: GatewayConfig) -> list[str]:
@@ -130,10 +158,18 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
 
 
 async def serve(config: GatewayConfig) -> None:
-    guard = build_guard(config)
+    client_guards: ClientGuards | None = None
+    guard: ToolGuard | None = None
+    if config.per_client_sessions:
+        if config.transport != "streamable-http":
+            raise SystemExit("per_client_sessions needs transport 'streamable-http'")
+        client_guards, client = build_client_guards(config)
+    else:
+        guard = build_guard(config)
+        client = guard.verifier
     async with AsyncExitStack() as stack:
-        if isinstance(guard.verifier, ASGPClient):
-            stack.callback(guard.verifier.close)
+        if isinstance(client, ASGPClient):
+            stack.callback(client.close)
         upstreams: dict[str, ManagedUpstream] = {}
         for upstream in config.upstreams:
             managed = ManagedUpstream(upstream)
@@ -153,6 +189,7 @@ async def serve(config: GatewayConfig) -> None:
             refresh_seconds=config.tools_refresh_seconds,
             approval_poll_seconds=config.asgp.approval_poll_seconds,
             max_unavailable_polls=config.asgp.approval_max_unavailable_polls,
+            client_guards=client_guards,
         )
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
