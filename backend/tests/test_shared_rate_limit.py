@@ -58,3 +58,46 @@ def test_store_outage_rejects_request_without_running_app() -> None:
     )
     assert messages[0]["status"] == 503
     assert not calls
+
+
+def test_store_outage_while_recording_401_preserves_rejection() -> None:
+    class BrokenRecordingStore:
+        def peek(self, *args, **kwargs):
+            from app.core.ratelimit import RateLimitDecision
+
+            return RateLimitDecision(True, 2, 2, 0)
+
+        def record(self, *args, **kwargs):
+            raise RateLimitStoreUnavailable("offline")
+
+    async def app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 401, "headers": []})
+        await send({"type": "http.response.body", "body": b"unauthorized"})
+
+    middleware = RateLimitMiddleware(
+        app,
+        limiter=BrokenRecordingStore(),
+        api_prefix="/api/v1",
+        verify_limit=2,
+        auth_limit=2,
+        window_seconds=60,
+    )
+    messages = []
+
+    async def receive():
+        return {"type": "http.request", "body": b""}
+
+    async def send(message):
+        messages.append(message)
+
+    anyio.run(
+        middleware,
+        {"type": "http", "method": "POST", "path": "/api/v1/tools", "headers": []},
+        receive,
+        send,
+    )
+    assert [message["type"] for message in messages] == [
+        "http.response.start",
+        "http.response.body",
+    ]
+    assert messages[0]["status"] == 401

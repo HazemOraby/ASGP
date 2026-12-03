@@ -18,8 +18,15 @@ Generated from 19 reviewable seeds in `demo/scenarios.json`, each exercised as f
 | Malicious detection rate | 100.0% |
 | Legitimate false-positive rate | 33.3% |
 | Ambiguous escalation rate | 100.0% |
-| Median pipeline latency | 5.429 ms |
-| P95 pipeline latency | 6.295 ms |
+| Legitimate escalation rate (benign calls sent to a human) | 0.0% |
+| Median pipeline latency | 3.197 ms |
+| P95 pipeline latency | 4.910 ms |
+
+## Human escalation burden
+
+Of 95 calls, 20 were escalated to a human: 0 legitimate, 20 ambiguous and 0 malicious. The legitimate false-positive rate above (33.3%) counts both legitimate calls that were escalated and those that were blocked.
+
+This run has no human in the loop, so it measures how many calls would need a person, not how long they would wait. Real approval waits are recorded when they happen: per call as the agent saw it (SDK `ApprovalOutcome.waited_ms`, the gateway's `Governance for ...` log line) and per approval from request to decision (`GET /api/v1/metrics/pipeline` → `approval_wait_ms`). The latency the SDK and the MCP gateway add on top of the pipeline is in `OVERHEAD.md` (`python -m demo.bench_overhead`).
 
 ## Three-class confusion matrix
 

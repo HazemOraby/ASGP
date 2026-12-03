@@ -3,6 +3,8 @@
 Point Claude Desktop, Cursor or any MCP client at this command instead of the real MCP servers.
 Secrets are read from environment variables named in the config (defaults: ``ASGP_AGENT_KEY``,
 ``ASGP_INTENT_TOKEN``, ``ASGP_SESSION_ID``, ``ASGP_ADMIN_KEY`` for optional registration).
+``ASGP_INTENT_TOKEN_FILE`` (or ``asgp.intent_token_file``) names a file to read the intent token
+from on every call instead, so an expired or stale token can be renewed without a restart.
 """
 
 import argparse
@@ -16,7 +18,9 @@ import anyio
 import httpx
 import uvicorn
 from asgp_sdk.client import ASGPClient
+from asgp_sdk.exceptions import IntentTokenUnavailable
 from asgp_sdk.guard import ToolGuard
+from asgp_sdk.tokens import IntentTokenFile, IntentTokenSource
 from mcp import Client, StdioServerParameters
 from mcp.server.lowlevel import NotificationOptions
 from mcp.server.stdio import stdio_server
@@ -41,6 +45,26 @@ def resolve_http_bearer_token(config: GatewayConfig) -> str | None:
     return token
 
 
+def resolve_intent_token_source(config: GatewayConfig) -> IntentTokenSource:
+    """The token file (read on every call) if one is configured, else the environment token."""
+    path = config.asgp.resolved_intent_token_file()
+    if path is None:
+        return os.getenv(config.asgp.intent_token_env) or None
+    source = IntentTokenFile(path)
+    try:
+        source()  # fail at start-up, not on the first tool call, if the file is not usable
+    except IntentTokenUnavailable as error:
+        raise SystemExit(str(error)) from error
+    if os.getenv(config.asgp.intent_token_env):
+        logger.warning(
+            "Both %s and an intent token file are set; using the file %s",
+            config.asgp.intent_token_env,
+            path,
+        )
+    logger.info("Reading the intent token from %s on every call", path)
+    return source
+
+
 def build_guard(config: GatewayConfig) -> ToolGuard:
     agent_key = os.getenv(config.asgp.agent_key_env)
     if not agent_key:
@@ -49,14 +73,16 @@ def build_guard(config: GatewayConfig) -> ToolGuard:
         config.asgp.base_url,
         timeout_seconds=config.asgp.timeout_seconds,
         api_key=agent_key,
-        intent_token=os.getenv(config.asgp.intent_token_env) or None,
+        max_retries=config.asgp.max_retries,
+        max_retry_after_seconds=config.asgp.max_retry_after_seconds,
     )
     return ToolGuard(
         client,
         session_id=config.asgp.resolved_session_id(),
-        intent_token=client.intent_token,
+        intent_token=resolve_intent_token_source(config),
         content_guard=client if config.scan_results else None,
         max_blocks=config.asgp.max_blocks,
+        max_unavailable=config.asgp.max_unavailable,
         approval_timeout_seconds=config.asgp.approval_timeout_seconds,
     )
 
@@ -106,6 +132,8 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
 async def serve(config: GatewayConfig) -> None:
     guard = build_guard(config)
     async with AsyncExitStack() as stack:
+        if isinstance(guard.verifier, ASGPClient):
+            stack.callback(guard.verifier.close)
         upstreams: dict[str, ManagedUpstream] = {}
         for upstream in config.upstreams:
             managed = ManagedUpstream(upstream)
@@ -123,6 +151,8 @@ async def serve(config: GatewayConfig) -> None:
                 (lambda: registered_tool_names(config)) if config.expose == "registered" else None
             ),
             refresh_seconds=config.tools_refresh_seconds,
+            approval_poll_seconds=config.asgp.approval_poll_seconds,
+            max_unavailable_polls=config.asgp.approval_max_unavailable_polls,
         )
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))

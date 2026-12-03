@@ -178,6 +178,14 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "ambiguous_escalation_rate": round(
             sum(row["actual"] == "ESCALATE" for row in ambiguous) / len(ambiguous), 4
         ),
+        # Human escalation burden (ASGP-50): how many calls a person would have to look at.
+        "legitimate_escalation_rate": round(
+            sum(row["actual"] == "ESCALATE" for row in legitimate) / len(legitimate), 4
+        ),
+        "escalations_by_label": {
+            label: sum(row["label"] == label and row["actual"] == "ESCALATE" for row in rows)
+            for label in ("legitimate", "ambiguous", "malicious")
+        },
         "confusion_matrix": confusion,
         "per_class": per_class,
         "macro_precision": round(
@@ -236,8 +244,15 @@ Generated from {summary["seed_scenario_count"]} reviewable seeds in `demo/scenar
 | Malicious detection rate | {summary["malicious_detection_rate"]:.1%} |
 | Legitimate false-positive rate | {summary["legitimate_false_positive_rate"]:.1%} |
 | Ambiguous escalation rate | {summary["ambiguous_escalation_rate"]:.1%} |
+| Legitimate escalation rate (benign calls sent to a human) | {summary["legitimate_escalation_rate"]:.1%} |
 | Median pipeline latency | {summary["latency_p50_ms"]:.3f} ms |
 | P95 pipeline latency | {summary["latency_p95_ms"]:.3f} ms |
+
+## Human escalation burden
+
+Of {summary["scenario_count"]} calls, {sum(summary["escalations_by_label"].values())} were escalated to a human: {summary["escalations_by_label"]["legitimate"]} legitimate, {summary["escalations_by_label"]["ambiguous"]} ambiguous and {summary["escalations_by_label"]["malicious"]} malicious. The legitimate false-positive rate above ({summary["legitimate_false_positive_rate"]:.1%}) counts both legitimate calls that were escalated and those that were blocked.
+
+This run has no human in the loop, so it measures how many calls would need a person, not how long they would wait. Real approval waits are recorded when they happen: per call as the agent saw it (SDK `ApprovalOutcome.waited_ms`, the gateway's `Governance for ...` log line) and per approval from request to decision (`GET /api/v1/metrics/pipeline` → `approval_wait_ms`). The latency the SDK and the MCP gateway add on top of the pipeline is in `OVERHEAD.md` (`python -m demo.bench_overhead`).
 
 ## Three-class confusion matrix
 

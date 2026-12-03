@@ -65,6 +65,7 @@ except ImportError as error:  # pragma: no cover - optional dependency
     ) from error
 
 from asgp_sdk.contracts import DecisionOutcome
+from asgp_sdk.coverage import CoverageReport, build_report, is_marked, mark
 from asgp_sdk.exceptions import ContentQuarantined
 from asgp_sdk.guard import BLOCK_PREFIX, GuardDecision, RunTerminated, ToolGuard
 
@@ -138,29 +139,36 @@ def asgp_tool_input_guardrail(
                 guard.check, tool_name, arguments, call_id=call_id
             )
         except RunTerminated as error:
-            info = {"tool": tool_name, "reason_codes": ["RUN_TERMINATED"], "error": str(error)}
+            info = {"tool": tool_name, "reason_codes": [error.reason_code], "error": str(error)}
             if raise_on_terminate:
                 return ToolGuardrailFunctionOutput.raise_exception(output_info=info)
             return ToolGuardrailFunctionOutput.reject_content(
-                f"{BLOCK_PREFIX}: RUN_TERMINATED",
+                f"{BLOCK_PREFIX}: {error.reason_code}",
                 output_info=info,
             )
 
         if decision.outcome is DecisionOutcome.ESCALATE:
+            message, reason_codes = decision.message, list(decision.reason_codes)
             if approval_mode == "interrupt":
                 # The run paused and resumed: run only if the ASGP approval is approved, and
                 # consume it exactly once (already consumed by resolve_asgp_approvals, or now).
-                approved = _take_approved_call(guard, call_id) or (
-                    await asyncio.to_thread(guard.poll_approval, decision) == "approved"
-                )
+                approved = _take_approved_call(guard, call_id)
+                if not approved:
+                    approval = await asyncio.to_thread(guard.check_approval, decision)
+                    approved = approval.approved
+                    if approval.status in ("denied", "unavailable"):
+                        message, reason_codes = approval.message, [str(approval.reason_code)]
             else:
-                approved = await asyncio.to_thread(guard.wait_for_approval, decision)
+                approval = await asyncio.to_thread(guard.resolve_approval, decision)
+                approved = approval.approved
+                if not approved:
+                    message, reason_codes = approval.message, [str(approval.reason_code)]
             if not approved:
                 return ToolGuardrailFunctionOutput.reject_content(
-                    decision.message,
+                    message,
                     output_info={
                         "action_id": str(decision.action_id),
-                        "reason_codes": list(decision.reason_codes),
+                        "reason_codes": reason_codes,
                     },
                 )
         elif decision.outcome is not DecisionOutcome.ALLOW:
@@ -179,7 +187,7 @@ def asgp_tool_input_guardrail(
             }
         )
 
-    return guardrail
+    return mark(guardrail)
 
 
 def asgp_tool_output_guardrail(
@@ -324,8 +332,11 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
     For each interruption of a tool wrapped with ``approval_mode="interrupt"``:
 
     - ASGP approved the call -> ``state.approve`` (the approval is consumed now, exactly once);
-    - ASGP rejected it, it expired, or anything fails -> ``state.reject`` (fail closed);
-    - still pending -> left paused and reported in ``pending``.
+    - ASGP rejected it, it expired, it was already used, or its check fails ->
+      ``state.reject`` with the reason (``APPROVAL_REJECTED``, ``APPROVAL_EXPIRED``, ...; fail
+      closed);
+    - still pending, or ASGP could not be reached to check it -> left paused and reported in
+      ``pending`` (call this again later; the call never runs without an ASGP approval).
 
     Never approves calls of other tools (``skipped``). Call ``Runner.run(agent, state)`` after.
     """
@@ -350,8 +361,8 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
             decision = await asyncio.to_thread(
                 guard.check, item.tool_name, arguments, call_id=call_id
             )
-        except RunTerminated:
-            _reject(state, item, f"{BLOCK_PREFIX}: RUN_TERMINATED")
+        except RunTerminated as error:
+            _reject(state, item, f"{BLOCK_PREFIX}: {error.reason_code}")
             rejected.append(label)
             continue
         if decision.outcome is DecisionOutcome.ALLOW:
@@ -362,15 +373,17 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
             _reject(state, item, decision.message)
             rejected.append(label)
             continue
-        poll = await asyncio.to_thread(guard.poll_approval, decision)
-        if poll == "approved":
+        outcome = await asyncio.to_thread(guard.check_approval, decision)
+        if outcome.approved:
             _remember(_APPROVED_CALLS, guard, call_id)
             state.approve(item)
             approved.append(label)
-        elif poll == "pending":
+        elif outcome.status in ("pending", "unavailable"):
+            # Not decided yet, or ASGP could not be asked right now: leave it paused, so a
+            # brief outage does not refuse the call for good. Call this function again later.
             pending.append(label)
         else:
-            _reject(state, item, f"{BLOCK_PREFIX}: APPROVAL_NOT_GRANTED")
+            _reject(state, item, outcome.message)  # the real reason: rejected, expired, ...
             rejected.append(label)
     return ApprovalResolution(
         approved=tuple(approved),
@@ -378,3 +391,67 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
         pending=tuple(pending),
         skipped=tuple(skipped),
     )
+
+
+# --- coverage (ASGP-47) ---------------------------------------------------------------------
+
+
+def check_coverage(agent: Any) -> CoverageReport:
+    """List what ASGP does not guard on an OpenAI Agents SDK ``Agent`` (and its handoffs).
+
+    - ``guarded``: ``FunctionTool``s with an ASGP input guardrail (``guard_function_tool`` /
+      ``guard_tools``).
+    - ``unguarded``: function tools without one, and hosted tools (web search, file search,
+      code interpreter, …), which the provider runs and ASGP never sees.
+    - ``unchecked``: MCP servers attached to the agent: the SDK calls their tools directly. Put
+      ``asgp-gateway`` in front of them instead.
+
+    Advisory: it inspects the configuration, not tool code.
+    """
+    guarded: list[str] = []
+    unguarded: list[str] = []
+    unchecked: list[str] = []
+    notes: list[str] = []
+    seen: set[int] = set()
+    pending = [agent]
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        label = getattr(current, "name", "agent")
+        for tool in getattr(current, "tools", None) or []:
+            name = getattr(tool, "name", type(tool).__name__)
+            if isinstance(tool, FunctionTool):
+                if any(is_marked(item) for item in tool.tool_input_guardrails or []):
+                    guarded.append(name)
+                else:
+                    unguarded.append(name)
+                    notes.append(
+                        f"Tool {name!r} of agent {label!r} has no ASGP input guardrail; wrap it "
+                        "with guard_function_tool or guard_tools."
+                    )
+            else:
+                unguarded.append(name)
+                notes.append(
+                    f"Tool {name!r} of agent {label!r} is a hosted tool ({type(tool).__name__}): "
+                    "the provider runs it and ASGP never sees the call."
+                )
+        for server in getattr(current, "mcp_servers", None) or []:
+            server_name = getattr(server, "name", type(server).__name__)
+            unchecked.append(f"mcp:{server_name}")
+            notes.append(
+                f"MCP server {server_name!r} on agent {label!r}: the SDK calls its tools "
+                "directly. Connect it through asgp-gateway instead."
+            )
+        for handoff in getattr(current, "handoffs", None) or []:
+            target = getattr(handoff, "agent", handoff)
+            if hasattr(target, "tools"):
+                pending.append(target)
+            else:
+                unchecked.append(f"handoff:{getattr(handoff, 'agent_name', handoff)!s}")
+                notes.append(
+                    f"Handoff {getattr(handoff, 'agent_name', handoff)!s} on agent {label!r}: its "
+                    "target agent is built at run time, so its tools could not be checked."
+                )
+    return build_report(guarded, unguarded, unchecked, notes)

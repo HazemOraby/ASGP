@@ -2,13 +2,17 @@
 
 import hashlib
 import json
+import logging
 import math
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Protocol
+
+import anyio
 
 # Idle subjects are dropped every this many limiter operations, bounding memory.
 _SWEEP_INTERVAL = 1024
@@ -159,7 +163,8 @@ class RedisRateLimiter:
     def _evaluate(
         self, bucket: str, subject: str, *, limit: int, window_seconds: int, action: str
     ) -> RateLimitDecision:
-        key = f"asgp:ratelimit:{subject_digest(bucket + ':' + subject)}"
+        # Both script keys must share a Redis Cluster hash slot.
+        key = f"asgp:ratelimit:{{{subject_digest(bucket + ':' + subject)}}}"
         try:
             allowed, used, retry = self._client.eval(
                 _REDIS_WINDOW_SCRIPT,
@@ -272,6 +277,11 @@ class RateLimitMiddleware:
         except Exception:  # fail closed: an auth error never lifts the lockout
             return False
 
+    async def _limit_call(self, method: str, *args: Any, **kwargs: Any) -> Any:
+        """Keep synchronous in-memory and Redis clients off the ASGI event loop."""
+        operation = getattr(self.limiter, method)
+        return await anyio.to_thread.run_sync(partial(operation, *args, **kwargs))
+
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
@@ -292,7 +302,8 @@ class RateLimitMiddleware:
     async def _check(
         self, scope: dict[str, Any], receive: Any, send: Any, client_ip: str, path: str
     ) -> None:
-        auth_check = self.limiter.peek(
+        auth_check = await self._limit_call(
+            "peek",
             "auth_fail",
             client_ip,
             limit=self.auth_limit,
@@ -306,7 +317,8 @@ class RateLimitMiddleware:
         verify_decision: RateLimitDecision | None = None
         if _is_rate_limited_action_path(path, self.api_prefix):
             subject = f"key:{subject_digest(presented)}" if presented else f"ip:{client_ip}"
-            verify_decision = self.limiter.consume(
+            verify_decision = await self._limit_call(
+                "consume",
                 "verify",
                 subject,
                 limit=self.verify_limit,
@@ -319,7 +331,16 @@ class RateLimitMiddleware:
         async def send_wrapper(message: dict[str, Any]) -> None:
             if message["type"] == "http.response.start":
                 if message.get("status") == 401:
-                    self.limiter.record("auth_fail", client_ip, window_seconds=self.window_seconds)
+                    try:
+                        await self._limit_call(
+                            "record", "auth_fail", client_ip, window_seconds=self.window_seconds
+                        )
+                    except RateLimitStoreUnavailable:
+                        # The application has already rejected this request. Preserve its 401
+                        # rather than replacing it with a broken response or second status line.
+                        logging.getLogger(__name__).warning(
+                            "Could not record failed authentication for rate limiting"
+                        )
                 if verify_decision is not None:
                     headers = list(message.get("headers", []))
                     headers.extend(_rate_limit_headers(verify_decision))

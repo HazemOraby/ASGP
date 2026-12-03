@@ -26,7 +26,7 @@ def verify(session_id, token, tool, params):
     return j["outcome"], j["reason_codes"], j["decided_by"], j.get("approval_id")
 
 print("== main scenario: Summarize my last 5 emails")
-d = c.post(f"{A}/intents/drafts", headers=h(AGENT), json={"intent": "Summarize my last 5 emails"})
+d = c.post(f"{A}/intents/drafts", headers=h(AGENT), json={"intent": "Summarize my last 5 emails", "owner": "alice"})
 print("draft", d.status_code, d.json()["drafted_by"], "| allowed", d.json()["allowed_tools"],
       "| forbidden", d.json()["forbidden_tools"], "| approval_required", d.json()["approval_required_tools"])
 print("summary:", d.json()["summary"])
@@ -49,7 +49,7 @@ c.post(f"{A}/tools/register", json={"name": "archive_email", "sensitivity": "med
 print("archive_email              ->", verify(sid, tok, "archive_email", {"id": "1"}))
 
 print("== alt A: Reply to Ahmed")
-d2 = c.post(f"{A}/intents/drafts", headers=h(AGENT), json={
+d2 = c.post(f"{A}/intents/drafts", headers=h(AGENT), json={"owner": "alice",
     "intent": "Reply to Ahmed's email", "allowed_destinations": ["ahmed@example.test"]})
 print("draft | allowed", d2.json()["allowed_tools"], "| forbidden", d2.json()["forbidden_tools"],
       "| approval_required", d2.json()["approval_required_tools"])

@@ -1,7 +1,10 @@
+import math
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
 from app.db.models import (
@@ -38,6 +41,7 @@ from app.domain.tools import (
     preapproval_permitted,
 )
 from app.services.behavior import Activity
+from app.services.intent_tokens import RENEWABLE_TOKEN_CODES
 from app.services.risk import RiskAssessment
 
 
@@ -177,6 +181,7 @@ class DatabaseStore:
                     proposal=self._draft_proposal(draft),
                     drafted_by=draft.drafted_by,
                     created_by=draft.created_by,
+                    owner=draft.owner,
                     created_at=draft.created_at,
                     expires_at=draft.expires_at,
                 )
@@ -264,6 +269,7 @@ class DatabaseStore:
             summary=proposal["summary"],
             drafted_by=record.drafted_by,
             created_by=record.created_by,
+            owner=record.owner,
             created_at=record.created_at,
             expires_at=record.expires_at,
             session_id=UUID(record.session_id) if record.session_id else None,
@@ -817,8 +823,17 @@ class DatabaseStore:
     def pipeline_metrics(self) -> dict[str, object]:
         with self.database.session() as db:
             records = db.scalars(select(DecisionRecord)).all()
+            approvals = db.execute(
+                select(ApprovalRecord.status, ApprovalRecord.created_at, ApprovalRecord.resolved_at)
+            ).all()
+        waits = self._approval_waits(approvals)
         if not records:
-            return {"decision_count": 0, "average_total_latency_ms": 0, "stage_averages_ms": {}}
+            return {
+                "decision_count": 0,
+                "average_total_latency_ms": 0,
+                "stage_averages_ms": {},
+                "approval_wait_ms": waits,
+            }
         stages: dict[str, list[float]] = {}
         for record in records:
             for name, duration in record.stage_timings_ms.items():
@@ -831,6 +846,43 @@ class DatabaseStore:
             "stage_averages_ms": {
                 name: round(sum(values) / len(values), 6) for name, values in stages.items()
             },
+            "approval_wait_ms": waits,
+        }
+
+    @staticmethod
+    def _approval_waits(rows: Sequence[Any]) -> dict[str, object]:
+        """How long escalated calls waited for a human, from request to decision (ASGP-50).
+
+        Aggregate only: counts and percentiles across every approval, no names or sessions.
+        Only approvals a human resolved count toward the percentiles; expired and still-pending
+        ones are counted separately, since they never got a human decision.
+        """
+        waits: list[float] = []
+        counts = {"pending": 0, "expired": 0}
+        for status, created_at, resolved_at in rows:
+            if status in counts:
+                counts[status] += 1
+                continue
+            if resolved_at is None:
+                continue
+            created = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+            resolved = resolved_at if resolved_at.tzinfo else resolved_at.replace(tzinfo=UTC)
+            waits.append(max(0.0, (resolved - created).total_seconds() * 1000))
+        waits.sort()
+
+        def percentile(share: float) -> float | None:
+            if not waits:
+                return None
+            index = max(0, min(len(waits) - 1, math.ceil(share * len(waits)) - 1))
+            return round(waits[index], 3)
+
+        return {
+            "resolved_count": len(waits),
+            "pending_count": counts["pending"],
+            "expired_count": counts["expired"],
+            "median": percentile(0.5),
+            "p95": percentile(0.95),
+            "max": round(waits[-1], 3) if waits else None,
         }
 
     def risk_for_session(self, session_id: UUID) -> list[RiskChange]:
@@ -888,18 +940,19 @@ class DatabaseStore:
             ]
 
     def count_blocks(self, session_id: UUID) -> int:
+        """Blocks that count toward ending the session: every BLOCK except those caused only
+        by an expired or stale intent token (``RENEWABLE_TOKEN_CODES``)."""
         with self.database.session() as db:
-            return int(
-                db.scalar(
-                    select(func.count())
-                    .select_from(DecisionRecord)
-                    .join(ActionRecord, ActionRecord.id == DecisionRecord.action_id)
-                    .where(
-                        ActionRecord.session_id == str(session_id),
-                        DecisionRecord.outcome == DecisionType.BLOCK.value,
-                    )
+            reason_lists = db.scalars(
+                select(DecisionRecord.reason_codes)
+                .join(ActionRecord, ActionRecord.id == DecisionRecord.action_id)
+                .where(
+                    ActionRecord.session_id == str(session_id),
+                    DecisionRecord.outcome == DecisionType.BLOCK.value,
                 )
-                or 0
+            )
+            return sum(
+                1 for codes in reason_lists if not codes or not set(codes) <= RENEWABLE_TOKEN_CODES
             )
 
     def findings_for_session(self, session_id: UUID) -> list[SecurityFinding]:

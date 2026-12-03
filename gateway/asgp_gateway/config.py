@@ -79,10 +79,30 @@ class ASGPConnection(BaseModel):
     agent_key_env: str = "ASGP_AGENT_KEY"
     admin_key_env: str = "ASGP_ADMIN_KEY"
     intent_token_env: str = "ASGP_INTENT_TOKEN"
+    intent_token_file: str | None = None
+    """A file holding the intent token, read again on every call, so the session owner can renew
+    an expired or stale token by replacing the file, without restarting the MCP host. Takes
+    precedence over ``intent_token_env``."""
+    intent_token_file_env: str = "ASGP_INTENT_TOKEN_FILE"
+    """Environment variable naming the token file; overrides ``intent_token_file``."""
     session_id_env: str = "ASGP_SESSION_ID"
     approval_timeout_seconds: float = Field(default=120, gt=0, le=3600)
+    approval_poll_seconds: float = Field(default=2, gt=0, le=60)
+    """How often the gateway checks a pending approval (and sends a progress notification)."""
+    approval_max_unavailable_polls: int = Field(default=5, ge=1, le=100)
+    """Approval checks in a row that may fail because ASGP is unreachable before the wait ends
+    with ``ASGP_UNAVAILABLE``; the wait also ends at ``approval_timeout_seconds``."""
     max_blocks: int = Field(default=5, ge=1)
+    max_unavailable: int = Field(default=10, ge=1)
+    """Consecutive calls ASGP could not verify (outage, rate limit) before the run is stopped."""
     timeout_seconds: float = Field(default=10, gt=0, le=120)
+    max_retries: int = Field(default=2, ge=0, le=10)
+    """Retries for connection errors, ``5xx`` and ``429`` before a call fails closed."""
+    max_retry_after_seconds: float = Field(default=10, ge=0, le=120)
+    """Longest ``Retry-After`` the gateway waits for; a longer one fails the call at once."""
+
+    def resolved_intent_token_file(self) -> str | None:
+        return os.getenv(self.intent_token_file_env) or self.intent_token_file
 
     def resolved_session_id(self) -> str:
         session_id = os.getenv(self.session_id_env) or self.session_id
