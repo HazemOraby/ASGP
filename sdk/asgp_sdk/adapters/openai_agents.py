@@ -205,9 +205,10 @@ def asgp_tool_output_guardrail(
         try:
             scanned = await asyncio.to_thread(guard.scan_result, text, source=f"tool:{tool_name}")
         except ContentQuarantined as error:
+            codes = ", ".join(error.finding_codes) or "CONTENT_QUARANTINED"
             return ToolGuardrailFunctionOutput.reject_content(
-                f"{BLOCK_PREFIX}: {error.code}",
-                output_info={"tool": tool_name, "code": error.code},
+                f"{BLOCK_PREFIX}: {codes}",
+                output_info={"tool": tool_name, "code": codes},
             )
         if scanned.startswith(("[ASGP quarantined", "[ASGP withheld")):
             return ToolGuardrailFunctionOutput.reject_content(

@@ -355,3 +355,27 @@ def test_runner_halts_when_guard_terminates_the_run(tmp_path: Path) -> None:
 
     assert calls == []
     assert guard.terminated
+
+
+def test_output_guardrail_reports_quarantine_codes_from_a_raising_scanner() -> None:
+    """A scanner that raises ContentQuarantined (found by mypy: the guardrail read a missing
+    ``code`` attribute) rejects the output with the finding codes."""
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from asgp_sdk.adapters.openai_agents import asgp_tool_output_guardrail
+    from asgp_sdk.exceptions import ContentQuarantined
+
+    class Raising(ToolGuard):
+        def scan_result(self, text: str, *, source: str) -> str:
+            raise ContentQuarantined(("PROMPT_INJECTION", "EXFILTRATION"))
+
+    guardrail = asgp_tool_output_guardrail(Raising(object(), session_id=uuid4()))
+    data = ToolOutputGuardrailData(
+        context=SimpleNamespace(tool_name="read_email", tool_call_id="c1", tool_arguments="{}"),
+        agent=None,
+        output="anything",
+    )
+    result = anyio.run(guardrail.run, data)
+    assert result.behavior["type"] == "reject_content"
+    assert result.behavior["message"] == "Blocked by ASGP: PROMPT_INJECTION, EXFILTRATION"

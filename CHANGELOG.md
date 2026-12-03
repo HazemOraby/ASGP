@@ -17,12 +17,19 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
   again, `resolve_asgp_approvals` leaves the item pending, and `ToolGuard.check_approval`
   returns status `unavailable`. `ASGPClient.wait_for_approval` tolerates
   `max_unavailable_polls` (default 5) failed lookups in a row.
+- Type hints are checked with mypy in CI (the package ships `py.typed`). Fixed what it found: the
+  OpenAI Agents output guardrail read a missing `code` attribute when a scanner raised
+  `ContentQuarantined`; it now reports the finding codes.
 
 ### asgp-gateway
 
 - The approval wait survives brief ASGP outages: up to `asgp.approval_max_unavailable_polls`
   (default 5) failed checks in a row, reported in the progress message, before it ends with
   `ASGP_UNAVAILABLE`.
+- Type hints are checked with mypy in CI. Fixed what it found: a call to a tool the upstream no
+  longer advertises failed with `TypeError` instead of "unavailable; the call was not sent", and
+  `asgp-gateway register` built its discovery gateway without a guard (it now has one that
+  blocks every call).
 
 ## [0.1.0] - not yet released
 

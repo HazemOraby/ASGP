@@ -43,6 +43,16 @@ jobs:
         if: matrix.python-version == '3.13'
         run: python -m ruff check backend sdk gateway demo tests_support scripts
 
+      - name: Check formatting (SDK and gateway)
+        if: matrix.python-version == '3.13'
+        run: python -m ruff format --check sdk gateway
+
+      - name: Type-check the SDK and gateway (mypy)
+        if: matrix.python-version == '3.13'
+        run: |
+          python -m mypy --config-file sdk/pyproject.toml sdk/asgp_sdk
+          python -m mypy --config-file gateway/pyproject.toml gateway/asgp_gateway
+
   postgres:
     name: Backend on PostgreSQL
     runs-on: ubuntu-latest

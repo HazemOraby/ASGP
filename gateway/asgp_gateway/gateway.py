@@ -35,7 +35,7 @@ import math
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import mcp_types as types
 from asgp_sdk.contracts import DecisionOutcome
@@ -54,6 +54,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Match
+from starlette.types import Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -74,18 +75,18 @@ class _ExactASGIRoute(BaseRoute):
         self.app = app
         self.methods = methods
 
-    def matches(self, scope: dict[str, Any]) -> tuple[Match, dict[str, Any]]:
+    def matches(self, scope: Scope) -> tuple[Match, dict[str, Any]]:
         if scope.get("path") != self.path:
             return Match.NONE, {}
         if scope.get("method") not in self.methods:
             return Match.PARTIAL, {}
         return Match.FULL, {"endpoint": self.app}
 
-    async def handle(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+    async def handle(self, scope: Scope, receive: Receive, send: Send) -> None:
         await self.app(scope, receive, send)
 
 
-class UpstreamClient:
+class UpstreamClient(Protocol):
     """What the gateway needs from an upstream connection (``mcp.Client`` satisfies it)."""
 
     async def list_tools(self) -> types.ListToolsResult: ...  # pragma: no cover

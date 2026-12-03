@@ -12,12 +12,14 @@ import logging
 import os
 import sys
 from contextlib import AsyncExitStack
-from typing import Any
+from typing import Any, NoReturn
+from uuid import UUID
 
 import anyio
 import httpx
 import uvicorn
 from asgp_sdk.client import ASGPClient
+from asgp_sdk.contracts import ActionRequest
 from asgp_sdk.exceptions import IntentTokenUnavailable
 from asgp_sdk.guard import ToolGuard
 from asgp_sdk.tokens import IntentTokenFile, IntentTokenSource
@@ -182,6 +184,16 @@ async def serve(config: GatewayConfig) -> None:
         await server.run(read_stream, write_stream, options)
 
 
+class _DiscoveryOnly:
+    """Verifier for ``asgp-gateway register``, which only discovers tools and calls none.
+
+    Any call made through it would be refused, so ``ToolGuard`` blocks it (fail closed).
+    """
+
+    def verify(self, request: ActionRequest) -> NoReturn:
+        raise RuntimeError("asgp-gateway register does not call tools")
+
+
 async def register(config: GatewayConfig) -> list[str]:
     """Discover and register configured tools without creating an agent session."""
     if not os.getenv(config.asgp.admin_key_env):
@@ -197,7 +209,8 @@ async def register(config: GatewayConfig) -> list[str]:
                     env={**os.environ, **upstream.env} if upstream.env else None,
                 )
             upstreams[upstream.name] = await stack.enter_async_context(Client(target))
-        gateway = ASGPGateway(None, upstreams, scan_results=config.scan_results)
+        discovery_only = ToolGuard(_DiscoveryOnly(), session_id=UUID(int=0))
+        gateway = ASGPGateway(discovery_only, upstreams, scan_results=config.scan_results)
         await gateway.discover()
         return register_tools(config, gateway)
 

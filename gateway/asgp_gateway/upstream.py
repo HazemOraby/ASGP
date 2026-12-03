@@ -28,8 +28,15 @@ def _transport_failed(error: Exception) -> bool:
         return error.code == -32000 and error.message == "Connection closed"
     return isinstance(
         error,
-        (anyio.BrokenResourceError, anyio.ClosedResourceError, anyio.EndOfStream,
-         httpx2.TransportError, ConnectionError, OSError, EOFError),
+        (
+            anyio.BrokenResourceError,
+            anyio.ClosedResourceError,
+            anyio.EndOfStream,
+            httpx2.TransportError,
+            ConnectionError,
+            OSError,
+            EOFError,
+        ),
     )
 
 
@@ -67,9 +74,7 @@ class ManagedUpstream:
                 ),
                 timeout=self.config.timeout_seconds,
             )
-            tools = await asyncio.wait_for(
-                client.list_tools(), timeout=self.config.timeout_seconds
-            )
+            tools = await asyncio.wait_for(client.list_tools(), timeout=self.config.timeout_seconds)
         except BaseException:
             await stack.aclose()
             raise
@@ -139,7 +144,8 @@ class ManagedUpstream:
         client = self._client
         assert client is not None
         if self._tools is None or name not in {tool.name for tool in self._tools.tools}:
-            raise UpstreamUnavailable(f"Tool {name} is no longer advertised by {self.config.name}")
+            logger.warning("Tool %s is no longer advertised by %s", name, self.config.name)
+            raise UpstreamUnavailable()
         try:
             return await asyncio.wait_for(
                 client.call_tool(

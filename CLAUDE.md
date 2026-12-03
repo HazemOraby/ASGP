@@ -23,6 +23,9 @@ ASGP (Agent Security Governance Platform) is a graduation project: middleware th
 python -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
 python -m pytest -q                 # all tests (backend, sdk, gateway)
 ruff check .                        # lint
+ruff format --check sdk gateway     # formatting (CI checks the SDK and gateway)
+mypy --config-file sdk/pyproject.toml sdk/asgp_sdk               # types (both packages ship py.typed)
+mypy --config-file gateway/pyproject.toml gateway/asgp_gateway
 python -m demo.evaluate             # regenerate evaluation/latest/*
 ```
 
