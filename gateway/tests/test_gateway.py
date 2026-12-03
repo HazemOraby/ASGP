@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from functools import partial
 from pathlib import Path
 
 import anyio
@@ -145,7 +146,7 @@ def test_gateway_forwards_allowed_blocks_others_and_quarantines_results(tmp_path
 APPROVAL_IN_PROGRESS = re.compile(r"approval ([0-9a-f-]{36})\)$")
 
 
-async def escalate_with_progress(client, guard, upstream, resolution, mode="auto"):
+async def escalate_with_progress(client, guard, upstream, resolution, mode="auto", **options):
     """Call send_email (ESCALATE) from a real MCP client session that asks for progress.
 
     On the first progress notification the "human" resolves the approval through the API, as
@@ -160,7 +161,7 @@ async def escalate_with_progress(client, guard, upstream, resolution, mode="auto
             await anyio.to_thread.run_sync(resolve, client, approval_id, resolution)
 
     async with Client(upstream.server) as up:
-        gw = ASGPGateway(guard, {"mail": up}, approval_poll_seconds=0.05)
+        gw = ASGPGateway(guard, {"mail": up}, approval_poll_seconds=0.05, **options)
         await gw.discover()
         async with Client(gw.build_server(), mode=mode) as agent:
             result = await agent.call_tool(
@@ -245,6 +246,60 @@ def test_gateway_progress_failures_never_change_the_decision(tmp_path: Path) -> 
     assert outcome.reason_code == "APPROVAL_TIMEOUT" and not outcome.approved
 
 
+UNREACHABLE_NOTE = "(ASGP is unreachable right now, still waiting)"
+
+
+def test_gateway_keeps_waiting_through_brief_asgp_outages(tmp_path: Path) -> None:
+    upstream = Upstream()
+    with gateway(tmp_path) as client:
+        api = InProcessClient(client)
+        guard = ToolGuard(api, session_id=setup_session(client))
+        api.unreachable_lookups = 2  # the first two approval checks fail
+        result, progress = anyio.run(escalate_with_progress, client, guard, upstream, "approved")
+
+    assert not result.is_error and upstream.calls == ["send_email"]  # ran once approved
+    # One progress notification per failed check, each telling the client why it still waits.
+    assert len(progress) == 2 and all(UNREACHABLE_NOTE in message for _, _, message in progress)
+
+
+def test_gateway_ends_the_wait_after_too_many_failed_checks(tmp_path: Path) -> None:
+    upstream = Upstream()
+    with gateway(tmp_path) as client:
+        api = InProcessClient(client)
+        guard = ToolGuard(api, session_id=setup_session(client))
+        api.unreachable_lookups = 1000  # ASGP stays unreachable
+        result, progress = anyio.run(
+            partial(escalate_with_progress, max_unavailable_polls=3),
+            client,
+            guard,
+            upstream,
+            "approved",
+        )
+
+    assert result.is_error and upstream.calls == []  # even the human's approval cannot be used
+    assert text(result).startswith("Blocked by ASGP: ASGP_UNAVAILABLE. ASGP could not be reached")
+    assert len(progress) == 2  # two failed checks reported, the third ended the wait
+
+
+def test_gateway_outage_until_the_timeout_ends_with_approval_timeout(tmp_path: Path) -> None:
+    upstream = Upstream()
+    with gateway(tmp_path) as client:
+        api = InProcessClient(client)
+        guard = ToolGuard(api, session_id=setup_session(client), approval_timeout_seconds=0.3)
+        api.unreachable_lookups = 1000
+        result, progress = anyio.run(
+            partial(escalate_with_progress, max_unavailable_polls=100),
+            client,
+            guard,
+            upstream,
+            None,
+        )
+
+    assert result.is_error and upstream.calls == []
+    assert text(result).startswith("Blocked by ASGP: APPROVAL_TIMEOUT.")
+    assert progress and all(UNREACHABLE_NOTE in message for _, _, message in progress)
+
+
 def test_gateway_fails_closed_and_terminates_runs(tmp_path: Path) -> None:
     class Down:
         def verify(self, request):
@@ -317,6 +372,11 @@ def test_config_passes_retry_and_outage_limits_to_the_guard(monkeypatch) -> None
     guard.verifier.close()
     defaults = GatewayConfig.model_validate({"upstreams": [{"name": "m", "url": "http://u"}]})
     assert defaults.asgp.max_unavailable == 10 and defaults.asgp.max_retries == 2
+    assert defaults.asgp.approval_max_unavailable_polls == 5
+    with pytest.raises(ValueError):
+        GatewayConfig.model_validate(
+            {"asgp": {"approval_max_unavailable_polls": 0}, "upstreams": defaults.upstreams}
+        )
 
 
 def test_gateway_prefixes_clashing_tool_names(tmp_path: Path) -> None:

@@ -205,6 +205,7 @@ class ASGPGateway:
         refresh_seconds: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
         approval_poll_seconds: float = 2.0,
+        max_unavailable_polls: int = 5,
     ) -> None:
         self.guard = guard
         self.upstreams = dict(upstreams)
@@ -214,6 +215,9 @@ class ASGPGateway:
         self.registered_tools = registered_tools
         self.refresh_seconds = refresh_seconds
         self.approval_poll_seconds = approval_poll_seconds
+        self.max_unavailable_polls = max_unavailable_polls
+        """Approval checks in a row that may fail because ASGP is unreachable before the wait
+        ends with ``ASGP_UNAVAILABLE`` (the wait also ends at the approval timeout)."""
         self._clock = clock
         self._registered: frozenset[str] = frozenset()  # nothing known yet: advertise nothing
         self._fetched_at = -math.inf
@@ -283,8 +287,10 @@ class ASGPGateway:
         """Poll ASGP until the human decides or ``guard.approval_timeout_seconds`` runs out.
 
         Between polls a progress notification (seconds waited out of the timeout) tells the
-        client that the call is alive and waiting for a human. Fails closed: only an approval
-        that is granted and consumed for this exact action lets the call through.
+        client that the call is alive and waiting for a human. A check that fails because ASGP
+        is unreachable does not end the wait: up to ``max_unavailable_polls`` such checks in a
+        row are tolerated, then the wait ends with ``ASGP_UNAVAILABLE``. Fails closed: only an
+        approval that is granted and consumed for this exact action lets the call through.
         """
         timeout = self.guard.approval_timeout_seconds
         started = time.monotonic()
@@ -297,13 +303,26 @@ class ASGPGateway:
             decision.action_id,
         )
         last_progress = -1.0
+        failed_checks = 0
         while True:
             outcome = await asyncio.to_thread(self.guard.check_approval, decision)
-            if outcome.status != "pending":
+            if outcome.status == "unavailable":
+                failed_checks += 1
+                logger.warning(
+                    "Approval %s: ASGP unreachable (%d of %d checks in a row)",
+                    decision.approval_id,
+                    failed_checks,
+                    self.max_unavailable_polls,
+                )
+                if failed_checks >= self.max_unavailable_polls:  # fail closed: ASGP_UNAVAILABLE
+                    return self.guard.record_approval(decision, outcome, measured_from)
+            elif outcome.status != "pending":
                 logger.info(
                     "Approval %s ended: %s", decision.approval_id, outcome.reason_code or "APPROVED"
                 )
                 return self.guard.record_approval(decision, outcome, measured_from)
+            else:
+                failed_checks = 0
             elapsed = time.monotonic() - started
             remaining = timeout - elapsed
             if remaining <= 0:
@@ -314,8 +333,9 @@ class ASGPGateway:
             if report_progress is not None:
                 # Progress must increase with every notification.
                 last_progress = max(round(elapsed, 1), last_progress + 0.1)
+                note = " (ASGP is unreachable right now, still waiting)" if failed_checks else ""
                 message = (
-                    f"Waiting for human approval in the ASGP dashboard "
+                    f"Waiting for human approval in the ASGP dashboard{note} "
                     f"({math.ceil(remaining)} s left, approval {decision.approval_id})"
                 )
                 try:

@@ -46,6 +46,7 @@ from asgp_sdk.exceptions import (
     VerificationUnavailable,
 )
 from asgp_sdk.signing import ActionSigner
+from asgp_sdk.tokens import IntentTokenSource, resolve_intent_token
 
 Body = dict[str, Any] | Callable[[], dict[str, Any]] | None
 
@@ -87,7 +88,7 @@ class ASGPClient:
         signer: ActionSigner | None = None,
         intent_anchor_hash: str | None = None,
         api_key: str | None = None,
-        intent_token: str | None = None,
+        intent_token: IntentTokenSource = None,
         max_retries: int = 2,
         backoff_seconds: float = 0.25,
         max_backoff_seconds: float = 2.0,
@@ -103,6 +104,7 @@ class ASGPClient:
         self.intent_anchor_hash = intent_anchor_hash
         self.api_key = api_key
         self.intent_token = intent_token
+        """A fixed token, or a provider called before every ``verify`` (``IntentTokenFile``)."""
         self.max_retries = max_retries
         self.backoff_seconds = backoff_seconds
         self.max_backoff_seconds = max_backoff_seconds
@@ -175,8 +177,10 @@ class ASGPClient:
     # --- API --------------------------------------------------------------------------
 
     def verify(self, request: ActionRequest) -> VerificationResult:
-        if self.intent_token is not None and request.intent_token is None:
-            request = request.model_copy(update={"intent_token": self.intent_token})
+        if request.intent_token is None:
+            token = resolve_intent_token(self.intent_token)  # IntentTokenUnavailable propagates
+            if token is not None:
+                request = request.model_copy(update={"intent_token": token})
         if self.signer is not None and self.intent_anchor_hash is None:
             raise VerificationUnavailable("Signed client requires an intent anchor hash")
 
@@ -231,10 +235,29 @@ class ASGPClient:
         *,
         max_wait_seconds: float = 300,
         poll_interval_seconds: float = 1,
+        max_unavailable_polls: int = 5,
     ) -> None:
+        """Wait for a human to resolve the approval; consume it if approved.
+
+        A lookup that fails because ASGP is unreachable (after this client's own retries) does
+        not end the wait: up to ``max_unavailable_polls`` such lookups in a row are tolerated
+        while ``max_wait_seconds`` lasts, then the last error is raised (fail closed). A refused
+        lookup (``4xx``) and a failed consumption end the wait at once.
+        """
         deadline = time.monotonic() + max_wait_seconds
+        failed_lookups = 0
         while time.monotonic() < deadline:
-            approval = self.get_approval(approval_id)
+            try:
+                approval = self.get_approval(approval_id)
+            except RequestRejected:
+                raise
+            except VerificationUnavailable:
+                failed_lookups += 1
+                if failed_lookups >= max_unavailable_polls:
+                    raise
+                self._sleep(poll_interval_seconds)
+                continue
+            failed_lookups = 0
             if approval.action_id != action_id:
                 raise VerificationUnavailable("Approval action binding mismatch")
             if approval.status is ApprovalState.APPROVED:

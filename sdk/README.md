@@ -11,6 +11,50 @@ pip install "asgp-wheels/asgp_sdk-0.1.0-py3-none-any.whl[langchain]"   # extras:
 
 From a checkout, for development: `pip install -e ./sdk`. The package ships `py.typed`.
 
+## Human approval in interrupt mode
+
+LangGraph (`ASGPMiddleware(guard, approval_mode="interrupt")`) and the OpenAI Agents SDK
+(`guard_tools(..., approval_mode="interrupt")` with `resolve_asgp_approvals`) pause the run on
+ESCALATE and check the ASGP approval when the run resumes:
+
+| ASGP says | LangGraph | OpenAI Agents (`resolve_asgp_approvals`) |
+|---|---|---|
+| approved | the tool runs once | `approved`; the tool runs once on `Runner.run` |
+| still pending | pauses again | left in `pending` |
+| unreachable (outage) | pauses again | left in `pending`; call it again later |
+| rejected / expired / already used | the model gets `Blocked by ASGP: APPROVAL_REJECTED` / `APPROVAL_EXPIRED` / `APPROVAL_CONSUMED` with what to do next | rejected with that same message |
+
+The call never runs without an approval that ASGP granted and consumed for this exact action.
+`ToolGuard.check_approval` reports an unreachable ASGP as status `unavailable` (reason
+`ASGP_UNAVAILABLE`), separate from a final `denied`. In wait mode, `ASGPClient.wait_for_approval`
+tolerates up to `max_unavailable_polls` (default 5) failed lookups in a row before it fails
+closed; a refused (`4xx`) lookup ends the wait at once.
+## Intent tokens: expiry and renewal
+
+`ToolGuard` and `ASGPClient` take the intent token as a fixed string or as a *provider*: any
+callable that returns the current token, called before every verification. `IntentTokenFile`
+reads it from a file each time:
+
+```python
+from asgp_sdk import ASGPClient, IntentTokenFile, ToolGuard
+
+guard = ToolGuard(
+    ASGPClient("http://127.0.0.1:8000", api_key=agent_key),
+    session_id=session_id,
+    intent_token=IntentTokenFile("/run/asgp/intent-token"),  # or a str, or any callable
+)
+```
+
+A token expires after `ASGP_INTENT_TOKEN_TTL_SECONDS` (default 3600) and goes stale when the user
+changes the session's intent. ASGP then blocks every call with `INTENT_TOKEN_EXPIRED` or
+`INTENT_TOKEN_STALE`. The model gets a message telling the user that the session owner must
+issue a new token (`POST /api/v1/intents/sessions/{id}/token`, owner only). These blocks
+(`decision.needs_new_token`) are not counted toward `max_blocks`, not cached per call ID, do not
+raise session risk and do not end the session. As soon as the provider returns the new token
+(for example, the owner replaced the file atomically), the next call goes through. A provider that
+fails or returns nothing usable blocks the call with `INTENT_TOKEN_UNAVAILABLE` before anything is
+sent. Every other token failure (forged, malformed, another session's token) is a normal block.
+
 ## Claude Agent SDK
 
 The Claude Agent SDK adapter offers a `can_use_tool` callback and a `PreToolUse` hook to
