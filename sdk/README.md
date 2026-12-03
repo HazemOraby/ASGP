@@ -83,6 +83,45 @@ callback failures do not silently pass the result through.
 
 As with all adapters, only tools routed through this integration are protected.
 
+## Checking for bypass and for a usable intent before a run
+
+An adapter protects only the calls that pass through it. Two advisory checks help you notice
+when that isn't the case. They reduce the bypass risk; they don't remove it.
+
+**`check_coverage`**, one per adapter, reads an agent's configuration and lists what ASGP does
+not see:
+
+```python
+from asgp_sdk.adapters import langchain, openai_agents, claude_agent
+
+langchain.check_coverage(agent, trusted_nodes=("agent",)).warn()  # compiled graph / create_agent
+openai_agents.check_coverage(agent).warn()                        # Agent and its handoffs
+claude_agent.check_coverage(options).warn()                       # ClaudeAgentOptions
+```
+
+- `unguarded`: tools whose calls never reach ASGP. These include tools without the ASGP
+  wrapper and hosted tools. For Claude, they also include tools in `allowed_tools` when only the
+  `can_use_tool` callback is set, because auto-approved tools never ask the callback.
+- `unchecked`: places that may call tools without ASGP and that the check cannot see into.
+  These are custom LangGraph nodes and MCP servers attached to an OpenAI agent (put
+  `asgp-gateway` in front of those).
+
+`report.ok` means nothing was found. It does not prove that there is no bypass: the check
+reads configuration, not code.
+
+**The start-of-run intent check** catches an unusable intent token before the model starts
+planning, instead of one blocked call at a time:
+
+```python
+ASGPMiddleware(guard, require_intent=True, intent_public_key=public_key)  # LangChain: before_agent
+guard.require_intent(public_key)  # other adapters: call it before Runner.run / query()
+```
+
+It raises `RunTerminated` with `INTENT_TOKEN_MISSING`, `INTENT_TOKEN_MALFORMED`,
+`INTENT_TOKEN_INVALID_SIGNATURE` (only when the public key from `GET /intents/public-key` is
+given), `INTENT_TOKEN_SESSION_MISMATCH` or `INTENT_TOKEN_EXPIRED`. It runs locally and only
+reads the token. A revoked session or a changed intent is still caught by the backend on
+the first call.
 ## Measuring what ASGP costs the agent
 
 Every `GuardDecision` carries `client_latency_ms` (what the agent waited: signing, HTTP and

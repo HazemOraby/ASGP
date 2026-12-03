@@ -10,6 +10,7 @@ from asgp_sdk.contracts import (
     SecurityFindingResult,
     VerificationResult,
 )
+from asgp_sdk.coverage import CoverageReport
 from asgp_sdk.exceptions import (
     ActionBlocked,
     ApprovalRequired,
@@ -19,7 +20,7 @@ from asgp_sdk.exceptions import (
     RequestRejected,
     VerificationUnavailable,
 )
-from asgp_sdk.guard import GuardDecision, RunTerminated, ToolGuard
+from asgp_sdk.guard import GuardDecision, IntentCheck, RunTerminated, ToolGuard
 from asgp_sdk.signing import ActionSigner, Ed25519KeyPair
 from asgp_sdk.tokens import IntentTokenFile, IntentTokenProvider, IntentTokenSource
 from asgp_sdk.tools import guard_content, protect_tool
@@ -37,9 +38,11 @@ __all__ = [
     "ContentIngressRequest",
     "ContentIngressResult",
     "ContentQuarantined",
+    "CoverageReport",
     "DecisionOutcome",
     "Ed25519KeyPair",
     "GuardDecision",
+    "IntentCheck",
     "IntentTokenFile",
     "IntentTokenProvider",
     "IntentTokenSource",

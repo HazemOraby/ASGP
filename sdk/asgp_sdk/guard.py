@@ -30,6 +30,8 @@ enforces the rules adapters must not break:
   them; a failing hook is logged and never changes a decision.
 """
 
+import base64
+import binascii
 import json
 import logging
 import threading
@@ -107,6 +109,49 @@ class ApprovalOutcome:
         """``Blocked by ASGP: <code>``, followed by what happened and what to do next."""
         text = f"{BLOCK_PREFIX}: {self.reason_code or 'APPROVAL_PENDING'}"
         return f"{text}. {self.detail}" if self.detail else text
+
+
+INTENT_TOKEN_CODES = (
+    "INTENT_TOKEN_MISSING",
+    "INTENT_TOKEN_UNAVAILABLE",
+    "INTENT_TOKEN_MALFORMED",
+    "INTENT_TOKEN_INVALID_SIGNATURE",
+    "INTENT_TOKEN_SESSION_MISMATCH",
+    "INTENT_TOKEN_EXPIRED",
+)
+"""Reason codes of ``ToolGuard.check_intent``; the same codes the backend uses per call."""
+
+
+@dataclass(frozen=True)
+class IntentCheck:
+    """Whether the guard holds a usable intent token, checked locally before a run starts."""
+
+    valid: bool
+    reason_code: str
+    """``INTENT_TOKEN_VALID`` or one of ``INTENT_TOKEN_CODES``."""
+    signature_checked: bool = False
+    expires_at: int | None = None
+    """Unix time the token expires (from its payload), when it could be read."""
+
+    @property
+    def message(self) -> str:
+        explain = {
+            "INTENT_TOKEN_MISSING": "no intent token: a human must confirm the intent first",
+            "INTENT_TOKEN_UNAVAILABLE": "the intent token could not be read (file or provider)",
+            "INTENT_TOKEN_MALFORMED": "the intent token cannot be read",
+            "INTENT_TOKEN_INVALID_SIGNATURE": "the intent token was not signed by this ASGP",
+            "INTENT_TOKEN_SESSION_MISMATCH": "the intent token belongs to another session",
+            "INTENT_TOKEN_EXPIRED": "the intent token has expired: request a new one",
+        }
+        return (
+            f"{BLOCK_PREFIX}: {self.reason_code}. "
+            f"{explain.get(self.reason_code, 'the intent token is not usable')}; "
+            "the run did not start."
+        )
+
+
+def _b64url(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
 class RunTerminated(ASGPError):
@@ -228,6 +273,65 @@ class ToolGuard:
                 "row could not be verified (none of them ran)",
                 RUN_TERMINATED_UNAVAILABLE,
             )
+
+    # --- start of a run ---------------------------------------------------------------------
+
+    def check_intent(
+        self, public_key: str | None = None, *, now: float | None = None
+    ) -> IntentCheck:
+        """Check, without calling ASGP, that the intent token can authorize calls (ASGP-47).
+
+        Catches a missing, unreadable, expired or other-session token before the model starts,
+        instead of one blocked call at a time. With ``public_key`` (base64, from
+        ``GET /intents/public-key``) the Ed25519 signature is verified as well. The backend still
+        checks every call, including whether the token matches the session's current intent.
+        """
+        try:
+            token = resolve_intent_token(self.intent_token)  # a fixed token or a provider
+        except IntentTokenUnavailable:
+            return IntentCheck(False, INTENT_TOKEN_UNAVAILABLE)
+        if not token:
+            return IntentCheck(False, "INTENT_TOKEN_MISSING")
+        parts = token.split(".")
+        if len(parts) != 3 or parts[0] != "v1":
+            return IntentCheck(False, "INTENT_TOKEN_MALFORMED")
+        try:
+            body, signature = _b64url(parts[1]), _b64url(parts[2])
+            payload = json.loads(body)
+        except (binascii.Error, ValueError):
+            return IntentCheck(False, "INTENT_TOKEN_MALFORMED")
+        if not isinstance(payload, dict):
+            return IntentCheck(False, "INTENT_TOKEN_MALFORMED")
+        expires = payload.get("exp")
+        expires_at = expires if isinstance(expires, int) else None
+        checked = False
+        if public_key is not None:
+            from cryptography.exceptions import InvalidSignature
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+            try:
+                key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key))
+                key.verify(signature, b"v1." + body)
+            except (InvalidSignature, ValueError, binascii.Error):
+                return IntentCheck(False, "INTENT_TOKEN_INVALID_SIGNATURE", False, expires_at)
+            checked = True
+        if payload.get("sid") != str(self.session_id):
+            return IntentCheck(False, "INTENT_TOKEN_SESSION_MISMATCH", checked, expires_at)
+        current = time.time() if now is None else now
+        if expires_at is None or expires_at <= int(current):
+            return IntentCheck(False, "INTENT_TOKEN_EXPIRED", checked, expires_at)
+        return IntentCheck(True, "INTENT_TOKEN_VALID", checked, expires_at)
+
+    def require_intent(self, public_key: str | None = None) -> IntentCheck:
+        """``check_intent``, raising ``RunTerminated`` (with the reason code) if not usable.
+
+        Call it before starting an agent run; the LangChain middleware does this for you with
+        ``require_intent=True``.
+        """
+        result = self.check_intent(public_key)
+        if not result.valid:
+            raise RunTerminated(result.message, result.reason_code)
+        return result
 
     def check(
         self, tool_name: str, arguments: Mapping[str, Any] | None, *, call_id: str | None = None

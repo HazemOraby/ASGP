@@ -65,6 +65,7 @@ except ImportError as error:  # pragma: no cover - optional dependency
     ) from error
 
 from asgp_sdk.contracts import DecisionOutcome
+from asgp_sdk.coverage import CoverageReport, build_report, is_marked, mark
 from asgp_sdk.exceptions import ContentQuarantined
 from asgp_sdk.guard import BLOCK_PREFIX, GuardDecision, RunTerminated, ToolGuard
 
@@ -186,7 +187,7 @@ def asgp_tool_input_guardrail(
             }
         )
 
-    return guardrail
+    return mark(guardrail)
 
 
 def asgp_tool_output_guardrail(
@@ -390,3 +391,67 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
         pending=tuple(pending),
         skipped=tuple(skipped),
     )
+
+
+# --- coverage (ASGP-47) ---------------------------------------------------------------------
+
+
+def check_coverage(agent: Any) -> CoverageReport:
+    """List what ASGP does not guard on an OpenAI Agents SDK ``Agent`` (and its handoffs).
+
+    - ``guarded``: ``FunctionTool``s with an ASGP input guardrail (``guard_function_tool`` /
+      ``guard_tools``).
+    - ``unguarded``: function tools without one, and hosted tools (web search, file search,
+      code interpreter, …), which the provider runs and ASGP never sees.
+    - ``unchecked``: MCP servers attached to the agent: the SDK calls their tools directly. Put
+      ``asgp-gateway`` in front of them instead.
+
+    Advisory: it inspects the configuration, not tool code.
+    """
+    guarded: list[str] = []
+    unguarded: list[str] = []
+    unchecked: list[str] = []
+    notes: list[str] = []
+    seen: set[int] = set()
+    pending = [agent]
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        label = getattr(current, "name", "agent")
+        for tool in getattr(current, "tools", None) or []:
+            name = getattr(tool, "name", type(tool).__name__)
+            if isinstance(tool, FunctionTool):
+                if any(is_marked(item) for item in tool.tool_input_guardrails or []):
+                    guarded.append(name)
+                else:
+                    unguarded.append(name)
+                    notes.append(
+                        f"Tool {name!r} of agent {label!r} has no ASGP input guardrail; wrap it "
+                        "with guard_function_tool or guard_tools."
+                    )
+            else:
+                unguarded.append(name)
+                notes.append(
+                    f"Tool {name!r} of agent {label!r} is a hosted tool ({type(tool).__name__}): "
+                    "the provider runs it and ASGP never sees the call."
+                )
+        for server in getattr(current, "mcp_servers", None) or []:
+            server_name = getattr(server, "name", type(server).__name__)
+            unchecked.append(f"mcp:{server_name}")
+            notes.append(
+                f"MCP server {server_name!r} on agent {label!r}: the SDK calls its tools "
+                "directly. Connect it through asgp-gateway instead."
+            )
+        for handoff in getattr(current, "handoffs", None) or []:
+            target = getattr(handoff, "agent", handoff)
+            if hasattr(target, "tools"):
+                pending.append(target)
+            else:
+                unchecked.append(f"handoff:{getattr(handoff, 'agent_name', handoff)!s}")
+                notes.append(
+                    f"Handoff {getattr(handoff, 'agent_name', handoff)!s} on agent {label!r}: its "
+                    "target agent is built at run time, so its tools could not be checked."
+                )
+    return build_report(guarded, unguarded, unchecked, notes)
