@@ -14,6 +14,7 @@ enforces the rules adapters must not break:
 """
 
 import json
+import logging
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -29,10 +30,37 @@ from asgp_sdk.contracts import (
     ContentIngressRequest,
     DecisionOutcome,
 )
-from asgp_sdk.exceptions import ASGPError
+from asgp_sdk.exceptions import ActionBlocked, ApprovalTimeout, ASGPError
+
+logger = logging.getLogger("asgp_sdk")
 
 BLOCK_PREFIX = "Blocked by ASGP"
 ApprovalPoll = Literal["approved", "rejected", "pending"]
+
+APPROVAL_TIMEOUT = "APPROVAL_TIMEOUT"
+APPROVAL_REJECTED = "APPROVAL_REJECTED"
+APPROVAL_EXPIRED = "APPROVAL_EXPIRED"
+
+
+@dataclass(frozen=True)
+class ApprovalOutcome:
+    """How the human approval of an escalated call ended (or that it is still pending)."""
+
+    status: Literal["approved", "pending", "denied"]
+    reason_code: str | None = None
+    """Why it was denied: ``APPROVAL_TIMEOUT``, ``APPROVAL_REJECTED``, ``APPROVAL_EXPIRED``,
+    ``APPROVAL_CONSUMED``, ``APPROVAL_ACTION_MISMATCH`` or ``ASGP_UNAVAILABLE``."""
+    detail: str = ""
+
+    @property
+    def approved(self) -> bool:
+        return self.status == "approved"
+
+    @property
+    def message(self) -> str:
+        """``Blocked by ASGP: <code>``, followed by what happened and what to do next."""
+        text = f"{BLOCK_PREFIX}: {self.reason_code or 'APPROVAL_PENDING'}"
+        return f"{text}. {self.detail}" if self.detail else text
 
 
 class RunTerminated(ASGPError):
@@ -144,39 +172,84 @@ class ToolGuard:
 
     # --- approvals --------------------------------------------------------------------
 
-    def wait_for_approval(self, decision: GuardDecision) -> bool:
-        """Block until a human resolves the approval. True only if approved and consumed."""
+    def approval_denied(self, reason_code: str) -> ApprovalOutcome:
+        """A denied outcome whose message says what happened and how to proceed."""
+        details = {
+            APPROVAL_TIMEOUT: (
+                "A human approval was requested, but nobody approved it within "
+                f"{self.approval_timeout_seconds:g} s, so the call did not run. Open Approvals "
+                "in the ASGP dashboard, retry the call, and approve the new request while it "
+                "waits."
+            ),
+            APPROVAL_REJECTED: "A human rejected this call in the ASGP dashboard; it did not run.",
+            APPROVAL_EXPIRED: (
+                "The approval request expired in ASGP before anyone approved it; the call did "
+                "not run. Retry the call to request approval again."
+            ),
+        }
+        return ApprovalOutcome("denied", reason_code, details.get(reason_code, ""))
+
+    def resolve_approval(self, decision: GuardDecision) -> ApprovalOutcome:
+        """Block until a human resolves the approval (or the wait times out).
+
+        Approved only if the approval was granted and consumed for this exact action.
+        """
         waiter = getattr(self.verifier, "wait_for_approval", None)
         if decision.approval_id is None or waiter is None:
-            return False
+            return self.approval_denied("ASGP_UNAVAILABLE")
+        logger.info(
+            "Tool call %s waits up to %g s for human approval %s (action %s)",
+            decision.tool_name,
+            self.approval_timeout_seconds,
+            decision.approval_id,
+            decision.action_id,
+        )
         try:
             waiter(
                 decision.approval_id,
                 decision.action_id,
                 max_wait_seconds=self.approval_timeout_seconds,
             )
-        except Exception:  # rejected, expired, timeout or gateway failure -> do not run
-            return False
-        return True
+        except ApprovalTimeout:
+            return self.approval_denied(APPROVAL_TIMEOUT)
+        except ActionBlocked as error:  # rejected, expired or already consumed
+            return self.approval_denied(
+                error.reason_codes[0] if error.reason_codes else APPROVAL_REJECTED
+            )
+        except Exception:  # gateway failure or binding mismatch -> do not run
+            return self.approval_denied("ASGP_UNAVAILABLE")
+        return ApprovalOutcome("approved")
 
-    def poll_approval(self, decision: GuardDecision) -> ApprovalPoll:
+    def wait_for_approval(self, decision: GuardDecision) -> bool:
+        """Block until a human resolves the approval. True only if approved and consumed."""
+        return self.resolve_approval(decision).approved
+
+    def check_approval(self, decision: GuardDecision) -> ApprovalOutcome:
         """One non-blocking look at the approval; consumes it if approved."""
         getter = getattr(self.verifier, "get_approval", None)
         consumer = getattr(self.verifier, "consume_approval", None)
         if decision.approval_id is None or getter is None or consumer is None:
-            return "rejected"
+            return self.approval_denied("ASGP_UNAVAILABLE")
         try:
             approval = getter(decision.approval_id)
-            if approval.action_id != decision.action_id:
-                return "rejected"
-            if approval.status is ApprovalState.PENDING:
-                return "pending"
-            if approval.status is not ApprovalState.APPROVED:
-                return "rejected"
+        except Exception:
+            return self.approval_denied("ASGP_UNAVAILABLE")
+        if approval.action_id != decision.action_id:
+            return self.approval_denied("APPROVAL_ACTION_MISMATCH")
+        if approval.status is ApprovalState.PENDING:
+            return ApprovalOutcome("pending")
+        if approval.status is not ApprovalState.APPROVED:
+            return self.approval_denied(f"APPROVAL_{approval.status.value.upper()}")
+        try:
             consumer(decision.approval_id, decision.action_id)
         except Exception:
-            return "rejected"
-        return "approved"
+            return self.approval_denied("ASGP_UNAVAILABLE")
+        return ApprovalOutcome("approved")
+
+    def poll_approval(self, decision: GuardDecision) -> ApprovalPoll:
+        """One non-blocking look at the approval; consumes it if approved."""
+        outcome = self.check_approval(decision)
+        return "rejected" if outcome.status == "denied" else outcome.status
 
     # --- results ----------------------------------------------------------------------
 

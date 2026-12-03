@@ -81,6 +81,8 @@ class ASGPConnection(BaseModel):
     intent_token_env: str = "ASGP_INTENT_TOKEN"
     session_id_env: str = "ASGP_SESSION_ID"
     approval_timeout_seconds: float = Field(default=120, gt=0, le=3600)
+    approval_poll_seconds: float = Field(default=2, gt=0, le=60)
+    """How often the gateway checks a pending approval (and sends a progress notification)."""
     max_blocks: int = Field(default=5, ge=1)
     timeout_seconds: float = Field(default=10, gt=0, le=120)
 

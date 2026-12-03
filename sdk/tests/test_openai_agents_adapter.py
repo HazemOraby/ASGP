@@ -160,6 +160,11 @@ def test_openai_agents_guardrails_allow_block_escalate_and_scan(tmp_path: Path) 
                 )
             )
             assert in_esc_reject.behavior["type"] == "reject_content"
+            # nobody approved within the 1 s wait: a timeout, not a policy block (ASGP-30)
+            assert in_esc_reject.behavior["message"].startswith(
+                "Blocked by ASGP: APPROVAL_TIMEOUT. A human approval was requested"
+            )
+            assert in_esc_reject.output_info["reason_codes"] == ["APPROVAL_TIMEOUT"]
 
             # 4. The second blocked call is rejected; the next call terminates the run.
             second_block = (

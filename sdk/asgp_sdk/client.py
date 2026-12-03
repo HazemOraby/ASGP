@@ -13,7 +13,7 @@ from asgp_sdk.contracts import (
     ContentIngressResult,
     VerificationResult,
 )
-from asgp_sdk.exceptions import ActionBlocked, VerificationUnavailable
+from asgp_sdk.exceptions import ActionBlocked, ApprovalTimeout, VerificationUnavailable
 from asgp_sdk.signing import ActionSigner
 
 
@@ -143,4 +143,4 @@ class ASGPClient:
             raise
         except (httpx.HTTPError, ValidationError, ValueError) as error:
             raise VerificationUnavailable("Approval verification failed closed") from error
-        raise VerificationUnavailable("Approval wait timed out")
+        raise ApprovalTimeout("Approval wait timed out")

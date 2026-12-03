@@ -6,7 +6,7 @@ An MCP server that sits between an MCP client (Claude Desktop, Cursor, any agent
 |---|---|---|
 | ALLOW | the upstream result (scanned by content ingress if `scan_results`) | yes |
 | BLOCK | `isError: true`, `Blocked by ASGP: <reasons>` | **no** |
-| ESCALATE | waits for the human in the ASGP dashboard (`approval_timeout_seconds`), then ALLOW or BLOCK | only if approved |
+| ESCALATE | waits for the human in the ASGP dashboard (`approval_timeout_seconds`), with progress notifications; then the result, or `APPROVAL_REJECTED` / `APPROVAL_TIMEOUT` (see [Waiting for human approval](#waiting-for-human-approval-escalate)) | only if approved |
 | gateway unreachable / error | `Blocked by ASGP: ASGP_UNAVAILABLE` (fail closed) | **no** |
 | too many blocks | `Blocked by ASGP: RUN_TERMINATED` | **no** |
 
@@ -94,6 +94,26 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 - Transport: `stdio` (default) or `streamable-http` (`asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp`).
 - For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.
 - All MCP clients of one gateway process share its single ASGP session, intent token and block counter, so repeated blocks from any client end the run for all of them. Run one gateway per governed agent session; per-client sessions are future work.
+
+### Waiting for human approval (ESCALATE)
+
+An escalated call is held while the gateway checks the approval every `asgp.approval_poll_seconds` (default 2) for up to `asgp.approval_timeout_seconds` (default 120). If the client sent a `progressToken` with the call, every check also sends an MCP progress notification. Its `progress` is the seconds waited, `total` is the timeout, and the message says the call is waiting for human approval in the ASGP dashboard and includes the approval id. Over Streamable-HTTP the gateway answers with SSE when a call runs long, so the notifications and keep-alive pings reach the client. Quick calls still get a plain JSON reply. With `--log-level INFO` the gateway logs when a call starts and stops waiting.
+
+| How the wait ends | What the agent sees | Tool runs? |
+|---|---|---|
+| approved in the dashboard | the tool result | yes, once |
+| rejected | `Blocked by ASGP: APPROVAL_REJECTED. A human rejected this call …` | no |
+| nobody decided in time | `Blocked by ASGP: APPROVAL_TIMEOUT. A human approval was requested, but nobody approved it within 120 s … Open Approvals in the ASGP dashboard, retry the call, and approve the new request while it waits.` | no |
+| the approval expired in ASGP | `Blocked by ASGP: APPROVAL_EXPIRED. …` | no |
+| ASGP could not be reached | `Blocked by ASGP: ASGP_UNAVAILABLE` | no |
+
+The SDK adapters that wait (raw loop, LangChain `approval_mode="wait"`, Claude Agent SDK, OpenAI Agents `approval_mode="wait"`) return the same reason codes and messages.
+
+**Choosing `approval_timeout_seconds`.** Keep it below the time your MCP host allows for one tool call, leaving room for verification and the tool itself. Otherwise the host gives up first and the agent never sees why.
+
+- **Claude Code** (documented in [Claude Code MCP docs](https://code.claude.com/docs/en/mcp)): `MCP_TOOL_TIMEOUT` (milliseconds, default about 28 hours), or a per-server `"timeout"` in `.mcp.json`, is a hard limit that progress notifications do not extend. A separate idle timeout (`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, default 5 minutes for HTTP servers and 30 minutes for stdio) aborts a call that sends no response and no progress. The gateway's progress notifications every 2 s keep that idle timer from firing. The default 120 s works. If you raise it, set the server's `"timeout"` above it.
+- **Cursor** (from a [Cursor forum thread](https://forum.cursor.com/t/agent-acp-mcp-tools-call-times-out-at-60s-with-no-way-to-configure-it/163925); not tested by us): Cursor staff confirmed that the `agent` CLI / ACP path stops `tools/call` after a fixed 60 s, and progress notifications do not extend it. Use `"approval_timeout_seconds": 45` there. The same reply gives the IDE about 60 minutes, so the default 120 s fits the IDE.
+- **Claude Desktop** (not tested by us): a [user report](https://github.com/anthropics/claude-code/issues/63379), now closed, said Desktop cancelled stdio tool calls at about 60 s. Until this host is tested (ASGP-34), use `"approval_timeout_seconds": 45` with it.
 
 ### Authenticated HTTP upstream and recovery
 

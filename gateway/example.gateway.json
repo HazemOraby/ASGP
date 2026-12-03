@@ -1,7 +1,8 @@
 {
   "asgp": {
     "base_url": "http://127.0.0.1:8000",
-    "approval_timeout_seconds": 120
+    "approval_timeout_seconds": 120,
+    "approval_poll_seconds": 2
   },
   "upstreams": [
     {

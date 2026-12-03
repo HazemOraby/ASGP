@@ -6,7 +6,10 @@ tools and routes every ``tools/call`` through ASGP before forwarding:
 - ALLOW → forwarded to the upstream server; the result is optionally scanned by content
   ingress before the agent sees it (``scan_results``).
 - BLOCK → never reaches the upstream; returned as ``isError`` with ``Blocked by ASGP: …``.
-- ESCALATE → the call waits for the human decision (with a timeout) and fails closed.
+- ESCALATE → the call waits for the human decision (with a timeout) and fails closed. While it
+  waits, ASGP is polled and MCP progress notifications are sent to clients that asked for them
+  (a ``progressToken``), so the host can show that a human approval is pending. A timeout or a
+  rejection is returned as ``APPROVAL_TIMEOUT`` / ``APPROVAL_REJECTED``, not as a policy block.
 - Unknown tools, gateway errors and upstream errors never fall through to execution.
 
 With a ``registered_tools`` source (the CLI's default ``expose: "registered"``), ``tools/list``
@@ -28,13 +31,20 @@ import hmac
 import logging
 import math
 import time
-from collections.abc import AsyncIterator, Callable, Iterable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 import mcp_types as types
 from asgp_sdk.contracts import DecisionOutcome
-from asgp_sdk.guard import BLOCK_PREFIX, RunTerminated, ToolGuard
+from asgp_sdk.guard import (
+    APPROVAL_TIMEOUT,
+    BLOCK_PREFIX,
+    ApprovalOutcome,
+    GuardDecision,
+    RunTerminated,
+    ToolGuard,
+)
 from mcp.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ToolsListChanged
@@ -93,6 +103,9 @@ class Route:
 RegisteredTools = Callable[[], Iterable[str]]
 """Returns the names of the tools registered in ASGP (blocking; run in a worker thread)."""
 
+ReportProgress = Callable[[float, float | None, str | None], Awaitable[None]]
+"""Sends one MCP progress notification for the current request (a no-op without a token)."""
+
 
 def _error(text: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=True)
@@ -121,6 +134,7 @@ class ASGPGateway:
         registered_tools: RegisteredTools | None = None,
         refresh_seconds: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
+        approval_poll_seconds: float = 2.0,
     ) -> None:
         self.guard = guard
         self.upstreams = dict(upstreams)
@@ -129,6 +143,7 @@ class ASGPGateway:
         self.routes: dict[str, Route] = {}
         self.registered_tools = registered_tools
         self.refresh_seconds = refresh_seconds
+        self.approval_poll_seconds = approval_poll_seconds
         self._clock = clock
         self._registered: frozenset[str] = frozenset()  # nothing known yet: advertise nothing
         self._fetched_at = -math.inf
@@ -195,7 +210,56 @@ class ASGPGateway:
             tools=[self.routes[name].tool for name in self.visible_names()]
         )
 
-    async def call_tool(self, name: str, arguments: dict[str, Any] | None) -> types.CallToolResult:
+    async def wait_for_approval(
+        self, decision: GuardDecision, report_progress: ReportProgress | None = None
+    ) -> ApprovalOutcome:
+        """Poll ASGP until the human decides or ``guard.approval_timeout_seconds`` runs out.
+
+        Between polls a progress notification (seconds waited out of the timeout) tells the
+        client that the call is alive and waiting for a human. Fails closed: only an approval
+        that is granted and consumed for this exact action lets the call through.
+        """
+        timeout = self.guard.approval_timeout_seconds
+        started = time.monotonic()
+        logger.info(
+            "Tool call %s waits up to %g s for human approval %s (action %s)",
+            decision.tool_name,
+            timeout,
+            decision.approval_id,
+            decision.action_id,
+        )
+        last_progress = -1.0
+        while True:
+            outcome = await asyncio.to_thread(self.guard.check_approval, decision)
+            if outcome.status != "pending":
+                logger.info(
+                    "Approval %s ended: %s", decision.approval_id, outcome.reason_code or "APPROVED"
+                )
+                return outcome
+            elapsed = time.monotonic() - started
+            remaining = timeout - elapsed
+            if remaining <= 0:
+                logger.info("Approval %s timed out after %g s", decision.approval_id, timeout)
+                return self.guard.approval_denied(APPROVAL_TIMEOUT)
+            if report_progress is not None:
+                # Progress must increase with every notification.
+                last_progress = max(round(elapsed, 1), last_progress + 0.1)
+                message = (
+                    f"Waiting for human approval in the ASGP dashboard "
+                    f"({math.ceil(remaining)} s left, approval {decision.approval_id})"
+                )
+                try:
+                    await report_progress(last_progress, timeout, message)
+                except Exception as error:  # best effort: never changes the decision
+                    logger.debug("progress notification not sent: %s", error)
+            await asyncio.sleep(min(self.approval_poll_seconds, remaining))
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any] | None,
+        report_progress: ReportProgress | None = None,
+    ) -> types.CallToolResult:
         route = self.routes.get(name)
         if route is None:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
@@ -206,9 +270,9 @@ class ASGPGateway:
         except RunTerminated:
             return _error(f"{BLOCK_PREFIX}: RUN_TERMINATED")
         if decision.outcome is DecisionOutcome.ESCALATE:
-            approved = await asyncio.to_thread(self.guard.wait_for_approval, decision)
-            if not approved:
-                return _error(decision.message)
+            approval = await self.wait_for_approval(decision, report_progress)
+            if not approval.approved:
+                return _error(approval.message)
         elif decision.outcome is not DecisionOutcome.ALLOW:
             return _error(decision.message)
         try:
@@ -255,7 +319,9 @@ class ASGPGateway:
         ) -> types.CallToolResult:
             if await self.refresh_registered():
                 await _notify_tools_changed(ctx, self._events)
-            return await self.call_tool(params.name, params.arguments)
+            return await self.call_tool(
+                params.name, params.arguments, report_progress=ctx.session.report_progress
+            )
 
         extra: dict[str, Any] = {}
         if self.registered_tools is not None:  # the advertised list can change
@@ -272,11 +338,16 @@ class ASGPGateway:
         self,
         *,
         path: str = "/mcp",
-        json_response: bool = True,
+        json_response: bool = False,
         stateless: bool = False,
         bearer_token: str | None = None,
     ) -> Starlette:
-        """Build a Starlette ASGI app serving this gateway over Streamable-HTTP."""
+        """Build a Starlette ASGI app serving this gateway over Streamable-HTTP.
+
+        ``json_response=False`` (default) lets a long call (an approval wait) stream progress
+        notifications and keep-alive pings over SSE; quick calls still get a plain JSON reply on
+        2026-07-28 clients. With ``json_response=True`` progress notifications are dropped.
+        """
         server = self.build_server()
         session_manager = StreamableHTTPSessionManager(
             app=server,

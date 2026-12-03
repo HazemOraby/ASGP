@@ -64,9 +64,12 @@ class ASGPMiddleware(AgentMiddleware):
         decision = self.guard.check(call["name"], call.get("args") or {}, call_id=call.get("id"))
         if decision.outcome is DecisionOutcome.ALLOW:
             return self._scan(handler(request), call)
-        if decision.outcome is DecisionOutcome.ESCALATE and self._approved(decision):
-            return self._scan(handler(request), call)
-        return self._blocked(call, decision)
+        if decision.outcome is DecisionOutcome.ESCALATE:
+            denied = self._wait(decision) if self.approval_mode == "wait" else self._pause(decision)
+            if denied is None:
+                return self._scan(handler(request), call)
+            return self._blocked(call, denied)
+        return self._blocked(call, decision.message)
 
     # --- async ------------------------------------------------------------------------
 
@@ -81,18 +84,23 @@ class ASGPMiddleware(AgentMiddleware):
             return await asyncio.to_thread(self._scan, await handler(request), call)
         if decision.outcome is DecisionOutcome.ESCALATE:
             if self.approval_mode == "wait":
-                approved = await asyncio.to_thread(self.guard.wait_for_approval, decision)
+                denied = await asyncio.to_thread(self._wait, decision)
             else:
-                approved = self._approved(decision)
-            if approved:
+                denied = self._pause(decision)
+            if denied is None:
                 return await asyncio.to_thread(self._scan, await handler(request), call)
-        return self._blocked(call, decision)
+            return self._blocked(call, denied)
+        return self._blocked(call, decision.message)
 
     # --- helpers ----------------------------------------------------------------------
 
-    def _approved(self, decision: GuardDecision) -> bool:
-        if self.approval_mode == "wait":
-            return self.guard.wait_for_approval(decision)
+    def _wait(self, decision: GuardDecision) -> str | None:
+        """Wait mode: None if approved, else the message for the model."""
+        approval = self.guard.resolve_approval(decision)
+        return None if approval.approved else approval.message
+
+    def _pause(self, decision: GuardDecision) -> str | None:
+        """Interrupt mode: None if approved, else the message for the model."""
         while True:
             # On first execution this pauses the graph. When the graph is resumed, LangGraph
             # re-runs this function from the top: the guard's call-ID cache returns the same
@@ -110,7 +118,7 @@ class ASGPMiddleware(AgentMiddleware):
             status = self.guard.poll_approval(decision)
             if status == "pending":
                 continue  # resumed before a human decided: pause again
-            return status == "approved"
+            return None if status == "approved" else decision.message
 
     def _scan(self, result: ToolMessage | Command, call: dict[str, Any]) -> ToolMessage | Command:
         if not self.scan_results or not isinstance(result, ToolMessage):
@@ -123,9 +131,9 @@ class ASGPMiddleware(AgentMiddleware):
         return result.model_copy(update={"content": scanned})
 
     @staticmethod
-    def _blocked(call: dict[str, Any], decision: GuardDecision) -> ToolMessage:
+    def _blocked(call: dict[str, Any], message: str) -> ToolMessage:
         return ToolMessage(
-            content=decision.message,
+            content=message,
             tool_call_id=call.get("id") or "",
             name=call.get("name"),
             status="error",

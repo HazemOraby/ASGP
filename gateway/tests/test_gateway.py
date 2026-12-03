@@ -1,6 +1,7 @@
 """Branch Phase 4: MCP gateway in front of real (in-memory) MCP servers, real ASGP pipeline."""
 
 import json
+import re
 from pathlib import Path
 
 import anyio
@@ -140,23 +141,107 @@ def test_gateway_forwards_allowed_blocks_others_and_quarantines_results(tmp_path
     assert upstream.calls == ["read_email", "fetch_page", "crash"]  # blocked calls never forwarded
 
 
-@pytest.mark.parametrize(("resolution", "forwarded"), [("approved", True), ("rejected", False)])
-def test_gateway_escalation_waits_for_the_human(tmp_path: Path, resolution, forwarded) -> None:
+APPROVAL_IN_PROGRESS = re.compile(r"approval ([0-9a-f-]{36})\)$")
+
+
+async def escalate_with_progress(client, guard, upstream, resolution, mode="auto"):
+    """Call send_email (ESCALATE) from a real MCP client session that asks for progress.
+
+    On the first progress notification the "human" resolves the approval through the API, as
+    they would in the dashboard. ``resolution=None`` never resolves it (timeout).
+    """
+    progress: list[tuple[float, float | None, str | None]] = []
+
+    async def on_progress(value: float, total: float | None, message: str | None) -> None:
+        progress.append((value, total, message))
+        if len(progress) == 1 and resolution is not None:
+            approval_id = APPROVAL_IN_PROGRESS.search(message or "").group(1)
+            await anyio.to_thread.run_sync(resolve, client, approval_id, resolution)
+
+    async with Client(upstream.server) as up:
+        gw = ASGPGateway(guard, {"mail": up}, approval_poll_seconds=0.05)
+        await gw.discover()
+        async with Client(gw.build_server(), mode=mode) as agent:
+            result = await agent.call_tool(
+                "send_email",
+                {"to": "reviewer@example.test", "body": "ok"},
+                progress_callback=on_progress,
+            )
+    return result, progress
+
+
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+def test_gateway_sends_progress_while_waiting_and_runs_once_approved(tmp_path, mode) -> None:
     upstream = Upstream()
     with gateway(tmp_path) as client:
-        api = InProcessClient(client, on_wait=lambda aid: resolve(client, aid, resolution))
-        guard = ToolGuard(api, session_id=setup_session(client))
+        guard = ToolGuard(InProcessClient(client), session_id=setup_session(client))
+        result, progress = anyio.run(
+            escalate_with_progress, client, guard, upstream, "approved", mode
+        )
+
+    assert not result.is_error and upstream.calls == ["send_email"]
+    value, total, message = progress[0]
+    assert total == guard.approval_timeout_seconds
+    assert message.startswith("Waiting for human approval in the ASGP dashboard")
+
+
+def test_gateway_reports_a_rejection_distinctly(tmp_path: Path) -> None:
+    upstream = Upstream()
+    with gateway(tmp_path) as client:
+        guard = ToolGuard(InProcessClient(client), session_id=setup_session(client))
+        result, progress = anyio.run(escalate_with_progress, client, guard, upstream, "rejected")
+
+    assert result.is_error and upstream.calls == []
+    assert text(result) == (
+        "Blocked by ASGP: APPROVAL_REJECTED. "
+        "A human rejected this call in the ASGP dashboard; it did not run."
+    )
+    assert progress  # the client knew it was waiting for a human
+
+
+def test_gateway_reports_a_timeout_distinctly_with_increasing_progress(tmp_path: Path) -> None:
+    upstream = Upstream()
+    with gateway(tmp_path) as client:
+        guard = ToolGuard(
+            InProcessClient(client), session_id=setup_session(client), approval_timeout_seconds=0.5
+        )
+        result, progress = anyio.run(escalate_with_progress, client, guard, upstream, None)
+
+    assert result.is_error and upstream.calls == []
+    assert text(result).startswith("Blocked by ASGP: APPROVAL_TIMEOUT. A human approval was")
+    assert "within 0.5 s" in text(result) and "ASGP dashboard" in text(result)
+    values = [value for value, _, _ in progress]
+    assert len(values) >= 3 and values == sorted(set(values))  # strictly increasing
+    assert all(total == 0.5 for _, total, _ in progress)
+
+
+def test_gateway_wait_without_progress_token_still_resolves(tmp_path: Path) -> None:
+    upstream = Upstream()
+    with gateway(tmp_path) as client:
+        guard = ToolGuard(
+            InProcessClient(client), session_id=setup_session(client), approval_timeout_seconds=0.2
+        )
         _, (result,) = anyio.run(
             run_gateway,
             guard,
             {"mail": upstream},
             [("send_email", {"to": "reviewer@example.test", "body": "ok"})],
         )
+    assert text(result).startswith("Blocked by ASGP: APPROVAL_TIMEOUT.")
+    assert upstream.calls == []
 
-    assert (upstream.calls == ["send_email"]) is forwarded
-    assert result.is_error is (not forwarded)
-    if not forwarded:
-        assert text(result) == "Blocked by ASGP: RISK_THRESHOLD_ESCALATE"
+
+def test_gateway_progress_failures_never_change_the_decision(tmp_path: Path) -> None:
+    async def broken(*_: object) -> None:
+        raise RuntimeError("client went away")
+
+    with gateway(tmp_path) as client:
+        api = InProcessClient(client)
+        guard = ToolGuard(api, session_id=setup_session(client), approval_timeout_seconds=0.2)
+        decision = guard.check("send_email", {"to": "reviewer@example.test", "body": "ok"})
+        gw = ASGPGateway(guard, {}, approval_poll_seconds=0.05)
+        outcome = anyio.run(gw.wait_for_approval, decision, broken)
+    assert outcome.reason_code == "APPROVAL_TIMEOUT" and not outcome.approved
 
 
 def test_gateway_fails_closed_and_terminates_runs(tmp_path: Path) -> None:

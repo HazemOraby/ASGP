@@ -22,3 +22,7 @@ class ContentQuarantined(ASGPError):
     def __init__(self, finding_codes: tuple[str, ...]) -> None:
         self.finding_codes = finding_codes
         super().__init__(f"Content quarantined: {', '.join(finding_codes)}")
+
+
+class ApprovalTimeout(VerificationUnavailable):
+    """Nobody approved or rejected the escalated call before the wait ran out."""
