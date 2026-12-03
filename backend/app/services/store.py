@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
 from app.db.models import (
@@ -38,6 +38,7 @@ from app.domain.tools import (
     preapproval_permitted,
 )
 from app.services.behavior import Activity
+from app.services.intent_tokens import RENEWABLE_TOKEN_CODES
 from app.services.risk import RiskAssessment
 
 
@@ -177,6 +178,7 @@ class DatabaseStore:
                     proposal=self._draft_proposal(draft),
                     drafted_by=draft.drafted_by,
                     created_by=draft.created_by,
+                    owner=draft.owner,
                     created_at=draft.created_at,
                     expires_at=draft.expires_at,
                 )
@@ -264,6 +266,7 @@ class DatabaseStore:
             summary=proposal["summary"],
             drafted_by=record.drafted_by,
             created_by=record.created_by,
+            owner=record.owner,
             created_at=record.created_at,
             expires_at=record.expires_at,
             session_id=UUID(record.session_id) if record.session_id else None,
@@ -888,18 +891,19 @@ class DatabaseStore:
             ]
 
     def count_blocks(self, session_id: UUID) -> int:
+        """Blocks that count toward ending the session: every BLOCK except those caused only
+        by an expired or stale intent token (``RENEWABLE_TOKEN_CODES``)."""
         with self.database.session() as db:
-            return int(
-                db.scalar(
-                    select(func.count())
-                    .select_from(DecisionRecord)
-                    .join(ActionRecord, ActionRecord.id == DecisionRecord.action_id)
-                    .where(
-                        ActionRecord.session_id == str(session_id),
-                        DecisionRecord.outcome == DecisionType.BLOCK.value,
-                    )
+            reason_lists = db.scalars(
+                select(DecisionRecord.reason_codes)
+                .join(ActionRecord, ActionRecord.id == DecisionRecord.action_id)
+                .where(
+                    ActionRecord.session_id == str(session_id),
+                    DecisionRecord.outcome == DecisionType.BLOCK.value,
                 )
-                or 0
+            )
+            return sum(
+                1 for codes in reason_lists if not codes or not set(codes) <= RENEWABLE_TOKEN_CODES
             )
 
     def findings_for_session(self, session_id: UUID) -> list[SecurityFinding]:

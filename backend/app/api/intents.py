@@ -1,10 +1,10 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ValidationError
 
 from app.api.dependencies import OwnedSession, Services
-from app.core.auth import AgentOrUser, HumanUser
+from app.core.auth import AgentOrUser, AuthConfig, HumanUser, Principal, Role
 from app.domain.intents import (
     ConfirmedIntent,
     IntentDraft,
@@ -22,31 +22,78 @@ class PublicKey(BaseModel):
     public_key: str
 
 
+DRAFT_NOT_FOUND = "Draft not found"
+
+
+def _draft_owner(request: IntentDraftCreate, principal: Principal, auth: AuthConfig) -> str:
+    """The human who must confirm a new draft (ASGP-54).
+
+    A human key drafts for itself. An agent key must name the human in ``owner``, and that name
+    must belong to a configured ``user`` or ``admin`` key, so the draft cannot be left without
+    anyone able to confirm it.
+    """
+    if principal.role is not Role.AGENT:
+        if request.owner is not None and request.owner != principal.name:
+            raise HTTPException(
+                status_code=422, detail="A user can only create drafts for themselves"
+            )
+        return principal.name
+    if request.owner is None:
+        raise HTTPException(
+            status_code=422,
+            detail="owner is required when an agent creates a draft: name the user who confirms it",
+        )
+    if not auth.is_human(request.owner):
+        raise HTTPException(status_code=422, detail="owner must name a configured user key")
+    return request.owner
+
+
+def _readable_draft(draft_id: UUID, services: Services, principal: Principal) -> IntentDraft:
+    """The draft, for its owner or for the agent that created it. Everyone else gets 404."""
+    try:
+        draft = services.intents.get_draft(draft_id)
+    except DraftNotFound as error:
+        raise HTTPException(status_code=404, detail=DRAFT_NOT_FOUND) from error
+    is_owner = draft.owner is not None and draft.owner == principal.name
+    is_creating_agent = principal.role is Role.AGENT and draft.created_by == principal.name
+    if not (is_owner or is_creating_agent):
+        raise HTTPException(status_code=404, detail=DRAFT_NOT_FOUND)
+    return draft
+
+
+def _owned_draft(draft_id: UUID, services: Services, principal: Principal) -> IntentDraft:
+    """The draft, only for its owner (confirm and reject). Every other key gets 404."""
+    draft = _readable_draft(draft_id, services, principal)
+    if draft.owner != principal.name:
+        raise HTTPException(status_code=404, detail=DRAFT_NOT_FOUND)
+    return draft
+
+
 @router.post("/drafts", response_model=IntentDraft, status_code=201)
 def create_draft(
-    request: IntentDraftCreate, services: Services, principal: AgentOrUser
+    request: IntentDraftCreate, services: Services, principal: AgentOrUser, http: Request
 ) -> IntentDraft:
     """Draft a least-privilege scope for a request. Nothing is authorized until a human confirms."""
-    return services.intents.create_draft(request, created_by=principal.name)
+    owner = _draft_owner(request, principal, http.app.state.auth)
+    return services.intents.create_draft(request, created_by=principal.name, owner=owner)
 
 
 @router.get("/drafts/{draft_id}", response_model=IntentDraft)
-def get_draft(draft_id: UUID, services: Services, _: AgentOrUser) -> IntentDraft:
-    try:
-        return services.intents.get_draft(draft_id)
-    except DraftNotFound as error:
-        raise HTTPException(status_code=404, detail="Draft not found") from error
+def get_draft(draft_id: UUID, services: Services, principal: AgentOrUser) -> IntentDraft:
+    """Owner-only, except that the agent that created the draft may follow its status."""
+    return _readable_draft(draft_id, services, principal)
 
 
 @router.post("/drafts/{draft_id}/confirm", response_model=ConfirmedIntent, status_code=201)
 def confirm_draft(
     draft_id: UUID, edits: IntentDraftConfirm, services: Services, principal: HumanUser
 ) -> ConfirmedIntent:
-    """Human confirmation: creates the session and returns the signed intent token."""
+    """Human confirmation by the draft's owner: creates the session and the signed intent token."""
+    _owned_draft(draft_id, services, principal)
     try:
         return services.intents.confirm(draft_id, edits, confirmed_by=principal.name)
     except DraftNotFound as error:
-        raise HTTPException(status_code=404, detail="Draft not found") from error
+        raise HTTPException(status_code=404, detail=DRAFT_NOT_FOUND) from error
     except ValidationError as error:
         detail = error.errors(include_url=False, include_input=False, include_context=False)
         raise HTTPException(status_code=422, detail=detail) from error
@@ -58,10 +105,11 @@ def confirm_draft(
 
 @router.post("/drafts/{draft_id}/reject", response_model=IntentDraft)
 def reject_draft(draft_id: UUID, services: Services, principal: HumanUser) -> IntentDraft:
+    _owned_draft(draft_id, services, principal)
     try:
         return services.intents.reject(draft_id, rejected_by=principal.name)
     except DraftNotFound as error:
-        raise HTTPException(status_code=404, detail="Draft not found") from error
+        raise HTTPException(status_code=404, detail=DRAFT_NOT_FOUND) from error
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
 

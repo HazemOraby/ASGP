@@ -28,6 +28,12 @@ from app.domain.sessions import Session
 logger = logging.getLogger(__name__)
 VERSION = "v1"
 
+RENEWABLE_TOKEN_CODES = frozenset({"INTENT_TOKEN_EXPIRED", "INTENT_TOKEN_STALE"})
+"""Token blocks that time or the user's own intent change cause, and that only the owner's
+re-issued token lifts (ASGP-28). They still BLOCK, but they say nothing about the agent's
+behaviour, so they neither raise session risk nor count toward ending the session. Forged,
+malformed, missing or other-session tokens are not in this set and are treated as usual."""
+
 
 def _b64e(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")

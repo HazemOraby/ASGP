@@ -23,6 +23,12 @@ class IntentDraftCreate(BaseModel):
     candidate_tools: tuple[str, ...] | None = Field(default=None, max_length=200)
     allowed_paths: tuple[str, ...] = Field(default=(), max_length=50)
     allowed_destinations: tuple[str, ...] = Field(default=(), max_length=50)
+    owner: str | None = Field(default=None, min_length=1, max_length=120)
+    """The human who must confirm the draft (a ``user`` or ``admin`` key's name).
+
+    Required when an agent key creates the draft. A human key may leave it out (the draft is
+    theirs) or name themselves; a human cannot create a draft for someone else.
+    """
 
 
 class ScopeItem(BaseModel):
@@ -49,6 +55,8 @@ class IntentDraft(BaseModel):
     summary: str
     drafted_by: str
     created_by: str
+    owner: str | None
+    """The human who may read, confirm or reject the draft (None: a draft from before ASGP-54)."""
     created_at: datetime
     expires_at: datetime
     session_id: UUID | None = None

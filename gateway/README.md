@@ -48,10 +48,10 @@ This command does not require `ASGP_SESSION_ID`, `ASGP_INTENT_TOKEN`, or an agen
 ## 2. Confirm the intent (human)
 
 ```bash
-# agent/app drafts a scope
+# agent/app drafts a scope; "owner" names the user key that must confirm it
 curl -s -X POST $ASGP/api/v1/intents/drafts -H "X-ASGP-Key: $AGENT_KEY" \
-     -H 'Content-Type: application/json' -d '{"intent": "Read my project notes"}'
-# the human reviews the summary and confirms (user key)
+     -H 'Content-Type: application/json' -d '{"intent": "Read my project notes", "owner": "alice"}'
+# the owner reviews the summary and confirms with their own user key (any other key gets 404)
 curl -s -X POST $ASGP/api/v1/intents/drafts/<draft_id>/confirm -H "X-ASGP-Key: $USER_KEY" \
      -H 'Content-Type: application/json' -d '{"allowed_paths": ["/home/me/projects/demo"]}'
 # -> session.session_id and intent_token.token
@@ -79,6 +79,7 @@ Secrets come from the environment:
 | `ASGP_AGENT_KEY` | agent-role API key used for verification |
 | `ASGP_SESSION_ID` | the confirmed session |
 | `ASGP_INTENT_TOKEN` | the signed intent token from step 2 |
+| `ASGP_INTENT_TOKEN_FILE` | optional, instead of `ASGP_INTENT_TOKEN`: a file holding the token, read on every call so the token can be renewed without a restart (see [Renewing the intent token](#renewing-the-intent-token)); also settable as `asgp.intent_token_file` |
 | `ASGP_ADMIN_KEY` | required by the one-time `register` command, or automatic registration if `register_tools` is true |
 
 ## 4. Point the MCP client at the gateway
@@ -113,6 +114,41 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 - For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.
 - All MCP clients of one gateway process share its single ASGP session, intent token and block counter, so repeated blocks from any client end the run for all of them. Run one gateway per governed agent session; per-client sessions are future work.
 
+### Renewing the intent token
+
+An intent token is valid for `ASGP_INTENT_TOKEN_TTL_SECONDS` (default 3600), and it goes stale as
+soon as the user changes the session's intent (`PUT /api/v1/sessions/{id}/intent`). From then on
+ASGP blocks every call:
+
+| Situation | The client sees | Counts toward `max_blocks` / ends the session |
+|---|---|---|
+| token expired | `Blocked by ASGP: INTENT_TOKEN_EXPIRED. The intent token for this session has expired … the session owner must issue a new intent token …` | no |
+| intent changed | `Blocked by ASGP: INTENT_TOKEN_STALE. The user changed this session's intent …` | no |
+| token file missing, unreadable or empty | `Blocked by ASGP: INTENT_TOKEN_UNAVAILABLE …` (nothing is sent to ASGP) | no |
+| forged, malformed, missing or another session's token | `Blocked by ASGP: INTENT_TOKEN_…` | **yes**, as any block |
+
+Expired and stale tokens also do not raise the session's risk score: they come from time passing
+or the user's own change, not from anything the agent tried. Only the session owner can issue a
+new token, so the agent can never renew its own:
+
+```bash
+curl -X POST "$ASGP/api/v1/intents/sessions/$ASGP_SESSION_ID/token" -H "X-ASGP-Key: $USER_KEY"
+# -> {"token": "v1....", "expires_at": "..."}
+```
+
+With `ASGP_INTENT_TOKEN` the new token only takes effect after the MCP host restarts the gateway.
+With a token file it takes effect on the next call: set `ASGP_INTENT_TOKEN_FILE` (or
+`asgp.intent_token_file`) instead of `ASGP_INTENT_TOKEN`, and replace the file's content with the
+new token. Replace it atomically, so a call never reads half a token:
+
+```bash
+printf '%s' "$NEW_TOKEN" > token.new && mv token.new /path/to/intent-token
+```
+
+The file is a secret: restrict its permissions to the user running the gateway. The gateway
+refuses to start if the configured file is missing or empty, and the file wins if both it and
+`ASGP_INTENT_TOKEN` are set.
+
 ### Waiting for human approval (ESCALATE)
 
 An escalated call is held while the gateway checks the approval every `asgp.approval_poll_seconds` (default 2) for up to `asgp.approval_timeout_seconds` (default 120). If the client sent a `progressToken` with the call, every check also sends an MCP progress notification. Its `progress` is the seconds waited, `total` is the timeout, and the message says the call is waiting for human approval in the ASGP dashboard and includes the approval id. Over Streamable-HTTP the gateway answers with SSE when a call runs long, so the notifications and keep-alive pings reach the client. Quick calls still get a plain JSON reply. With `--log-level INFO` the gateway logs when a call starts and stops waiting.
@@ -123,7 +159,9 @@ An escalated call is held while the gateway checks the approval every `asgp.appr
 | rejected | `Blocked by ASGP: APPROVAL_REJECTED. A human rejected this call …` | no |
 | nobody decided in time | `Blocked by ASGP: APPROVAL_TIMEOUT. A human approval was requested, but nobody approved it within 120 s … Open Approvals in the ASGP dashboard, retry the call, and approve the new request while it waits.` | no |
 | the approval expired in ASGP | `Blocked by ASGP: APPROVAL_EXPIRED. …` | no |
-| ASGP could not be reached | `Blocked by ASGP: ASGP_UNAVAILABLE` | no |
+| ASGP could not be reached for `asgp.approval_max_unavailable_polls` checks in a row (default 5) | `Blocked by ASGP: ASGP_UNAVAILABLE. ASGP could not be reached to check the human approval, so the call did not run. Retry the call once ASGP is reachable.` | no |
+
+A check that fails because ASGP is unreachable does not end the wait at once: the gateway keeps checking, logs a warning, and adds `(ASGP is unreachable right now, still waiting)` to the progress message. One answered check resets the count. If ASGP stays unreachable until the timeout, the call ends with `APPROVAL_TIMEOUT`.
 
 The SDK adapters that wait (raw loop, LangChain `approval_mode="wait"`, Claude Agent SDK, OpenAI Agents `approval_mode="wait"`) return the same reason codes and messages.
 
