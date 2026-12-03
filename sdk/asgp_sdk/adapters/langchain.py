@@ -19,7 +19,8 @@ Behavior per tool call:
   ``Command(resume=...)`` after the human decided in the ASGP dashboard; the resume value is
   ignored and the approval is re-checked on the gateway). ``approval_mode="wait"`` blocks the
   call until the approval resolves or times out.
-- After ``max_blocks`` blocked calls, the next call raises ``RunTerminated`` and the run stops.
+- After ``max_blocks`` blocked calls (or ``max_unavailable`` calls in a row that ASGP could not
+  verify), the next call raises ``RunTerminated`` and the run stops.
 
 Custom graph nodes that call tools directly bypass this adapter (DESIGN.md §10.1).
 """
