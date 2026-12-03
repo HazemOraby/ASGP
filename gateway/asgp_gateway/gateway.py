@@ -4,7 +4,9 @@ An MCP server that sits in front of one or more upstream MCP servers. It re-publ
 tools and routes every ``tools/call`` through ASGP before forwarding:
 
 - ALLOW → forwarded to the upstream server; the result is optionally scanned by content
-  ingress before the agent sees it (``scan_results``).
+  ingress before the agent sees it (``scan_results``). Text blocks and every key and string of
+  ``structuredContent`` are scanned; structured output that is not clean, or cannot be fully
+  scanned, is withheld and the result becomes an error.
 - BLOCK → never reaches the upstream; returned as ``isError`` with ``Blocked by ASGP: …``.
 - ESCALATE → the call waits for the human decision (with a timeout) and fails closed.
 - Unknown tools, gateway errors and upstream errors never fall through to execution.
@@ -94,8 +96,53 @@ RegisteredTools = Callable[[], Iterable[str]]
 """Returns the names of the tools registered in ASGP (blocking; run in a worker thread)."""
 
 
+STRUCTURED_QUARANTINE_NOTICE = "[ASGP quarantined this structured tool output]"
+
+# ToolGuard.scan_result scans (and returns) at most this many characters; longer structured text
+# is scanned in overlapping chunks so a payload across a chunk boundary is still seen whole.
+_SCAN_CHUNK_SIZE = 100_000
+_SCAN_OVERLAP = 2_000
+# Bounds on structured output. Past any of them the output is withheld, never partly scanned.
+_MAX_STRUCTURED_DEPTH = 32
+_MAX_STRUCTURED_STRINGS = 10_000
+_MAX_STRUCTURED_CHARS = 1_000_000
+
+
 def _error(text: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=True)
+
+
+def _structured_strings(value: Any) -> list[str] | None:
+    """Every object key and string value in ``value``, in document order.
+
+    Returns None (unscannable) when the output is deeper, has more strings or more characters
+    than the bounds, or holds anything that is not plain JSON. Unlike parameter analysis, which
+    may skip what it cannot reach, nothing here is silently left out of the scan.
+    """
+    strings: list[str] = []
+    total = 0
+
+    def add(text: str) -> bool:
+        nonlocal total
+        total += len(text)
+        strings.append(text)
+        return len(strings) <= _MAX_STRUCTURED_STRINGS and total <= _MAX_STRUCTURED_CHARS
+
+    def collect(node: Any, depth: int) -> bool:
+        if depth > _MAX_STRUCTURED_DEPTH:
+            return False
+        if isinstance(node, str):
+            return add(node)
+        if isinstance(node, dict):
+            return all(
+                isinstance(key, str) and add(key) and collect(item, depth + 1)
+                for key, item in node.items()
+            )
+        if isinstance(node, (list, tuple)):
+            return all(collect(item, depth + 1) for item in node)
+        return node is None or isinstance(node, (bool, int, float))
+
+    return strings if collect(value, 0) else None
 
 
 async def _notify_tools_changed(ctx: Any, bus: InMemorySubscriptionBus) -> None:
@@ -151,11 +198,8 @@ class ASGPGateway:
         routes: dict[str, Route] = {}
         for upstream_name, tool in listed:
             exposed = tool.name if counts[tool.name] == 1 else f"{upstream_name}__{tool.name}"
-            update: dict[str, Any] = {"name": exposed}
-            if self.scan_results:
-                # Structured output is not scanned and is therefore dropped; stop advertising it.
-                update["output_schema"] = None
-            routes[exposed] = Route(upstream_name, tool.name, tool.model_copy(update=update))
+            tool_copy = tool.model_copy(update={"name": exposed})
+            routes[exposed] = Route(upstream_name, tool.name, tool_copy)
         self.routes = routes
         return routes
 
@@ -231,10 +275,14 @@ class ASGPGateway:
         return await asyncio.to_thread(self._scan, name, result)
 
     def _scan(self, name: str, result: types.CallToolResult) -> types.CallToolResult:
+        source = f"mcp:{name}"
         content: list[Any] = []
+        quarantined = False
         for block in result.content:
             if isinstance(block, types.TextContent):
-                scanned = self.guard.scan_result(block.text, source=f"mcp:{name}")
+                scanned = self.guard.scan_result(block.text, source=source)
+                # Clean ingress returns the scanned text unchanged; anything else is a notice.
+                quarantined = quarantined or scanned != block.text[:_SCAN_CHUNK_SIZE]
                 content.append(block.model_copy(update={"text": scanned}))
             else:
                 content.append(
@@ -243,8 +291,34 @@ class ASGPGateway:
                         text=f"[ASGP withheld non-text tool output ({block.type}) from scanning]",
                     )
                 )
-        # structured_content is not scanned, so it is not passed through.
-        return result.model_copy(update={"content": content, "structured_content": None})
+        update: dict[str, Any] = {"content": content}
+        if result.structured_content is not None and (
+            quarantined or not self._structured_clean(result.structured_content, source)
+        ):
+            # Fail closed: the agent never sees structured output that did not scan clean. The
+            # result becomes an error so clients do not expect output matching the tool's schema.
+            content.append(types.TextContent(type="text", text=STRUCTURED_QUARANTINE_NOTICE))
+            update.update(structured_content=None, is_error=True)
+        return result.model_copy(update=update)
+
+    def _structured_clean(self, value: Any, source: str) -> bool:
+        """True only if every key and string in ``value`` was scanned and found clean."""
+        try:
+            strings = _structured_strings(value)
+            if strings is None:
+                return False
+            text = "\n".join(strings)
+            step = _SCAN_CHUNK_SIZE - _SCAN_OVERLAP
+            for start in range(0, len(text), step):
+                chunk = text[start : start + _SCAN_CHUNK_SIZE]
+                if self.guard.scan_result(chunk, source=source) != chunk:
+                    return False
+                if start + _SCAN_CHUNK_SIZE >= len(text):
+                    break
+        except Exception as error:
+            logger.warning("Structured output of %s not scanned: %s", source, error)
+            return False
+        return True
 
     def build_server(self) -> Server:
         async def on_list_tools(_ctx: Any, _params: Any) -> types.ListToolsResult:
