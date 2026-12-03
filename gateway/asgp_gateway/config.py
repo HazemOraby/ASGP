@@ -2,8 +2,10 @@
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -18,12 +20,43 @@ class UpstreamServer(BaseModel):
     args: list[str] = Field(default_factory=list)
     env: dict[str, str] = Field(default_factory=dict)
     url: str | None = None
+    headers: dict[str, str] = Field(default_factory=dict)
+    timeout_seconds: float = Field(default=10, gt=0, le=120)
+    call_timeout_seconds: float = Field(default=300, gt=0, le=3600)
 
     @model_validator(mode="after")
     def one_transport(self) -> "UpstreamServer":
         if (self.command is None) == (self.url is None):
             raise ValueError(f"Upstream '{self.name}' needs exactly one of command or url")
+        if self.url is not None:
+            parts = urlsplit(self.url)
+            if (
+                parts.scheme not in {"http", "https"}
+                or not parts.hostname
+                or parts.username is not None
+                or parts.password is not None
+            ):
+                raise ValueError(f"Upstream '{self.name}' needs an HTTP(S) URL without credentials")
+        elif self.headers:
+            raise ValueError(f"Upstream '{self.name}' headers require a URL")
+        for header, template in self.headers.items():
+            if not re.fullmatch(r"[A-Za-z0-9-]+", header) or not re.fullmatch(
+                r"(?:Bearer )?\$\{[A-Za-z_][A-Za-z0-9_]*\}", template
+            ):
+                raise ValueError(
+                    f"Upstream '{self.name}' headers must reference environment variables"
+                )
         return self
+
+    def resolved_headers(self) -> dict[str, str]:
+        resolved = {}
+        for name, template in self.headers.items():
+            variable = template[template.index("${") + 2 : -1]
+            value = os.getenv(variable)
+            if not value:
+                raise ValueError(f"Set {variable} for upstream '{self.name}'")
+            resolved[name] = template.replace("${" + variable + "}", value)
+        return resolved
 
 
 class ToolPolicy(BaseModel):

@@ -22,7 +22,8 @@ from mcp.server.lowlevel import NotificationOptions
 from mcp.server.stdio import stdio_server
 
 from asgp_gateway.config import GatewayConfig
-from asgp_gateway.gateway import ASGPGateway
+from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
+from asgp_gateway.upstream import ManagedUpstream
 
 logger = logging.getLogger("asgp_gateway")
 
@@ -105,16 +106,15 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
 async def serve(config: GatewayConfig) -> None:
     guard = build_guard(config)
     async with AsyncExitStack() as stack:
-        upstreams: dict[str, Any] = {}
+        upstreams: dict[str, ManagedUpstream] = {}
         for upstream in config.upstreams:
-            target: Any = upstream.url
-            if upstream.command is not None:
-                target = StdioServerParameters(
-                    command=upstream.command,
-                    args=upstream.args,
-                    env={**os.environ, **upstream.env} if upstream.env else None,
-                )
-            upstreams[upstream.name] = await stack.enter_async_context(Client(target))
+            managed = ManagedUpstream(upstream)
+            stack.push_async_callback(managed.aclose)
+            upstreams[upstream.name] = managed
+            try:
+                await managed.start()
+            except UpstreamUnavailable:
+                pass  # keep serving healthy upstreams; retry this one on tools/list
         gateway = ASGPGateway(
             guard,
             upstreams,
