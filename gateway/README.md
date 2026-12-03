@@ -14,6 +14,18 @@ Use the gateway when you **don't own the agent code** but its tools are MCP serv
 
 ## Install
 
+From a [GitHub release](https://github.com/HazemOraby/ASGP/releases), without a checkout. The gateway needs the `asgp-sdk` wheel from the same release, which is not on PyPI. The repository is private, so `gh` must be signed in with an account that can read it:
+
+```bash
+gh release download v0.1.0 -R HazemOraby/ASGP -p "*.whl" -D asgp-wheels
+pip install asgp-wheels/asgp_sdk-0.1.0-py3-none-any.whl asgp-wheels/asgp_gateway-0.1.0-py3-none-any.whl
+asgp-gateway --help
+```
+
+Name both wheel files: pip then takes `asgp-sdk` from the release, never from a package index. Other dependencies come from PyPI.
+
+From a checkout, for development:
+
 ```bash
 pip install -e ./sdk -e ./gateway
 ```
