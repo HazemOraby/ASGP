@@ -14,6 +14,13 @@ enforces the rules adapters must not break:
   ``max_unavailable`` *consecutive* failures end the run; one successful verification resets
   the count. A request ASGP refuses outright (``4xx``) or an unexpected error is not an outage:
   it counts toward ``max_blocks``.
+- **An expired or stale intent token is not a policy block either:** ASGP blocks every call with
+  ``INTENT_TOKEN_EXPIRED`` / ``INTENT_TOKEN_STALE`` until the session owner issues a new token.
+  Those blocks (and ``INTENT_TOKEN_UNAVAILABLE`` when a token provider cannot read the token)
+  tell the model what the user must do, are not counted toward ``max_blocks`` and are not
+  cached. With a token provider (``intent_token=IntentTokenFile(...)`` or any callable) the
+  next call picks up the new token without a restart. The backend checks the token before it
+  looks at the tool or its arguments, so these blocks cannot be used to dodge ``max_blocks``.
 - **Optional result scanning:** tool output can be passed through content ingress before the
   model sees it; a quarantined or unscannable result is withheld.
 """
@@ -41,9 +48,17 @@ from asgp_sdk.exceptions import (
     ActionBlocked,
     ApprovalTimeout,
     ASGPError,
+    IntentTokenUnavailable,
     RateLimited,
     RequestRejected,
     VerificationUnavailable,
+)
+from asgp_sdk.tokens import (
+    INTENT_TOKEN_UNAVAILABLE,
+    RENEWABLE_TOKEN_CODES,
+    TOKEN_RENEWAL_DETAILS,
+    IntentTokenSource,
+    resolve_intent_token,
 )
 
 logger = logging.getLogger("asgp_sdk")
@@ -134,6 +149,9 @@ class GuardDecision:
     call_id: str | None = None
     unavailable: bool = False
     """True when ASGP could not decide (outage or rate limit), not a policy decision."""
+    needs_new_token: bool = False
+    """True when the call was blocked only because the intent token must be renewed
+    (expired, stale or unreadable). Not counted toward ``max_blocks``."""
 
     @property
     def allowed(self) -> bool:
@@ -141,7 +159,14 @@ class GuardDecision:
 
     @property
     def message(self) -> str:
-        return f"{BLOCK_PREFIX}: {', '.join(self.reason_codes) or 'BLOCKED'}"
+        """``Blocked by ASGP: <codes>``; token blocks add what the user must do next."""
+        text = f"{BLOCK_PREFIX}: {', '.join(self.reason_codes) or 'BLOCKED'}"
+        detail = (
+            TOKEN_RENEWAL_DETAILS.get(self.reason_codes[0])
+            if self.needs_new_token and self.reason_codes
+            else None
+        )
+        return f"{text}. {detail}" if detail else text
 
 
 class ToolGuard:
@@ -150,7 +175,7 @@ class ToolGuard:
         verifier: Verifier,
         *,
         session_id: UUID | str,
-        intent_token: str | None = None,
+        intent_token: IntentTokenSource = None,
         content_guard: ContentGuard | None = None,
         max_blocks: int = 5,
         max_unavailable: int = 10,
@@ -159,6 +184,7 @@ class ToolGuard:
         self.verifier = verifier
         self.session_id = UUID(str(session_id))
         self.intent_token = intent_token
+        """A fixed token, or a provider called before every verification (``IntentTokenFile``)."""
         self.content_guard = content_guard
         self.max_blocks = max_blocks
         self.max_unavailable = max_unavailable
@@ -195,6 +221,20 @@ class ToolGuard:
         self.ensure_running()
         action_id = uuid4()
         try:
+            token = resolve_intent_token(self.intent_token)
+        except Exception as error:  # fail closed: without a readable token nothing is sent
+            logger.warning("Tool call %s blocked: intent token unavailable (%s)", tool_name, error)
+            # Not sent to ASGP, so neither counter changes, and it is not cached: the same call
+            # ID is verified again once the token can be read.
+            return GuardDecision(
+                outcome=DecisionOutcome.BLOCK,
+                reason_codes=(INTENT_TOKEN_UNAVAILABLE,),
+                action_id=action_id,
+                tool_name=tool_name,
+                call_id=call_id,
+                needs_new_token=True,
+            )
+        try:
             parameters = json.loads(json.dumps(dict(arguments or {}), default=str))
             result = self.verifier.verify(
                 ActionRequest(
@@ -202,7 +242,7 @@ class ToolGuard:
                     session_id=self.session_id,
                     tool_name=tool_name,
                     parameters=parameters,
-                    intent_token=self.intent_token,
+                    intent_token=token,
                 )
             )
             decision = GuardDecision(
@@ -212,6 +252,20 @@ class ToolGuard:
                 tool_name=tool_name,
                 approval_id=result.approval_id,
                 call_id=call_id,
+                needs_new_token=(
+                    result.outcome is DecisionOutcome.BLOCK
+                    and bool(result.reason_codes)
+                    and set(result.reason_codes) <= RENEWABLE_TOKEN_CODES
+                ),
+            )
+        except IntentTokenUnavailable:  # a client-side token provider failed: nothing was sent
+            return GuardDecision(
+                outcome=DecisionOutcome.BLOCK,
+                reason_codes=(INTENT_TOKEN_UNAVAILABLE,),
+                action_id=action_id,
+                tool_name=tool_name,
+                call_id=call_id,
+                needs_new_token=True,
             )
         except Exception as error:  # fail closed on any verification problem
             reason, outage = classify_failure(error)
@@ -223,14 +277,21 @@ class ToolGuard:
                 call_id=call_id,
                 unavailable=outage,
             )
+        if decision.needs_new_token:
+            logger.warning(
+                "Tool call %s blocked with %s: the session owner must issue a new intent token",
+                tool_name,
+                decision.reason_codes[0],
+            )
         with self._lock:
             if decision.unavailable:
                 self.unavailable += 1
             else:
                 self.unavailable = 0
-                if decision.outcome is DecisionOutcome.BLOCK:
+                if decision.outcome is DecisionOutcome.BLOCK and not decision.needs_new_token:
                     self.blocks += 1
-            if call_id is not None:
+            # A token block is not cached, so the same call can succeed once the token is renewed.
+            if call_id is not None and not decision.needs_new_token:
                 self._cache[call_id] = decision
         return decision
 

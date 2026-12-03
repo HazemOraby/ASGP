@@ -46,6 +46,7 @@ from asgp_sdk.exceptions import (
     VerificationUnavailable,
 )
 from asgp_sdk.signing import ActionSigner
+from asgp_sdk.tokens import IntentTokenSource, resolve_intent_token
 
 Body = dict[str, Any] | Callable[[], dict[str, Any]] | None
 
@@ -87,7 +88,7 @@ class ASGPClient:
         signer: ActionSigner | None = None,
         intent_anchor_hash: str | None = None,
         api_key: str | None = None,
-        intent_token: str | None = None,
+        intent_token: IntentTokenSource = None,
         max_retries: int = 2,
         backoff_seconds: float = 0.25,
         max_backoff_seconds: float = 2.0,
@@ -103,6 +104,7 @@ class ASGPClient:
         self.intent_anchor_hash = intent_anchor_hash
         self.api_key = api_key
         self.intent_token = intent_token
+        """A fixed token, or a provider called before every ``verify`` (``IntentTokenFile``)."""
         self.max_retries = max_retries
         self.backoff_seconds = backoff_seconds
         self.max_backoff_seconds = max_backoff_seconds
@@ -175,8 +177,10 @@ class ASGPClient:
     # --- API --------------------------------------------------------------------------
 
     def verify(self, request: ActionRequest) -> VerificationResult:
-        if self.intent_token is not None and request.intent_token is None:
-            request = request.model_copy(update={"intent_token": self.intent_token})
+        if request.intent_token is None:
+            token = resolve_intent_token(self.intent_token)  # IntentTokenUnavailable propagates
+            if token is not None:
+                request = request.model_copy(update={"intent_token": token})
         if self.signer is not None and self.intent_anchor_hash is None:
             raise VerificationUnavailable("Signed client requires an intent anchor hash")
 

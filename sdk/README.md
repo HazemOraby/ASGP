@@ -29,6 +29,31 @@ The call never runs without an approval that ASGP granted and consumed for this 
 `ASGP_UNAVAILABLE`), separate from a final `denied`. In wait mode, `ASGPClient.wait_for_approval`
 tolerates up to `max_unavailable_polls` (default 5) failed lookups in a row before it fails
 closed; a refused (`4xx`) lookup ends the wait at once.
+## Intent tokens: expiry and renewal
+
+`ToolGuard` and `ASGPClient` take the intent token as a fixed string or as a *provider*: any
+callable that returns the current token, called before every verification. `IntentTokenFile`
+reads it from a file each time:
+
+```python
+from asgp_sdk import ASGPClient, IntentTokenFile, ToolGuard
+
+guard = ToolGuard(
+    ASGPClient("http://127.0.0.1:8000", api_key=agent_key),
+    session_id=session_id,
+    intent_token=IntentTokenFile("/run/asgp/intent-token"),  # or a str, or any callable
+)
+```
+
+A token expires after `ASGP_INTENT_TOKEN_TTL_SECONDS` (default 3600) and goes stale when the user
+changes the session's intent. ASGP then blocks every call with `INTENT_TOKEN_EXPIRED` or
+`INTENT_TOKEN_STALE`. The model gets a message telling the user that the session owner must
+issue a new token (`POST /api/v1/intents/sessions/{id}/token`, owner only). These blocks
+(`decision.needs_new_token`) are not counted toward `max_blocks`, not cached per call ID, do not
+raise session risk and do not end the session. As soon as the provider returns the new token
+(for example, the owner replaced the file atomically), the next call goes through. A provider that
+fails or returns nothing usable blocks the call with `INTENT_TOKEN_UNAVAILABLE` before anything is
+sent. Every other token failure (forged, malformed, another session's token) is a normal block.
 
 ## Claude Agent SDK
 

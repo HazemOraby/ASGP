@@ -34,11 +34,22 @@ First packaged release.
   fails closed, caches decisions per call ID, stops the run after `max_blocks` blocked calls,
   waits for or polls human approvals, and can scan tool results through content ingress.
 - `ASGPClient` for the ASGP HTTP API, with optional Ed25519 request signing and intent tokens.
+  It reuses one HTTP connection, and retries connection errors, `5xx` and `429` (honouring
+  `Retry-After`, capped) with backoff. Every retry is signed again.
+- Outages are reported apart from policy blocks: `ASGP_UNAVAILABLE` and `ASGP_RATE_LIMITED` still
+  block the call, but only `max_unavailable` consecutive outages end the run
+  (`RUN_TERMINATED_ASGP_UNAVAILABLE`). They don't count toward `max_blocks`.
+- Approval waits that end without approval give the model the reason: `APPROVAL_REJECTED`,
+  `APPROVAL_EXPIRED`, `APPROVAL_TIMEOUT` or `ASGP_UNAVAILABLE`, with what to do next.
 - Adapters: LangChain / LangGraph middleware and `ToolNode` wrapper (interrupt or wait mode); a
   raw tool loop for OpenAI, Anthropic and Ollama message formats; Claude Agent SDK permission
   callback, `PreToolUse` hook and optional `PostToolUse` result scanning; OpenAI Agents SDK tool
   guardrails, including native tool approval (`approval_mode="interrupt"`).
 - `protect_tool` decorator and `guard_content` helper.
+- Intent token providers: `ToolGuard` and `ASGPClient` accept a callable (or `IntentTokenFile`)
+  as well as a fixed token. `INTENT_TOKEN_EXPIRED` / `INTENT_TOKEN_STALE` blocks tell the user to
+  renew the token, are not counted toward `max_blocks` and are not cached, so a renewed token is
+  picked up without a restart.
 
 ### asgp-gateway
 
@@ -47,8 +58,18 @@ First packaged release.
   bearer token, required off loopback).
 - Advertises only tools registered in ASGP by default, and `asgp-gateway register` registers
   configured tools before an intent is drafted.
+- `ASGP_INTENT_TOKEN_FILE` / `asgp.intent_token_file`: the intent token is read from a file on
+  every call, so the session owner renews an expired or stale token without restarting the host.
 - Upstream headers from environment variables, separate connect and call timeouts, and
   reconnection with backoff.
+- With `scan_results`, `structuredContent` is scanned instead of dropped. Clean structured output
+  and the tool's `outputSchema` pass through. A quarantined, unscannable or oversized structured
+  result is withheld and marked `isError`.
+- While a call waits for human approval, the gateway sends MCP progress notifications. Streamable
+  HTTP now streams responses (SSE) by default, so they reach the client. The wait ends with a
+  distinct `APPROVAL_*` reason.
+- `asgp.max_retries`, `asgp.max_retry_after_seconds`, `asgp.max_unavailable` and
+  `asgp.approval_poll_seconds` settings.
 
 ### Packaging
 
