@@ -12,7 +12,7 @@ from app.domain.intents import (
     IntentDraftCreate,
     IntentToken,
 )
-from app.services.intent_service import DraftNotFound
+from app.services.intent_service import DraftNotFound, NoAllowedTools
 
 router = APIRouter(prefix="/intents", tags=["intents"])
 
@@ -50,6 +50,8 @@ def confirm_draft(
     except ValidationError as error:
         detail = error.errors(include_url=False, include_input=False, include_context=False)
         raise HTTPException(status_code=422, detail=detail) from error
+    except NoAllowedTools as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
 

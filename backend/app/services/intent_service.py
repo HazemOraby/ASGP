@@ -18,6 +18,10 @@ class DraftNotFound(LookupError):
     pass
 
 
+class NoAllowedTools(ValueError):
+    pass
+
+
 class IntentService:
     """Draft → human confirmation → session + signed intent token."""
 
@@ -71,6 +75,9 @@ class IntentService:
         draft = self.get_draft(draft_id)
         if draft.status is not DraftStatus.PENDING:
             raise ValueError(f"Draft is {draft.status.value}, not pending")
+        allowed = edits.allowed_tools if edits.allowed_tools is not None else draft.allowed_tools
+        if not allowed:
+            raise NoAllowedTools("No registered tool matches this intent; register tools first")
         request = SessionCreate(
             intent=draft.intent,
             allowed_tools=(
