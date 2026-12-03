@@ -11,6 +11,24 @@ pip install "asgp-wheels/asgp_sdk-0.1.0-py3-none-any.whl[langchain]"   # extras:
 
 From a checkout, for development: `pip install -e ./sdk`. The package ships `py.typed`.
 
+## Human approval in interrupt mode
+
+LangGraph (`ASGPMiddleware(guard, approval_mode="interrupt")`) and the OpenAI Agents SDK
+(`guard_tools(..., approval_mode="interrupt")` with `resolve_asgp_approvals`) pause the run on
+ESCALATE and check the ASGP approval when the run resumes:
+
+| ASGP says | LangGraph | OpenAI Agents (`resolve_asgp_approvals`) |
+|---|---|---|
+| approved | the tool runs once | `approved`; the tool runs once on `Runner.run` |
+| still pending | pauses again | left in `pending` |
+| unreachable (outage) | pauses again | left in `pending`; call it again later |
+| rejected / expired / already used | the model gets `Blocked by ASGP: APPROVAL_REJECTED` / `APPROVAL_EXPIRED` / `APPROVAL_CONSUMED` with what to do next | rejected with that same message |
+
+The call never runs without an approval that ASGP granted and consumed for this exact action.
+`ToolGuard.check_approval` reports an unreachable ASGP as status `unavailable` (reason
+`ASGP_UNAVAILABLE`), separate from a final `denied`. In wait mode, `ASGPClient.wait_for_approval`
+tolerates up to `max_unavailable_polls` (default 5) failed lookups in a row before it fails
+closed; a refused (`4xx`) lookup ends the wait at once.
 ## Intent tokens: expiry and renewal
 
 `ToolGuard` and `ASGPClient` take the intent token as a fixed string or as a *provider*: any

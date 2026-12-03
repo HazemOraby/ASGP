@@ -89,6 +89,9 @@ class ASGPConnection(BaseModel):
     approval_timeout_seconds: float = Field(default=120, gt=0, le=3600)
     approval_poll_seconds: float = Field(default=2, gt=0, le=60)
     """How often the gateway checks a pending approval (and sends a progress notification)."""
+    approval_max_unavailable_polls: int = Field(default=5, ge=1, le=100)
+    """Approval checks in a row that may fail because ASGP is unreachable before the wait ends
+    with ``ASGP_UNAVAILABLE``; the wait also ends at ``approval_timeout_seconds``."""
     max_blocks: int = Field(default=5, ge=1)
     max_unavailable: int = Field(default=10, ge=1)
     """Consecutive calls ASGP could not verify (outage, rate limit) before the run is stopped."""

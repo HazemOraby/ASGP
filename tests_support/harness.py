@@ -1,9 +1,12 @@
 """In-process ASGP gateway for adapter tests: real backend pipeline, real auth, no network."""
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+import httpx
+from app.db.models import ApprovalRecord
 from app.main import create_app
 from asgp_sdk.contracts import (
     ActionRequest,
@@ -39,6 +42,8 @@ class InProcessClient:
     def __init__(self, client: TestClient, *, on_wait: Any = None) -> None:
         self.client = client
         self.on_wait = on_wait  # simulates the human acting while the agent waits
+        self.unreachable_lookups = 0
+        """The next this many approval lookups fail as if ASGP were unreachable."""
 
     def verify(self, request: ActionRequest) -> VerificationResult:
         response = self.client.post(
@@ -50,6 +55,9 @@ class InProcessClient:
         return VerificationResult.model_validate(response.json())
 
     def get_approval(self, approval_id: UUID) -> ApprovalResult:
+        if self.unreachable_lookups > 0:
+            self.unreachable_lookups -= 1
+            raise httpx.ConnectError("ASGP unreachable (simulated)")
         response = self.client.get(f"/api/v1/approvals/{approval_id}", headers=h(AGENT))
         response.raise_for_status()
         return ApprovalResult.model_validate(response.json())
@@ -85,6 +93,16 @@ def resolve(client: TestClient, approval_id: UUID | str, resolution: str = "appr
         json={"resolution": resolution},
         headers=h(USER),
     ).raise_for_status()
+
+
+def expire(client: TestClient, approval_id: UUID | str) -> None:
+    """Move the approval's expiry into the past; ASGP reports it expired on the next look."""
+    store = client.app.state.services.store
+    with store.database.session() as db:
+        db.get(ApprovalRecord, str(approval_id)).expires_at = datetime.now(UTC) - timedelta(
+            seconds=1
+        )
+        db.commit()
 
 
 def setup_mail_session(client: TestClient) -> str:
