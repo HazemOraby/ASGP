@@ -42,6 +42,9 @@ except ImportError as error:  # pragma: no cover - optional dependency
 from asgp_sdk.contracts import DecisionOutcome
 from asgp_sdk.guard import GuardDecision, ToolGuard
 
+_SCAN_CHUNK_SIZE = 100_000
+_SCAN_OVERLAP = 2_000
+
 
 async def _decide(
     guard: ToolGuard, tool_name: str, tool_input: dict[str, Any], call_id: str | None
@@ -128,11 +131,14 @@ def _mcp_quarantine(response: Any) -> Any | None:
 
 
 def asgp_post_tool_use_hook(guard: ToolGuard):
+    if guard.content_guard is None:
+        raise ValueError("PostToolUse result scanning requires guard.content_guard")
+
     async def hook(input_data: dict[str, Any], tool_use_id: str | None, context: Any) -> dict:
         if input_data.get("hook_event_name") != "PostToolUse":
             return {}
         response = input_data.get("tool_response")
-        if guard.content_guard is None or response is None or _unscannable(response):
+        if response is None or _unscannable(response):
             return _stop_unscanned()
         try:
             serialized = (
@@ -140,14 +146,18 @@ def asgp_post_tool_use_hook(guard: ToolGuard):
             )
             if not serialized:
                 return _stop_unscanned()
-            scanned = await asyncio.to_thread(
-                guard.scan_result, serialized, source=f"claude:{input_data.get('tool_name', '')}"
-            )
-            if not isinstance(scanned, str):
-                return _stop_unscanned()
+            source = f"claude:{input_data.get('tool_name', '')}"
+            step = _SCAN_CHUNK_SIZE - _SCAN_OVERLAP
+            for start in range(0, len(serialized), step):
+                chunk = serialized[start : start + _SCAN_CHUNK_SIZE]
+                scanned = await asyncio.to_thread(guard.scan_result, chunk, source=source)
+                if not isinstance(scanned, str):
+                    return _stop_unscanned()
+                if scanned != chunk:
+                    break
         except Exception:
             return _stop_unscanned()
-        if scanned == serialized:
+        if scanned == chunk and start + _SCAN_CHUNK_SIZE >= len(serialized):
             return {}  # no opinion: the SDK passes the original result through
         name = input_data.get("tool_name", "")
         if isinstance(name, str) and name.startswith("mcp__"):
