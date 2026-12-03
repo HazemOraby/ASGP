@@ -12,7 +12,15 @@ import pytest
 from asgp_sdk import RunTerminated, ToolGuard
 from asgp_sdk.contracts import DecisionOutcome
 
-from tests_support.harness import USER, InProcessClient, gateway, h, resolve, setup_mail_session
+from tests_support.harness import (
+    USER,
+    InProcessClient,
+    expire,
+    gateway,
+    h,
+    resolve,
+    setup_mail_session,
+)
 
 
 class Tools:
@@ -216,7 +224,58 @@ def test_langgraph_rejected_approval_never_runs_the_tool(tmp_path: Path) -> None
         finished = agent.invoke(Command(resume="rejected"), config)
 
     assert impl.calls == []
-    assert tool_messages(finished)[-1].content == "Blocked by ASGP: RISK_THRESHOLD_ESCALATE"
+    # The model learns what happened to the approval, not the original escalation reason.
+    assert tool_messages(finished)[-1].content == (
+        "Blocked by ASGP: APPROVAL_REJECTED. "
+        "A human rejected this call in the ASGP dashboard; it did not run."
+    )
+
+
+def test_langgraph_expired_approval_tells_the_model_it_expired(tmp_path: Path) -> None:
+    impl = Tools()
+    with gateway(tmp_path) as client:
+        api = InProcessClient(client)
+        guard = ToolGuard(api, session_id=setup_mail_session(client))
+        agent = create_agent(
+            script([("send_email", {"to": "reviewer@example.test", "body": "hi"})]),
+            lc_tools(impl),
+            middleware=[ASGPMiddleware(guard)],
+            checkpointer=InMemorySaver(),
+        )
+        config = {"configurable": {"thread_id": "t-expired"}}
+        paused = agent.invoke({"messages": [{"role": "user", "content": "Reply"}]}, config)
+        expire(client, paused["__interrupt__"][0].value["approval_id"])
+        finished = agent.invoke(Command(resume="any"), config)
+
+    assert impl.calls == []
+    message = tool_messages(finished)[-1]
+    assert message.status == "error"
+    assert message.content.startswith("Blocked by ASGP: APPROVAL_EXPIRED. The approval request")
+    assert "Retry the call to request approval again." in message.content
+
+
+def test_langgraph_interrupt_pauses_again_while_asgp_is_unreachable(tmp_path: Path) -> None:
+    impl = Tools()
+    with gateway(tmp_path) as client:
+        api = InProcessClient(client)
+        guard = ToolGuard(api, session_id=setup_mail_session(client))
+        agent = create_agent(
+            script([("send_email", {"to": "reviewer@example.test", "body": "hi"})]),
+            lc_tools(impl),
+            middleware=[ASGPMiddleware(guard)],
+            checkpointer=InMemorySaver(),
+        )
+        config = {"configurable": {"thread_id": "t-outage"}}
+        paused = agent.invoke({"messages": [{"role": "user", "content": "Reply"}]}, config)
+        resolve(client, paused["__interrupt__"][0].value["approval_id"], "approved")
+        api.unreachable_lookups = 1  # the human approved, but ASGP is briefly unreachable
+        during_outage = agent.invoke(Command(resume="approved"), config)
+        assert impl.calls == []  # never runs without the approval being checked and consumed
+        finished = agent.invoke(Command(resume="approved"), config)
+
+    assert "__interrupt__" in during_outage  # paused again instead of refusing the call
+    assert impl.calls == [("send_email", {"to": "reviewer@example.test", "body": "hi"})]
+    assert tool_messages(finished)[-1].content == "sent to reviewer@example.test"
 
 
 def test_wait_mode_and_toolnode_wrapper(tmp_path: Path) -> None:

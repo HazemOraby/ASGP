@@ -129,6 +129,7 @@ async def serve(config: GatewayConfig) -> None:
             ),
             refresh_seconds=config.tools_refresh_seconds,
             approval_poll_seconds=config.asgp.approval_poll_seconds,
+            max_unavailable_polls=config.asgp.approval_max_unavailable_polls,
         )
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))

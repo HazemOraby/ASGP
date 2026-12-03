@@ -67,7 +67,9 @@ APPROVAL_EXPIRED = "APPROVAL_EXPIRED"
 class ApprovalOutcome:
     """How the human approval of an escalated call ended (or that it is still pending)."""
 
-    status: Literal["approved", "pending", "denied"]
+    status: Literal["approved", "pending", "denied", "unavailable"]
+    """``unavailable``: ASGP could not be asked (outage); the approval may still be granted, so a
+    caller may look again. It never lets the call run on its own."""
     reason_code: str | None = None
     """Why it was denied: ``APPROVAL_TIMEOUT``, ``APPROVAL_REJECTED``, ``APPROVAL_EXPIRED``,
     ``APPROVAL_CONSUMED``, ``APPROVAL_ACTION_MISMATCH`` or ``ASGP_UNAVAILABLE``."""
@@ -287,14 +289,28 @@ class ToolGuard:
         return self.resolve_approval(decision).approved
 
     def check_approval(self, decision: GuardDecision) -> ApprovalOutcome:
-        """One non-blocking look at the approval; consumes it if approved."""
+        """One non-blocking look at the approval; consumes it if approved.
+
+        A lookup that failed because ASGP could not be reached returns ``unavailable``: the
+        approval may still be granted, so the caller may look again (within its own limits).
+        A refused lookup, a failed consumption or a binding mismatch is a final ``denied``: an
+        approval is never consumed twice and never for another action.
+        """
         getter = getattr(self.verifier, "get_approval", None)
         consumer = getattr(self.verifier, "consume_approval", None)
         if decision.approval_id is None or getter is None or consumer is None:
             return self.approval_denied("ASGP_UNAVAILABLE")
         try:
             approval = getter(decision.approval_id)
-        except Exception:
+        except Exception as error:
+            _, outage = classify_failure(error)
+            if outage:
+                return ApprovalOutcome(
+                    "unavailable",
+                    UNAVAILABLE,
+                    "ASGP could not be reached to check the human approval, so the call did not "
+                    "run. Retry the call once ASGP is reachable.",
+                )
             return self.approval_denied("ASGP_UNAVAILABLE")
         if approval.action_id != decision.action_id:
             return self.approval_denied("APPROVAL_ACTION_MISMATCH")
@@ -309,8 +325,14 @@ class ToolGuard:
         return ApprovalOutcome("approved")
 
     def poll_approval(self, decision: GuardDecision) -> ApprovalPoll:
-        """One non-blocking look at the approval; consumes it if approved."""
+        """One non-blocking look at the approval; consumes it if approved.
+
+        ``pending`` also covers a lookup that failed because ASGP was unreachable (the approval
+        may still be granted). Use ``check_approval`` for the reason.
+        """
         outcome = self.check_approval(decision)
+        if outcome.status == "unavailable":
+            return "pending"
         return "rejected" if outcome.status == "denied" else outcome.status
 
     # --- results ----------------------------------------------------------------------

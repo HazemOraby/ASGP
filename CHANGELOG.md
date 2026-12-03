@@ -7,6 +7,23 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ## [Unreleased]
 
+### asgp-sdk
+
+- Interrupt-mode approvals report how they ended. After a rejection or an expiry, LangGraph
+  gives the model `APPROVAL_REJECTED` / `APPROVAL_EXPIRED` (not the original escalation reason)
+  and `resolve_asgp_approvals` rejects the item with that message (no more
+  `APPROVAL_NOT_GRANTED`).
+- A lookup that fails because ASGP is unreachable no longer ends the approval: LangGraph pauses
+  again, `resolve_asgp_approvals` leaves the item pending, and `ToolGuard.check_approval`
+  returns status `unavailable`. `ASGPClient.wait_for_approval` tolerates
+  `max_unavailable_polls` (default 5) failed lookups in a row.
+
+### asgp-gateway
+
+- The approval wait survives brief ASGP outages: up to `asgp.approval_max_unavailable_polls`
+  (default 5) failed checks in a row, reported in the progress message, before it ends with
+  `ASGP_UNAVAILABLE`.
+
 ## [0.1.0] - not yet released
 
 First packaged release.

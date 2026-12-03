@@ -231,10 +231,29 @@ class ASGPClient:
         *,
         max_wait_seconds: float = 300,
         poll_interval_seconds: float = 1,
+        max_unavailable_polls: int = 5,
     ) -> None:
+        """Wait for a human to resolve the approval; consume it if approved.
+
+        A lookup that fails because ASGP is unreachable (after this client's own retries) does
+        not end the wait: up to ``max_unavailable_polls`` such lookups in a row are tolerated
+        while ``max_wait_seconds`` lasts, then the last error is raised (fail closed). A refused
+        lookup (``4xx``) and a failed consumption end the wait at once.
+        """
         deadline = time.monotonic() + max_wait_seconds
+        failed_lookups = 0
         while time.monotonic() < deadline:
-            approval = self.get_approval(approval_id)
+            try:
+                approval = self.get_approval(approval_id)
+            except RequestRejected:
+                raise
+            except VerificationUnavailable:
+                failed_lookups += 1
+                if failed_lookups >= max_unavailable_polls:
+                    raise
+                self._sleep(poll_interval_seconds)
+                continue
+            failed_lookups = 0
             if approval.action_id != action_id:
                 raise VerificationUnavailable("Approval action binding mismatch")
             if approval.status is ApprovalState.APPROVED:

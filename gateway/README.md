@@ -123,7 +123,9 @@ An escalated call is held while the gateway checks the approval every `asgp.appr
 | rejected | `Blocked by ASGP: APPROVAL_REJECTED. A human rejected this call …` | no |
 | nobody decided in time | `Blocked by ASGP: APPROVAL_TIMEOUT. A human approval was requested, but nobody approved it within 120 s … Open Approvals in the ASGP dashboard, retry the call, and approve the new request while it waits.` | no |
 | the approval expired in ASGP | `Blocked by ASGP: APPROVAL_EXPIRED. …` | no |
-| ASGP could not be reached | `Blocked by ASGP: ASGP_UNAVAILABLE` | no |
+| ASGP could not be reached for `asgp.approval_max_unavailable_polls` checks in a row (default 5) | `Blocked by ASGP: ASGP_UNAVAILABLE. ASGP could not be reached to check the human approval, so the call did not run. Retry the call once ASGP is reachable.` | no |
+
+A check that fails because ASGP is unreachable does not end the wait at once: the gateway keeps checking, logs a warning, and adds `(ASGP is unreachable right now, still waiting)` to the progress message. One answered check resets the count. If ASGP stays unreachable until the timeout, the call ends with `APPROVAL_TIMEOUT`.
 
 The SDK adapters that wait (raw loop, LangChain `approval_mode="wait"`, Claude Agent SDK, OpenAI Agents `approval_mode="wait"`) return the same reason codes and messages.
 
