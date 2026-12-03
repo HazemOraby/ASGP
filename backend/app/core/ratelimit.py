@@ -122,10 +122,11 @@ class RateLimiter:
 # counter for unique members even when two workers arrive in the same millisecond.
 _REDIS_WINDOW_SCRIPT = """
 local key, seq = KEYS[1], KEYS[2]
-local now = tonumber(ARGV[1])
-local window = tonumber(ARGV[2])
-local limit = tonumber(ARGV[3])
-local action = ARGV[4]
+local time = redis.call('TIME')
+local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
+local window = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
+local action = ARGV[3]
 redis.call('ZREMRANGEBYSCORE', key, '-inf', now - window)
 local used = redis.call('ZCARD', key)
 local allowed = (used < limit) and 1 or 0
@@ -160,14 +161,11 @@ class RedisRateLimiter:
     ) -> RateLimitDecision:
         key = f"asgp:ratelimit:{subject_digest(bucket + ':' + subject)}"
         try:
-            seconds, micros = self._client.time()
-            now = seconds * 1000 + micros // 1000
             allowed, used, retry = self._client.eval(
                 _REDIS_WINDOW_SCRIPT,
                 2,
                 key,
                 f"{key}:seq",
-                now,
                 window_seconds * 1000,
                 limit,
                 action,
