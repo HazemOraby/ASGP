@@ -44,6 +44,17 @@ curl -s -X POST $ASGP/api/v1/intents/drafts/<draft_id>/confirm -H "X-ASGP-Key: $
 
 `example.gateway.json` fronts the reference filesystem server. The `register` command registers the tools listed under `tools`; the example sets `register_tools` to false to avoid registering again when the session starts. Anything else stays unregistered and is blocked (`UNREGISTERED_TOOL`). Tool names must match what the upstream server publishes - check them with `tools/list`.
 
+### Which tools the client sees (`expose`)
+
+| `expose` | `tools/list` returns |
+|---|---|
+| `"registered"` (default) | only upstream tools registered in ASGP, read from `GET /api/v1/tools` with the agent key |
+| `"all"` | every upstream tool, registered or not |
+
+With `"registered"` the model is not offered tools that ASGP would always block, so it does not waste calls (and blocks) on them. The list is re-read at most every `tools_refresh_seconds` (default 30) when the client lists or calls tools, so a tool registered later appears without a restart. When the list changes during a call, the gateway sends `notifications/tools/list_changed`: in-session on older MCP protocol versions, and on `subscriptions/listen` streams on 2026-07-28+. If the registry cannot be read, the last known list is kept (nothing is advertised if it was never read).
+
+Hiding a tool does not replace ASGP: a client that calls a hidden tool anyway is still verified, blocked while the tool is unregistered, and audited. Tools that the confirmed session forbids are not hidden, because sessions are owner-only and the gateway's agent key cannot read them; ASGP blocks those calls (`TOOL_FORBIDDEN`).
+
 Secrets come from the environment:
 
 | Variable | Purpose |
@@ -86,4 +97,4 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 
 ## Tests
 
-`gateway/tests/test_gateway.py` runs real in-memory MCP servers against the real ASGP pipeline; `test_end_to_end_stdio.py` runs the CLI as a subprocess against an HTTP backend and a stdio upstream; `test_streamable_http.py` drives the Streamable-HTTP app with a real MCP client (bearer auth, ALLOW and BLOCK).
+`gateway/tests/test_gateway.py` runs real in-memory MCP servers against the real ASGP pipeline; `test_expose_registered.py` covers `expose` (registered-only listing, hidden tools still blocked, refresh and `tools/list_changed` on both protocol eras, an unreadable registry); `test_end_to_end_stdio.py` runs the CLI as a subprocess against an HTTP backend and a stdio upstream; `test_streamable_http.py` drives the Streamable-HTTP app with a real MCP client (bearer auth, ALLOW and BLOCK).
