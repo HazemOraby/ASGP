@@ -9,6 +9,14 @@ tools and routes every ``tools/call`` through ASGP before forwarding:
 - ESCALATE → the call waits for the human decision (with a timeout) and fails closed.
 - Unknown tools, gateway errors and upstream errors never fall through to execution.
 
+With a ``registered_tools`` source (the CLI's default ``expose: "registered"``), ``tools/list``
+only advertises tools registered in ASGP, so the model is not offered tools that would always
+be blocked. The list is refreshed at most every ``refresh_seconds`` on ``tools/list`` and
+``tools/call``; when it changes during a call, clients get ``notifications/tools/list_changed``
+(in-session on older protocol versions, on a ``subscriptions/listen`` stream on 2026-07-28+).
+A hidden tool that is called anyway still goes through ASGP, which blocks it while it is
+unregistered (fail closed, and audited).
+
 This works for agents you don't own (Claude Desktop, Cursor, any MCP client) with only a config
 change. It is bypass-resistant **only if** the upstream servers are reachable solely through the
 gateway (e.g. launched by it over stdio, or bound to a private network).
@@ -18,7 +26,9 @@ import asyncio
 import contextlib
 import hmac
 import logging
-from collections.abc import AsyncIterator, Mapping
+import math
+import time
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -27,6 +37,7 @@ from asgp_sdk.contracts import DecisionOutcome
 from asgp_sdk.guard import BLOCK_PREFIX, RunTerminated, ToolGuard
 from mcp.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ToolsListChanged
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -75,8 +86,24 @@ class Route:
     tool: types.Tool
 
 
+RegisteredTools = Callable[[], Iterable[str]]
+"""Returns the names of the tools registered in ASGP (blocking; run in a worker thread)."""
+
+
 def _error(text: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=True)
+
+
+async def _notify_tools_changed(ctx: Any, bus: InMemorySubscriptionBus) -> None:
+    """Best effort: tell clients to re-list tools (it is not part of any decision)."""
+    try:
+        await bus.publish(ToolsListChanged())  # 2026-07-28+: subscriptions/listen streams
+    except Exception as error:
+        logger.debug("tools list change not published: %s", error)
+    try:
+        await ctx.session.send_tool_list_changed()  # older protocol versions: in-session
+    except Exception as error:  # the client may not support it; the next tools/list is fresh
+        logger.debug("tools/list_changed not sent: %s", error)
 
 
 class ASGPGateway:
@@ -87,12 +114,22 @@ class ASGPGateway:
         *,
         scan_results: bool = True,
         name: str = "asgp-gateway",
+        registered_tools: RegisteredTools | None = None,
+        refresh_seconds: float = 30.0,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.guard = guard
         self.upstreams = dict(upstreams)
         self.scan_results = scan_results
         self.name = name
         self.routes: dict[str, Route] = {}
+        self.registered_tools = registered_tools
+        self.refresh_seconds = refresh_seconds
+        self._clock = clock
+        self._registered: frozenset[str] = frozenset()  # nothing known yet: advertise nothing
+        self._fetched_at = -math.inf
+        self._refresh_lock = asyncio.Lock()
+        self._events = InMemorySubscriptionBus()
 
     async def discover(self) -> dict[str, Route]:
         """Collect upstream tools. Name clashes are exposed as ``<upstream>__<tool>``."""
@@ -118,15 +155,48 @@ class ASGPGateway:
         self.routes = routes
         return routes
 
+    def visible_names(self) -> list[str]:
+        """Exposed tool names the gateway advertises right now."""
+        if self.registered_tools is None:
+            return list(self.routes)
+        return [name for name in self.routes if name in self._registered]
+
+    async def refresh_registered(self, *, force: bool = False) -> bool:
+        """Re-read the ASGP tool registry if it is due. True if the advertised list changed.
+
+        If the registry cannot be read, the last known list is kept (nothing is advertised if it
+        was never read); calls still go through ASGP, so this never lets a call through.
+        """
+        if self.registered_tools is None:
+            return False
+        async with self._refresh_lock:
+            now = self._clock()
+            if not force and now - self._fetched_at < self.refresh_seconds:
+                return False
+            before = self.visible_names()
+            self._fetched_at = now
+            try:
+                names = await asyncio.to_thread(self.registered_tools)
+                self._registered = frozenset(str(name) for name in names)
+            except Exception as error:
+                logger.warning("Could not read the ASGP tool registry: %s", error)
+                return False
+            return self.visible_names() != before
+
     async def list_tools(self) -> types.ListToolsResult:
         # A list refresh also re-discovers tools after a previously unavailable server recovers.
         await self.discover()
-        return types.ListToolsResult(tools=[route.tool for route in self.routes.values()])
+        await self.refresh_registered()
+        return types.ListToolsResult(
+            tools=[self.routes[name].tool for name in self.visible_names()]
+        )
 
     async def call_tool(self, name: str, arguments: dict[str, Any] | None) -> types.CallToolResult:
         route = self.routes.get(name)
         if route is None:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
+        # A tool hidden from tools/list still goes through ASGP below, which blocks it while it
+        # is unregistered. Nothing here can let a call skip verification.
         try:
             decision = await asyncio.to_thread(self.guard.check, name, arguments or {})
         except RunTerminated:
@@ -172,15 +242,21 @@ class ASGPGateway:
             return await self.list_tools()
 
         async def on_call_tool(
-            _ctx: Any, params: types.CallToolRequestParams
+            ctx: Any, params: types.CallToolRequestParams
         ) -> types.CallToolResult:
+            if await self.refresh_registered():
+                await _notify_tools_changed(ctx, self._events)
             return await self.call_tool(params.name, params.arguments)
 
+        extra: dict[str, Any] = {}
+        if self.registered_tools is not None:  # the advertised list can change
+            extra["on_subscriptions_listen"] = ListenHandler(self._events)
         return Server(
             self.name,
             instructions="Tools are governed by ASGP: some calls may be blocked or need approval.",
             on_list_tools=on_list_tools,
             on_call_tool=on_call_tool,
+            **extra,
         )
 
     def build_http_app(

@@ -17,6 +17,8 @@ import httpx
 import uvicorn
 from asgp_sdk.client import ASGPClient
 from asgp_sdk.guard import ToolGuard
+from mcp import Client, StdioServerParameters
+from mcp.server.lowlevel import NotificationOptions
 from mcp.server.stdio import stdio_server
 
 from asgp_gateway.config import GatewayConfig
@@ -57,6 +59,17 @@ def build_guard(config: GatewayConfig) -> ToolGuard:
         max_blocks=config.asgp.max_blocks,
         approval_timeout_seconds=config.asgp.approval_timeout_seconds,
     )
+
+
+def registered_tool_names(config: GatewayConfig) -> list[str]:
+    """Names of the tools registered in ASGP (``GET /api/v1/tools`` with the agent key)."""
+    response = httpx.get(
+        f"{config.asgp.base_url.rstrip('/')}/api/v1/tools",
+        headers={"X-ASGP-Key": os.getenv(config.asgp.agent_key_env) or ""},
+        timeout=config.asgp.timeout_seconds,
+    )
+    response.raise_for_status()
+    return [str(tool["name"]) for tool in response.json()]
 
 
 def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
@@ -102,11 +115,22 @@ async def serve(config: GatewayConfig) -> None:
                 await managed.start()
             except UpstreamUnavailable:
                 pass  # keep serving healthy upstreams; retry this one on tools/list
-        gateway = ASGPGateway(guard, upstreams, scan_results=config.scan_results)
+        gateway = ASGPGateway(
+            guard,
+            upstreams,
+            scan_results=config.scan_results,
+            registered_tools=(
+                (lambda: registered_tool_names(config)) if config.expose == "registered" else None
+            ),
+            refresh_seconds=config.tools_refresh_seconds,
+        )
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
         if config.register_tools:
             logger.info("Registered in ASGP: %s", register_tools(config, gateway))
+        await gateway.refresh_registered(force=True)
+        if config.expose == "registered":
+            logger.info("Advertising %d registered tool(s)", len(gateway.visible_names()))
         if config.transport == "streamable-http":
             app = gateway.build_http_app(
                 path=config.path,
@@ -122,11 +146,40 @@ async def serve(config: GatewayConfig) -> None:
             return
         server = gateway.build_server()
         read_stream, write_stream = await stack.enter_async_context(stdio_server())
-        await server.run(read_stream, write_stream, server.create_initialization_options())
+        options = server.create_initialization_options(
+            NotificationOptions(tools_changed=config.expose == "registered")
+        )
+        await server.run(read_stream, write_stream, options)
+
+
+async def register(config: GatewayConfig) -> list[str]:
+    """Discover and register configured tools without creating an agent session."""
+    if not os.getenv(config.asgp.admin_key_env):
+        raise SystemExit(f"asgp-gateway register needs {config.asgp.admin_key_env}")
+    async with AsyncExitStack() as stack:
+        upstreams: dict[str, Any] = {}
+        for upstream in config.upstreams:
+            target: Any = upstream.url
+            if upstream.command is not None:
+                target = StdioServerParameters(
+                    command=upstream.command,
+                    args=upstream.args,
+                    env={**os.environ, **upstream.env} if upstream.env else None,
+                )
+            upstreams[upstream.name] = await stack.enter_async_context(Client(target))
+        gateway = ASGPGateway(None, upstreams, scan_results=config.scan_results)
+        await gateway.discover()
+        return register_tools(config, gateway)
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="ASGP MCP gateway (stdio or streamable-http)")
+    parser.add_argument(
+        "action",
+        nargs="?",
+        choices=("register",),
+        help="Register tools before drafting an intent",
+    )
     parser.add_argument("--config", required=True, help="Path to gateway JSON config")
     parser.add_argument(
         "--transport",
@@ -153,6 +206,10 @@ def main(argv: list[str] | None = None) -> None:
         updates["path"] = args.path
     if updates:
         config = config.model_copy(update=updates)
+    if args.action == "register":
+        registered = anyio.run(register, config)
+        print(f"Registered {len(registered)} tool(s): {', '.join(registered)}")
+        return
     if config.transport == "streamable-http":
         resolve_http_bearer_token(config)  # fail fast, before connecting upstreams
     anyio.run(serve, config)
