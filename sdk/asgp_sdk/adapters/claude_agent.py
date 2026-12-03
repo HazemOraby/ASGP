@@ -10,12 +10,21 @@ Two integration points; use either (or both):
 
     options = ClaudeAgentOptions(hooks=asgp_hooks(guard))
 
+Opt in to scan results before the model sees them::
+
+    options = ClaudeAgentOptions(hooks=asgp_hooks(guard, scan_results=True))
+
+This requires a ``content_guard`` on ``guard``. MCP results can be replaced with an ASGP
+quarantine notice; a flagged built-in result stops the run because its replacement schema
+cannot be assumed. Scanner failures and unscannable results also stop the run.
+
 Tool names are the SDK's names (``Bash``, ``Read``, ``mcp__<server>__<tool>`` …); register the
 same names in the ASGP tool registry. On ALLOW the hook returns no opinion (``{}``) so the
 SDK's normal permission rules still apply — ASGP can only make a decision stricter.
 """
 
 import asyncio
+import json
 from typing import Any
 
 try:
@@ -32,6 +41,9 @@ except ImportError as error:  # pragma: no cover - optional dependency
 
 from asgp_sdk.contracts import DecisionOutcome
 from asgp_sdk.guard import GuardDecision, ToolGuard
+
+_SCAN_CHUNK_SIZE = 100_000
+_SCAN_OVERLAP = 2_000
 
 
 async def _decide(
@@ -85,5 +97,89 @@ def asgp_pre_tool_use_hook(guard: ToolGuard):
     return hook
 
 
-def asgp_hooks(guard: ToolGuard, *, matcher: str | None = None) -> dict[str, list[HookMatcher]]:
-    return {"PreToolUse": [HookMatcher(matcher=matcher, hooks=[asgp_pre_tool_use_hook(guard)])]}
+def _unscannable(value: Any) -> bool:
+    if isinstance(value, (bytes, bytearray)):
+        return True
+    if isinstance(value, dict):
+        kind = value.get("type")
+        if isinstance(kind, str) and kind in {"image", "audio", "resource", "blob"}:
+            return True
+        return any(_unscannable(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_unscannable(item) for item in value)
+    return False
+
+
+def _stop_unscanned() -> dict[str, Any]:
+    return {
+        "continue_": False,
+        "stopReason": "ASGP stopped the run: tool output could not be safely scanned.",
+    }
+
+
+def _mcp_quarantine(response: Any) -> Any | None:
+    notice = "[ASGP quarantined this tool output]"
+    block = {"type": "text", "text": notice}
+    if isinstance(response, str):
+        return notice
+    if isinstance(response, list) and all(isinstance(item, dict) for item in response):
+        return [block]
+    if isinstance(response, dict) and isinstance(response.get("content"), list):
+        # Never carry unscanned structured or metadata fields into the replacement.
+        return {"content": [block], "isError": True}
+    return None
+
+
+def asgp_post_tool_use_hook(guard: ToolGuard):
+    if guard.content_guard is None:
+        raise ValueError("PostToolUse result scanning requires guard.content_guard")
+
+    async def hook(input_data: dict[str, Any], tool_use_id: str | None, context: Any) -> dict:
+        if input_data.get("hook_event_name") != "PostToolUse":
+            return {}
+        response = input_data.get("tool_response")
+        if response is None or _unscannable(response):
+            return _stop_unscanned()
+        try:
+            serialized = (
+                response if isinstance(response, str) else json.dumps(response, ensure_ascii=False)
+            )
+            if not serialized:
+                return _stop_unscanned()
+            source = f"claude:{input_data.get('tool_name', '')}"
+            step = _SCAN_CHUNK_SIZE - _SCAN_OVERLAP
+            for start in range(0, len(serialized), step):
+                chunk = serialized[start : start + _SCAN_CHUNK_SIZE]
+                scanned = await asyncio.to_thread(guard.scan_result, chunk, source=source)
+                if not isinstance(scanned, str):
+                    return _stop_unscanned()
+                if scanned != chunk:
+                    break
+        except Exception:
+            return _stop_unscanned()
+        if scanned == chunk and start + _SCAN_CHUNK_SIZE >= len(serialized):
+            return {}  # no opinion: the SDK passes the original result through
+        name = input_data.get("tool_name", "")
+        if isinstance(name, str) and name.startswith("mcp__"):
+            replacement = _mcp_quarantine(response)
+            if replacement is not None:
+                return {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PostToolUse",
+                        "updatedToolOutput": replacement,
+                    }
+                }
+        return _stop_unscanned()  # built-in tools require tool-specific output schemas
+
+    return hook
+
+
+def asgp_hooks(
+    guard: ToolGuard, *, matcher: str | None = None, scan_results: bool = False
+) -> dict[str, list[HookMatcher]]:
+    hooks = {"PreToolUse": [HookMatcher(matcher=matcher, hooks=[asgp_pre_tool_use_hook(guard)])]}
+    if scan_results:
+        hooks["PostToolUse"] = [
+            HookMatcher(matcher=matcher, hooks=[asgp_post_tool_use_hook(guard)], on_failure="block")
+        ]
+    return hooks

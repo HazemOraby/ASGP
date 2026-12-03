@@ -95,6 +95,41 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 - For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.
 - All MCP clients of one gateway process share its single ASGP session, intent token and block counter, so repeated blocks from any client end the run for all of them. Run one gateway per governed agent session; per-client sessions are future work.
 
+### Authenticated HTTP upstream and recovery
+
+For a Streamable-HTTP upstream, map each HTTP header to an environment variable in the
+upstream configuration. The config never contains the credential itself:
+
+```json
+{
+  "upstreams": [
+    {
+      "name": "remote",
+      "url": "https://mcp.example.org/mcp",
+      "headers": {"Authorization": "Bearer ${REMOTE_MCP_TOKEN}"},
+      "timeout_seconds": 10,
+      "call_timeout_seconds": 300
+    }
+  ]
+}
+```
+
+Set `REMOTE_MCP_TOKEN` in the gateway process environment before starting it. A missing
+variable leaves that upstream unavailable; do not place the token in the JSON file.
+The same syntax supports other headers, e.g. `"X-API-Key": "${REMOTE_API_KEY}"`.
+Each upstream has `timeout_seconds` for connection and tool discovery (10 seconds by default,
+up to 120) and `call_timeout_seconds` for tool execution (300 seconds by default, up to 3600).
+
+When an upstream drops or its stdio process crashes, that call returns an error saying its
+outcome is unknown; check the upstream before retrying an action. A failed call is
+**never replayed** (it might already have executed). The gateway reconnects after genuine
+transport failures and re-discovers tools. A tool execution timeout does not restart a
+still-live server. A call blocked before transmission reports that it was not sent.
+Unhealthy upstreams retry with bounded backoff so `tools/list` stays responsive;
+`tools/list` refreshes the published catalog. Healthy upstreams continue to
+work while one is down. Health and failure logs contain the upstream name and error type,
+not credentials or response bodies.
+
 ## Tests
 
 `gateway/tests/test_gateway.py` runs real in-memory MCP servers against the real ASGP pipeline; `test_expose_registered.py` covers `expose` (registered-only listing, hidden tools still blocked, refresh and `tools/list_changed` on both protocol eras, an unreadable registry); `test_end_to_end_stdio.py` runs the CLI as a subprocess against an HTTP backend and a stdio upstream; `test_streamable_http.py` drives the Streamable-HTTP app with a real MCP client (bearer auth, ALLOW and BLOCK).
