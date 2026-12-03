@@ -75,7 +75,7 @@ jobs:
           retention-days: 14
 
   frontend:
-    name: Frontend build and lint
+    name: Frontend build, lint and tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -104,3 +104,6 @@ jobs:
 
       - name: Lint frontend
         run: pnpm lint
+
+      - name: Test frontend
+        run: pnpm test
