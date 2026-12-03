@@ -126,6 +126,53 @@ def test_streamable_http_gateway_routes_and_enforces_asgp(tmp_path: Path) -> Non
         anyio.run(run_http_test)
 
 
+def test_streamable_http_streams_progress_while_waiting_for_approval(tmp_path: Path) -> None:
+    upstream_server = MCPServer("mail")
+
+    @upstream_server.tool()
+    def send_email(to: str, body: str) -> str:
+        """Send an email."""
+        return f"sent to {to}"
+
+    with gateway(tmp_path) as backend_client:
+        guard = ToolGuard(
+            InProcessClient(backend_client),
+            session_id=setup_mail_session(backend_client),
+            approval_timeout_seconds=0.5,
+        )
+        progress: list[float] = []
+
+        async def on_progress(value: float, total: float | None, message: str | None) -> None:
+            progress.append(value)
+
+        async def run() -> types.CallToolResult:
+            async with Client(upstream_server) as upstream_client:
+                gw = ASGPGateway(guard, {"mail": upstream_client}, approval_poll_seconds=0.05)
+                await gw.discover()
+                http_app = gw.build_http_app(path="/mcp")  # SSE-capable by default
+                async with (
+                    http_app.router.lifespan_context(http_app),
+                    httpx2.AsyncClient(
+                        transport=httpx2.ASGITransport(app=http_app),
+                        base_url="http://gateway.test",
+                    ) as http_client,
+                    Client(
+                        streamable_http_client("http://gateway.test/mcp", http_client=http_client)
+                    ) as agent,
+                ):
+                    return await agent.call_tool(
+                        "send_email",
+                        {"to": "reviewer@example.test", "body": "hi"},
+                        progress_callback=on_progress,
+                    )
+
+        result = anyio.run(run)
+
+    assert result.is_error
+    assert result.content[0].text.startswith("Blocked by ASGP: APPROVAL_TIMEOUT.")
+    assert len(progress) >= 3 and progress == sorted(set(progress))
+
+
 UPSTREAM = textwrap.dedent(
     """
     from mcp.server.mcpserver import MCPServer
@@ -225,7 +272,7 @@ def test_streamable_http_cli_end_to_end(tmp_path: Path) -> None:
         assert Path(f"{config.resolve()}.lock.json").exists()
         draft = httpx.post(
             f"{base}/api/v1/intents/drafts",
-            json={"intent": "Read my latest emails"},
+            json={"owner": "alice", "intent": "Read my latest emails"},
             headers=h(AGENT),
         ).json()
         confirmed = httpx.post(

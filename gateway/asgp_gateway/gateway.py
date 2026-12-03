@@ -4,9 +4,14 @@ An MCP server that sits in front of one or more upstream MCP servers. It re-publ
 tools and routes every ``tools/call`` through ASGP before forwarding:
 
 - ALLOW → forwarded to the upstream server; the result is optionally scanned by content
-  ingress before the agent sees it (``scan_results``).
+  ingress before the agent sees it (``scan_results``). Text blocks and every key and string of
+  ``structuredContent`` are scanned; structured output that is not clean, or cannot be fully
+  scanned, is withheld and the result becomes an error.
 - BLOCK → never reaches the upstream; returned as ``isError`` with ``Blocked by ASGP: …``.
-- ESCALATE → the call waits for the human decision (with a timeout) and fails closed.
+- ESCALATE → the call waits for the human decision (with a timeout) and fails closed. While it
+  waits, ASGP is polled and MCP progress notifications are sent to clients that asked for them
+  (a ``progressToken``), so the host can show that a human approval is pending. A timeout or a
+  rejection is returned as ``APPROVAL_TIMEOUT`` / ``APPROVAL_REJECTED``, not as a policy block.
 - Unknown tools, gateway errors and upstream errors never fall through to execution.
 
 With a ``registered_tools`` source (the CLI's default ``expose: "registered"``), ``tools/list``
@@ -28,14 +33,21 @@ import hmac
 import logging
 import math
 import time
-from collections.abc import AsyncIterator, Callable, Iterable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import mcp_types as types
 from asgp_sdk.contracts import DecisionOutcome
-from asgp_sdk.guard import BLOCK_PREFIX, RunTerminated, ToolGuard
+from asgp_sdk.guard import (
+    APPROVAL_TIMEOUT,
+    BLOCK_PREFIX,
+    ApprovalOutcome,
+    GuardDecision,
+    RunTerminated,
+    ToolGuard,
+)
 from mcp.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ToolsListChanged
@@ -96,9 +108,80 @@ class Route:
 RegisteredTools = Callable[[], Iterable[str]]
 """Returns the names of the tools registered in ASGP (blocking; run in a worker thread)."""
 
+ReportProgress = Callable[[float, float | None, str | None], Awaitable[None]]
+"""Sends one MCP progress notification for the current request (a no-op without a token)."""
+
+
+STRUCTURED_QUARANTINE_NOTICE = "[ASGP quarantined this structured tool output]"
+
+# ToolGuard.scan_result scans (and returns) at most this many characters; longer structured text
+# is scanned in overlapping chunks so a payload across a chunk boundary is still seen whole.
+_SCAN_CHUNK_SIZE = 100_000
+_SCAN_OVERLAP = 2_000
+# Bounds on structured output. Past any of them the output is withheld, never partly scanned.
+_MAX_STRUCTURED_DEPTH = 32
+_MAX_STRUCTURED_STRINGS = 10_000
+_MAX_STRUCTURED_CHARS = 1_000_000
+
+
+def _log_governance(
+    name: str, decision: GuardDecision, approval: ApprovalOutcome | None, started: float
+) -> None:
+    """One line per call: how long the governance step held it, and where the time went (KPI)."""
+    if not logger.isEnabledFor(logging.INFO):
+        return
+    parts = [f"ASGP round trip {decision.client_latency_ms or 0:.1f} ms"]
+    if decision.server_latency_ms is not None:
+        parts.append(f"backend pipeline {decision.server_latency_ms:.1f} ms")
+    if approval is not None:
+        parts.append(f"approval wait {approval.waited_ms or 0:.1f} ms")
+    outcome = decision.outcome.value
+    if approval is not None:
+        outcome = "ALLOW (approved)" if approval.approved else approval.reason_code or "DENIED"
+    logger.info(
+        "Governance for %s: %s in %.1f ms (%s)",
+        name,
+        outcome,
+        (time.perf_counter() - started) * 1000,
+        ", ".join(parts),
+    )
+
 
 def _error(text: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=True)
+
+
+def _structured_strings(value: Any) -> list[str] | None:
+    """Every object key and string value in ``value``, in document order.
+
+    Returns None (unscannable) when the output is deeper, has more strings or more characters
+    than the bounds, or holds anything that is not plain JSON. Unlike parameter analysis, which
+    may skip what it cannot reach, nothing here is silently left out of the scan.
+    """
+    strings: list[str] = []
+    total = 0
+
+    def add(text: str) -> bool:
+        nonlocal total
+        total += len(text)
+        strings.append(text)
+        return len(strings) <= _MAX_STRUCTURED_STRINGS and total <= _MAX_STRUCTURED_CHARS
+
+    def collect(node: Any, depth: int) -> bool:
+        if depth > _MAX_STRUCTURED_DEPTH:
+            return False
+        if isinstance(node, str):
+            return add(node)
+        if isinstance(node, dict):
+            return all(
+                isinstance(key, str) and add(key) and collect(item, depth + 1)
+                for key, item in node.items()
+            )
+        if isinstance(node, (list, tuple)):
+            return all(collect(item, depth + 1) for item in node)
+        return node is None or isinstance(node, (bool, int, float))
+
+    return strings if collect(value, 0) else None
 
 
 async def _notify_tools_changed(ctx: Any, bus: InMemorySubscriptionBus) -> None:
@@ -126,6 +209,8 @@ class ASGPGateway:
         clock: Callable[[], float] = time.monotonic,
         metadata_scan: Callable[[str], bool] | None = None,
         lock_file: Path | None = None,
+        approval_poll_seconds: float = 2.0,
+        max_unavailable_polls: int = 5,
     ) -> None:
         self.guard = guard
         self.upstreams = dict(upstreams)
@@ -134,6 +219,10 @@ class ASGPGateway:
         self.routes: dict[str, Route] = {}
         self.registered_tools = registered_tools
         self.refresh_seconds = refresh_seconds
+        self.approval_poll_seconds = approval_poll_seconds
+        self.max_unavailable_polls = max_unavailable_polls
+        """Approval checks in a row that may fail because ASGP is unreachable before the wait
+        ends with ``ASGP_UNAVAILABLE`` (the wait also ends at the approval timeout)."""
         self._clock = clock
         self._registered: frozenset[str] = frozenset()  # nothing known yet: advertise nothing
         self._fetched_at = -math.inf
@@ -142,6 +231,7 @@ class ASGPGateway:
         self.metadata_scan = metadata_scan
         self.lock_file = lock_file
         self.hidden_reasons: dict[str, str] = {}
+        self._metadata_scan_cache: dict[str, bool] = {}
 
     async def discover(self) -> dict[str, Route]:
         """Collect upstream tools. Name clashes are exposed as ``<upstream>__<tool>``."""
@@ -165,22 +255,58 @@ class ASGPGateway:
             pins = {}
         for upstream_name, tool in listed:
             exposed = tool.name if counts[tool.name] == 1 else f"{upstream_name}__{tool.name}"
-            if self.metadata_scan is not None and not await asyncio.to_thread(
-                scan_metadata, tool, self.metadata_scan
-            ):
+            tool_fingerprint = fingerprint(tool)
+            if not await asyncio.to_thread(self._metadata_clean, tool, tool_fingerprint):
                 hidden[exposed] = "TOOL_METADATA_QUARANTINED"
                 logger.warning("Tool metadata quarantined: %s", exposed)
-            elif self.lock_file is not None and pins.get(exposed) != fingerprint(tool):
+            elif self.lock_file is not None and pins.get(exposed) != tool_fingerprint:
                 hidden[exposed] = "TOOL_DEFINITION_CHANGED"
                 logger.warning("Tool definition unpinned or changed: %s", exposed)
-            update: dict[str, Any] = {"name": exposed}
-            if self.scan_results:
-                # Structured output is not scanned and is therefore dropped; stop advertising it.
-                update["output_schema"] = None
-            routes[exposed] = Route(upstream_name, tool.name, tool.model_copy(update=update))
+            tool_copy = tool.model_copy(update={"name": exposed})
+            routes[exposed] = Route(upstream_name, tool.name, tool_copy)
         self.routes = routes
         self.hidden_reasons = hidden
         return routes
+
+    def _metadata_clean(self, tool: types.Tool, tool_fingerprint: str) -> bool:
+        """Scan each definition once per fingerprint; findings and outages fail closed."""
+        if self.metadata_scan is None:
+            return True
+        if tool_fingerprint not in self._metadata_scan_cache:
+            self._metadata_scan_cache[tool_fingerprint] = scan_metadata(tool, self.metadata_scan)
+        return self._metadata_scan_cache[tool_fingerprint]
+
+    async def _refresh_called_route(self, name: str) -> None:
+        """Re-check only the called upstream tool, never the entire catalog.
+
+        The upstream protocol does not expose a single-tool lookup, so this lists only the
+        relevant upstream. The expensive ASGP content check remains cached by fingerprint.
+        """
+        route = self.routes.get(name)
+        if route is None:
+            return
+        try:
+            result = await self.upstreams[route.upstream].list_tools()
+        except UpstreamUnavailable:
+            return
+        current = next((tool for tool in result.tools if tool.name == route.original_name), None)
+        if current is None:
+            self.hidden_reasons[name] = "TOOL_DEFINITION_CHANGED"
+            return
+        current_fingerprint = fingerprint(current)
+        if not await asyncio.to_thread(self._metadata_clean, current, current_fingerprint):
+            self.hidden_reasons[name] = "TOOL_METADATA_QUARANTINED"
+            return
+        try:
+            pins = load_pins(self.lock_file) if self.lock_file else {}
+        except (ValueError, OSError):
+            pins = {}
+        if self.lock_file is not None and pins.get(name) != current_fingerprint:
+            self.hidden_reasons[name] = "TOOL_DEFINITION_CHANGED"
+            return
+        self.hidden_reasons.pop(name, None)
+        tool_copy = current.model_copy(update={"name": name})
+        self.routes[name] = Route(route.upstream, route.original_name, tool_copy)
 
     def visible_names(self) -> list[str]:
         """Exposed tool names the gateway advertises right now."""
@@ -221,11 +347,76 @@ class ASGPGateway:
             tools=[self.routes[name].tool for name in self.visible_names()]
         )
 
-    async def call_tool(self, name: str, arguments: dict[str, Any] | None) -> types.CallToolResult:
-        if self.metadata_scan is not None or self.lock_file is not None:
-            await (
-                self.discover()
-            )  # a changed upstream definition cannot be called through a stale route
+    async def wait_for_approval(
+        self, decision: GuardDecision, report_progress: ReportProgress | None = None
+    ) -> ApprovalOutcome:
+        """Poll ASGP until the human decides or ``guard.approval_timeout_seconds`` runs out.
+
+        Between polls a progress notification (seconds waited out of the timeout) tells the
+        client that the call is alive and waiting for a human. A check that fails because ASGP
+        is unreachable does not end the wait: up to ``max_unavailable_polls`` such checks in a
+        row are tolerated, then the wait ends with ``ASGP_UNAVAILABLE``. Fails closed: only an
+        approval that is granted and consumed for this exact action lets the call through.
+        """
+        timeout = self.guard.approval_timeout_seconds
+        started = time.monotonic()
+        measured_from = time.perf_counter()
+        logger.info(
+            "Tool call %s waits up to %g s for human approval %s (action %s)",
+            decision.tool_name,
+            timeout,
+            decision.approval_id,
+            decision.action_id,
+        )
+        last_progress = -1.0
+        failed_checks = 0
+        while True:
+            outcome = await asyncio.to_thread(self.guard.check_approval, decision)
+            if outcome.status == "unavailable":
+                failed_checks += 1
+                logger.warning(
+                    "Approval %s: ASGP unreachable (%d of %d checks in a row)",
+                    decision.approval_id,
+                    failed_checks,
+                    self.max_unavailable_polls,
+                )
+                if failed_checks >= self.max_unavailable_polls:  # fail closed: ASGP_UNAVAILABLE
+                    return self.guard.record_approval(decision, outcome, measured_from)
+            elif outcome.status != "pending":
+                logger.info(
+                    "Approval %s ended: %s", decision.approval_id, outcome.reason_code or "APPROVED"
+                )
+                return self.guard.record_approval(decision, outcome, measured_from)
+            else:
+                failed_checks = 0
+            elapsed = time.monotonic() - started
+            remaining = timeout - elapsed
+            if remaining <= 0:
+                logger.info("Approval %s timed out after %g s", decision.approval_id, timeout)
+                return self.guard.record_approval(
+                    decision, self.guard.approval_denied(APPROVAL_TIMEOUT), measured_from
+                )
+            if report_progress is not None:
+                # Progress must increase with every notification.
+                last_progress = max(round(elapsed, 1), last_progress + 0.1)
+                note = " (ASGP is unreachable right now, still waiting)" if failed_checks else ""
+                message = (
+                    f"Waiting for human approval in the ASGP dashboard{note} "
+                    f"({math.ceil(remaining)} s left, approval {decision.approval_id})"
+                )
+                try:
+                    await report_progress(last_progress, timeout, message)
+                except Exception as error:  # best effort: never changes the decision
+                    logger.debug("progress notification not sent: %s", error)
+            await asyncio.sleep(min(self.approval_poll_seconds, remaining))
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any] | None,
+        report_progress: ReportProgress | None = None,
+    ) -> types.CallToolResult:
+        await self._refresh_called_route(name)
         if name in self.hidden_reasons:
             return _error(f"{BLOCK_PREFIX}: {self.hidden_reasons[name]}")
         route = self.routes.get(name)
@@ -233,15 +424,18 @@ class ASGPGateway:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
         # A tool hidden from tools/list still goes through ASGP below, which blocks it while it
         # is unregistered. Nothing here can let a call skip verification.
+        started = time.perf_counter()
         try:
             decision = await asyncio.to_thread(self.guard.check, name, arguments or {})
-        except RunTerminated:
-            return _error(f"{BLOCK_PREFIX}: RUN_TERMINATED")
+        except RunTerminated as error:
+            return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
+        approval: ApprovalOutcome | None = None
         if decision.outcome is DecisionOutcome.ESCALATE:
-            approved = await asyncio.to_thread(self.guard.wait_for_approval, decision)
-            if not approved:
-                return _error(decision.message)
-        elif decision.outcome is not DecisionOutcome.ALLOW:
+            approval = await self.wait_for_approval(decision, report_progress)
+        _log_governance(name, decision, approval, started)
+        if approval is not None and not approval.approved:
+            return _error(approval.message)
+        if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
             return _error(decision.message)
         try:
             result = await self.upstreams[route.upstream].call_tool(
@@ -263,10 +457,14 @@ class ASGPGateway:
         return await asyncio.to_thread(self._scan, name, result)
 
     def _scan(self, name: str, result: types.CallToolResult) -> types.CallToolResult:
+        source = f"mcp:{name}"
         content: list[Any] = []
+        quarantined = False
         for block in result.content:
             if isinstance(block, types.TextContent):
-                scanned = self.guard.scan_result(block.text, source=f"mcp:{name}")
+                scanned = self.guard.scan_result(block.text, source=source)
+                # Clean ingress returns the scanned text unchanged; anything else is a notice.
+                quarantined = quarantined or scanned != block.text[:_SCAN_CHUNK_SIZE]
                 content.append(block.model_copy(update={"text": scanned}))
             else:
                 content.append(
@@ -275,8 +473,34 @@ class ASGPGateway:
                         text=f"[ASGP withheld non-text tool output ({block.type}) from scanning]",
                     )
                 )
-        # structured_content is not scanned, so it is not passed through.
-        return result.model_copy(update={"content": content, "structured_content": None})
+        update: dict[str, Any] = {"content": content}
+        if result.structured_content is not None and (
+            quarantined or not self._structured_clean(result.structured_content, source)
+        ):
+            # Fail closed: the agent never sees structured output that did not scan clean. The
+            # result becomes an error so clients do not expect output matching the tool's schema.
+            content.append(types.TextContent(type="text", text=STRUCTURED_QUARANTINE_NOTICE))
+            update.update(structured_content=None, is_error=True)
+        return result.model_copy(update=update)
+
+    def _structured_clean(self, value: Any, source: str) -> bool:
+        """True only if every key and string in ``value`` was scanned and found clean."""
+        try:
+            strings = _structured_strings(value)
+            if strings is None:
+                return False
+            text = "\n".join(strings)
+            step = _SCAN_CHUNK_SIZE - _SCAN_OVERLAP
+            for start in range(0, len(text), step):
+                chunk = text[start : start + _SCAN_CHUNK_SIZE]
+                if self.guard.scan_result(chunk, source=source) != chunk:
+                    return False
+                if start + _SCAN_CHUNK_SIZE >= len(text):
+                    break
+        except Exception as error:
+            logger.warning("Structured output of %s not scanned: %s", source, error)
+            return False
+        return True
 
     def build_server(self) -> Server:
         async def on_list_tools(_ctx: Any, _params: Any) -> types.ListToolsResult:
@@ -287,7 +511,9 @@ class ASGPGateway:
         ) -> types.CallToolResult:
             if await self.refresh_registered():
                 await _notify_tools_changed(ctx, self._events)
-            return await self.call_tool(params.name, params.arguments)
+            return await self.call_tool(
+                params.name, params.arguments, report_progress=ctx.session.report_progress
+            )
 
         extra: dict[str, Any] = {}
         if self.registered_tools is not None:  # the advertised list can change
@@ -304,11 +530,16 @@ class ASGPGateway:
         self,
         *,
         path: str = "/mcp",
-        json_response: bool = True,
+        json_response: bool = False,
         stateless: bool = False,
         bearer_token: str | None = None,
     ) -> Starlette:
-        """Build a Starlette ASGI app serving this gateway over Streamable-HTTP."""
+        """Build a Starlette ASGI app serving this gateway over Streamable-HTTP.
+
+        ``json_response=False`` (default) lets a long call (an approval wait) stream progress
+        notifications and keep-alive pings over SSE; quick calls still get a plain JSON reply on
+        2026-07-28 clients. With ``json_response=True`` progress notifications are dropped.
+        """
         server = self.build_server()
         session_manager = StreamableHTTPSessionManager(
             app=server,

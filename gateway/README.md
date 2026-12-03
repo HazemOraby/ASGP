@@ -6,13 +6,30 @@ An MCP server that sits between an MCP client (Claude Desktop, Cursor, any agent
 |---|---|---|
 | ALLOW | the upstream result (scanned by content ingress if `scan_results`) | yes |
 | BLOCK | `isError: true`, `Blocked by ASGP: <reasons>` | **no** |
-| ESCALATE | waits for the human in the ASGP dashboard (`approval_timeout_seconds`), then ALLOW or BLOCK | only if approved |
-| gateway unreachable / error | `Blocked by ASGP: ASGP_UNAVAILABLE` (fail closed) | **no** |
-| too many blocks | `Blocked by ASGP: RUN_TERMINATED` | **no** |
+| ESCALATE | waits for the human in the ASGP dashboard (`approval_timeout_seconds`), with progress notifications; then the result, or `APPROVAL_REJECTED` / `APPROVAL_TIMEOUT` (see [Waiting for human approval](#waiting-for-human-approval-escalate)) | only if approved |
+| ASGP unreachable or `5xx` (after retries) | `Blocked by ASGP: ASGP_UNAVAILABLE` (fail closed) | **no** |
+| ASGP rate limit `429` (after retries) | `Blocked by ASGP: ASGP_RATE_LIMITED` (fail closed) | **no** |
+| ASGP refuses the request (other `4xx`) | `Blocked by ASGP: ASGP_REQUEST_REJECTED` | **no** |
+| too many blocks (`asgp.max_blocks`, default 5) | `Blocked by ASGP: RUN_TERMINATED` | **no** |
+| ASGP unavailable for `asgp.max_unavailable` calls in a row (default 10) | `Blocked by ASGP: RUN_TERMINATED_ASGP_UNAVAILABLE` | **no** |
+
+Connection errors, `5xx` and `429` are retried `asgp.max_retries` times (default 2) with backoff; a `429` waits for `Retry-After` up to `asgp.max_retry_after_seconds` (default 10). Outages and rate limits are not counted as policy blocks: they stop the run only after `max_unavailable` failures in a row, and one successful verification resets that count.
 
 Use the gateway when you **don't own the agent code** but its tools are MCP servers (see `docs/context/DESIGN.md` §5). It is bypass-resistant only if the upstream servers can be reached **only** through the gateway — e.g. the gateway launches them over stdio, as below.
 
 ## Install
+
+From a [GitHub release](https://github.com/HazemOraby/ASGP/releases), without a checkout. The gateway needs the `asgp-sdk` wheel from the same release, which is not on PyPI. The repository is private, so `gh` must be signed in with an account that can read it:
+
+```bash
+gh release download v0.1.0 -R HazemOraby/ASGP -p "*.whl" -D asgp-wheels
+pip install asgp-wheels/asgp_sdk-0.1.0-py3-none-any.whl asgp-wheels/asgp_gateway-0.1.0-py3-none-any.whl
+asgp-gateway --help
+```
+
+Name both wheel files: pip then takes `asgp-sdk` from the release, never from a package index. Other dependencies come from PyPI.
+
+From a checkout, for development:
 
 ```bash
 pip install -e ./sdk -e ./gateway
@@ -20,7 +37,9 @@ pip install -e ./sdk -e ./gateway
 
 ## 1. Register tools (admin, before drafting)
 
-The gateway scans tool names, descriptions, and every string in input schemas through ASGP content scanning before advertising tools. Suspicious metadata or a scanner outage hides the tool and blocks direct calls with `TOOL_METADATA_QUARANTINED`. Registration pins SHA-256 hashes of the tool name, description and input schema in `<config path>.lock.json` after successful registration. Keep the lock file with the config across restarts and replicas. A missing or changed fingerprint hides the tool and blocks direct calls with `TOOL_DEFINITION_CHANGED`; run `asgp-gateway register --config ...` with the admin key to approve an intentional change. Changes are logged by tool name without recording untrusted descriptions. Set `tool_lock_file` in the config to choose a persistent path. Runtime and registration scanning fail closed when ASGP is unavailable.
+The gateway scans the complete model-visible definition — name, title, description, input/output schemas and annotations (including permission hints) — through the existing ASGP SDK content-ingress client before advertising tools. A suspicious definition or scanner outage hides the tool and blocks direct calls with `TOOL_METADATA_QUARANTINED`. The definition is joined and scanned together (so a payload split across fields is still caught), then cached by its fingerprint until it changes.
+
+Registration pins a SHA-256 hash of that full definition in `<config path>.lock.json` after successful registration. Keep the lock file with the config across restarts and replicas. On a first run there is no lock file, so every tool is intentionally hidden with `TOOL_DEFINITION_CHANGED`; run `asgp-gateway register --config ...` with the admin key to create the accepted pins. The same command is how to accept an intentional upstream definition change. Changes are logged by tool name without recording untrusted descriptions. Set `tool_lock_file` in the config to choose a persistent path.
 
 Set `ASGP_ADMIN_KEY`, then connect to the upstream and register every configured tool:
 
@@ -33,10 +52,10 @@ This command does not require `ASGP_SESSION_ID`, `ASGP_INTENT_TOKEN`, or an agen
 ## 2. Confirm the intent (human)
 
 ```bash
-# agent/app drafts a scope
+# agent/app drafts a scope; "owner" names the user key that must confirm it
 curl -s -X POST $ASGP/api/v1/intents/drafts -H "X-ASGP-Key: $AGENT_KEY" \
-     -H 'Content-Type: application/json' -d '{"intent": "Read my project notes"}'
-# the human reviews the summary and confirms (user key)
+     -H 'Content-Type: application/json' -d '{"intent": "Read my project notes", "owner": "alice"}'
+# the owner reviews the summary and confirms with their own user key (any other key gets 404)
 curl -s -X POST $ASGP/api/v1/intents/drafts/<draft_id>/confirm -H "X-ASGP-Key: $USER_KEY" \
      -H 'Content-Type: application/json' -d '{"allowed_paths": ["/home/me/projects/demo"]}'
 # -> session.session_id and intent_token.token
@@ -64,6 +83,7 @@ Secrets come from the environment:
 | `ASGP_AGENT_KEY` | agent-role API key used for verification |
 | `ASGP_SESSION_ID` | the confirmed session |
 | `ASGP_INTENT_TOKEN` | the signed intent token from step 2 |
+| `ASGP_INTENT_TOKEN_FILE` | optional, instead of `ASGP_INTENT_TOKEN`: a file holding the token, read on every call so the token can be renewed without a restart (see [Renewing the intent token](#renewing-the-intent-token)); also settable as `asgp.intent_token_file` |
 | `ASGP_ADMIN_KEY` | required by the one-time `register` command, or automatic registration if `register_tools` is true |
 
 ## 4. Point the MCP client at the gateway
@@ -91,11 +111,73 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 ## Behaviour notes
 
 - Name clashes across upstreams are exposed as `<upstream>__<tool>`; register that name in ASGP.
-- With `scan_results` (default on), text results pass through content ingress; quarantined output is replaced, non-text output is withheld, and `structuredContent` is dropped (output schemas are not advertised) because it is not scanned.
+- With `scan_results` (default on), text results pass through content ingress; quarantined output is replaced and non-text output is withheld.
+- `structuredContent` is scanned too: every object key and string value is extracted (document order, joined so a payload split across fields is still seen) and scanned in overlapping 100,000-character chunks. Clean structured output and the tool's `outputSchema` pass through unchanged. If any part is quarantined, a text block of the same result is quarantined, the scanner fails, or the output is past the bounds (depth 32, 10,000 strings, 1,000,000 characters) or not plain JSON, `structuredContent` is withheld, `[ASGP quarantined this structured tool output]` is appended and the result is marked `isError`, so clients do not expect output matching the schema.
 - Upstream exceptions become `isError` results and never leak stack traces.
 - Transport: `stdio` (default) or `streamable-http` (`asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp`).
 - For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.
 - All MCP clients of one gateway process share its single ASGP session, intent token and block counter, so repeated blocks from any client end the run for all of them. Run one gateway per governed agent session; per-client sessions are future work.
+
+### Renewing the intent token
+
+An intent token is valid for `ASGP_INTENT_TOKEN_TTL_SECONDS` (default 3600), and it goes stale as
+soon as the user changes the session's intent (`PUT /api/v1/sessions/{id}/intent`). From then on
+ASGP blocks every call:
+
+| Situation | The client sees | Counts toward `max_blocks` / ends the session |
+|---|---|---|
+| token expired | `Blocked by ASGP: INTENT_TOKEN_EXPIRED. The intent token for this session has expired … the session owner must issue a new intent token …` | no |
+| intent changed | `Blocked by ASGP: INTENT_TOKEN_STALE. The user changed this session's intent …` | no |
+| token file missing, unreadable or empty | `Blocked by ASGP: INTENT_TOKEN_UNAVAILABLE …` (nothing is sent to ASGP) | no |
+| forged, malformed, missing or another session's token | `Blocked by ASGP: INTENT_TOKEN_…` | **yes**, as any block |
+
+Expired and stale tokens also do not raise the session's risk score: they come from time passing
+or the user's own change, not from anything the agent tried. Only the session owner can issue a
+new token, so the agent can never renew its own:
+
+```bash
+curl -X POST "$ASGP/api/v1/intents/sessions/$ASGP_SESSION_ID/token" -H "X-ASGP-Key: $USER_KEY"
+# -> {"token": "v1....", "expires_at": "..."}
+```
+
+With `ASGP_INTENT_TOKEN` the new token only takes effect after the MCP host restarts the gateway.
+With a token file it takes effect on the next call: set `ASGP_INTENT_TOKEN_FILE` (or
+`asgp.intent_token_file`) instead of `ASGP_INTENT_TOKEN`, and replace the file's content with the
+new token. Replace it atomically, so a call never reads half a token:
+
+```bash
+printf '%s' "$NEW_TOKEN" > token.new && mv token.new /path/to/intent-token
+```
+
+The file is a secret: restrict its permissions to the user running the gateway. The gateway
+refuses to start if the configured file is missing or empty, and the file wins if both it and
+`ASGP_INTENT_TOKEN` are set.
+
+### Waiting for human approval (ESCALATE)
+
+An escalated call is held while the gateway checks the approval every `asgp.approval_poll_seconds` (default 2) for up to `asgp.approval_timeout_seconds` (default 120). If the client sent a `progressToken` with the call, every check also sends an MCP progress notification. Its `progress` is the seconds waited, `total` is the timeout, and the message says the call is waiting for human approval in the ASGP dashboard and includes the approval id. Over Streamable-HTTP the gateway answers with SSE when a call runs long, so the notifications and keep-alive pings reach the client. Quick calls still get a plain JSON reply. With `--log-level INFO` the gateway logs when a call starts and stops waiting.
+
+| How the wait ends | What the agent sees | Tool runs? |
+|---|---|---|
+| approved in the dashboard | the tool result | yes, once |
+| rejected | `Blocked by ASGP: APPROVAL_REJECTED. A human rejected this call …` | no |
+| nobody decided in time | `Blocked by ASGP: APPROVAL_TIMEOUT. A human approval was requested, but nobody approved it within 120 s … Open Approvals in the ASGP dashboard, retry the call, and approve the new request while it waits.` | no |
+| the approval expired in ASGP | `Blocked by ASGP: APPROVAL_EXPIRED. …` | no |
+| ASGP could not be reached for `asgp.approval_max_unavailable_polls` checks in a row (default 5) | `Blocked by ASGP: ASGP_UNAVAILABLE. ASGP could not be reached to check the human approval, so the call did not run. Retry the call once ASGP is reachable.` | no |
+
+A check that fails because ASGP is unreachable does not end the wait at once: the gateway keeps checking, logs a warning, and adds `(ASGP is unreachable right now, still waiting)` to the progress message. One answered check resets the count. If ASGP stays unreachable until the timeout, the call ends with `APPROVAL_TIMEOUT`.
+
+The SDK adapters that wait (raw loop, LangChain `approval_mode="wait"`, Claude Agent SDK, OpenAI Agents `approval_mode="wait"`) return the same reason codes and messages.
+
+**Choosing `approval_timeout_seconds`.** Keep it below the time your MCP host allows for one tool call, leaving room for verification and the tool itself. Otherwise the host gives up first and the agent never sees why.
+
+- **Claude Code** (documented in [Claude Code MCP docs](https://code.claude.com/docs/en/mcp)): `MCP_TOOL_TIMEOUT` (milliseconds, default about 28 hours), or a per-server `"timeout"` in `.mcp.json`, is a hard limit that progress notifications do not extend. A separate idle timeout (`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, default 5 minutes for HTTP servers and 30 minutes for stdio) aborts a call that sends no response and no progress. The gateway's progress notifications every 2 s keep that idle timer from firing. The default 120 s works. If you raise it, set the server's `"timeout"` above it.
+- **Cursor** (from a [Cursor forum thread](https://forum.cursor.com/t/agent-acp-mcp-tools-call-times-out-at-60s-with-no-way-to-configure-it/163925); not tested by us): Cursor staff confirmed that the `agent` CLI / ACP path stops `tools/call` after a fixed 60 s, and progress notifications do not extend it. Use `"approval_timeout_seconds": 45` there. The same reply gives the IDE about 60 minutes, so the default 120 s fits the IDE.
+- **Claude Desktop** (not tested by us): a [user report](https://github.com/anthropics/claude-code/issues/63379), now closed, said Desktop cancelled stdio tool calls at about 60 s. Until this host is tested (ASGP-34), use `"approval_timeout_seconds": 45` with it.
+
+### Measuring the gateway's overhead
+
+With `--log-level INFO` the gateway logs one line per tool call: how long the governance step held it, split into the ASGP round trip, the backend pipeline and (for ESCALATE) the approval wait, for example `Governance for read_email: ALLOW in 9.8 ms (ASGP round trip 9.1 ms, backend pipeline 5.0 ms)`. `python -m demo.bench_overhead` measures the same tool directly against the upstream and through the gateway and writes `evaluation/latest/OVERHEAD.md` (median, P95, P99, with the machine it ran on).
 
 ### Authenticated HTTP upstream and recovery
 

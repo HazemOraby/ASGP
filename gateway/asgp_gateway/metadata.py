@@ -5,7 +5,6 @@ import json
 import os
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import mcp_types as types
 
@@ -13,27 +12,46 @@ import mcp_types as types
 def fingerprint(tool: types.Tool) -> str:
     definition = {
         "name": tool.name,
+        "title": getattr(tool, "title", None),
         "description": tool.description,
         "input_schema": tool.input_schema,
+        "output_schema": getattr(tool, "output_schema", None),
+        "annotations": getattr(tool, "annotations", None),
     }
-    payload = json.dumps(definition, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    payload = json.dumps(
+        definition, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
+    )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def scan_metadata(tool: types.Tool, scan: Callable[[str], bool]) -> bool:
-    """Scan all model-visible metadata, including names and input-schema strings."""
+def metadata_text(tool: types.Tool) -> str:
+    """Return every model-visible definition field as one scanner payload."""
+    definition = {
+        "name": tool.name,
+        "title": getattr(tool, "title", None),
+        "description": tool.description,
+        "input_schema": tool.input_schema,
+        "output_schema": getattr(tool, "output_schema", None),
+        "annotations": getattr(tool, "annotations", None),
+    }
+    # JSON contains object keys too, so instructions split between schema fields stay together.
+    return json.dumps(definition, sort_keys=True, ensure_ascii=False, default=str)
 
-    def clean(value: Any) -> bool:
-        if isinstance(value, str):
-            return scan(value)
-        if isinstance(value, dict):
-            return all(clean(key) and clean(item) for key, item in value.items())
-        if isinstance(value, list):
-            return all(clean(item) for item in value)
-        return True
+
+def scan_metadata(tool: types.Tool, scan: Callable[[str], bool]) -> bool:
+    """Scan all model-visible metadata in a single request where possible."""
 
     try:
-        return clean(tool.name) and clean(tool.description or "") and clean(tool.input_schema)
+        text = metadata_text(tool)
+        chunk_size = 100_000
+        overlap = 2_000
+        step = chunk_size - overlap
+        for start in range(0, len(text), step):
+            if not scan(text[start : start + chunk_size]):
+                return False
+            if start + chunk_size >= len(text):
+                break
+        return True
     except Exception:
         return False
 

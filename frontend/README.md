@@ -26,4 +26,7 @@ Each view has an empty state, with shared loading and API error states. The dash
 ```bash
 pnpm build
 pnpm lint
+pnpm test
 ```
+
+`pnpm test` runs the Vitest suite (`src/**/*.test.tsx`, jsdom, the API mocked at `fetch`). It covers the behaviour that is part of the security model: Approve stays disabled until the action details load, only redacted arguments are shown, decisions go to the exact approval, unauthorized answers are shown, and the approval queue refreshes every 5 s. CI runs it in the frontend job.

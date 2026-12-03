@@ -61,6 +61,15 @@ class AuthConfig:
     def key_count(self) -> int:
         return len(self._keys)
 
+    def is_human(self, name: str) -> bool:
+        """True if ``name`` belongs to a configured ``user`` or ``admin`` key."""
+        if self.mode == "disabled":
+            return name == DEV_PRINCIPAL.name
+        return any(
+            principal.name == name and principal.role is not Role.AGENT
+            for principal in self._keys.values()
+        )
+
     def authenticate(self, presented: str | None) -> Principal | None:
         if self.mode == "disabled":
             return DEV_PRINCIPAL
