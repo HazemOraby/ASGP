@@ -126,7 +126,7 @@ pnpm build
 pnpm lint
 ```
 
-On this branch all **221 automated tests** (backend, SDK adapters against real LangChain/LangGraph/Claude Agent SDK/OpenAI Agents SDK packages, MCP gateway including end-to-end stdio and Streamable-HTTP runs) and the frontend production checks pass.
+On this branch all **227 automated tests** (backend, SDK adapters against real LangChain/LangGraph/Claude Agent SDK/OpenAI Agents SDK packages, MCP gateway including end-to-end stdio and Streamable-HTTP runs) and the frontend production checks pass.
 
 ## Reproducible evaluation
 

@@ -65,6 +65,9 @@ class GatewayConfig(BaseModel):
     upstreams: list[UpstreamServer] = Field(min_length=1)
     tools: dict[str, ToolPolicy] = Field(default_factory=dict)
     register_tools: bool = False
+    expose: Literal["registered", "all"] = "registered"
+    """``registered``: advertise only tools registered in ASGP. ``all``: every upstream tool."""
+    tools_refresh_seconds: float = Field(default=30, gt=0, le=3600)
     scan_results: bool = True
     transport: Literal["stdio", "streamable-http"] = "stdio"
     host: str = "127.0.0.1"
