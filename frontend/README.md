@@ -1,32 +1,29 @@
-# React + TypeScript + Vite
+# ASGP dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The React dashboard shows session risk, audit events, pending human approvals and the local evaluation report. It runs locally and does not call an external AI API. See `../docs/DASHBOARD_UI_DECISION.md` for the UI library choice.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Start the ASGP backend on port 8000 and enter a human user API key in the sidebar. The dashboard stores the key in this browser's local storage. `VITE_API_URL` can override the default `http://127.0.0.1:8000/api/v1` endpoint.
+
+## Navigation and states
+
+- `/` shows the command center.
+- `/sessions` and `/sessions/<session-id>` show sessions and their audit events.
+- `/events/<event-id>` opens an event's detail drawer.
+- `/approvals` and `/approvals/<approval-id>` show pending approvals; an Approve button stays disabled when the matching audit event, safe arguments and escalation reasons cannot be loaded.
+- `/research` shows the locally generated evaluation report.
+
+Each view has an empty state, with shared loading and API error states. The dashboard refreshes visible data every 30 seconds, on tab return and on manual refresh. The light and dark palettes follow the system preference. No remote font request is needed.
+
+## Verify
+
+```bash
+pnpm build
+pnpm lint
+```
