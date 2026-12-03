@@ -89,7 +89,8 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 ## Behaviour notes
 
 - Name clashes across upstreams are exposed as `<upstream>__<tool>`; register that name in ASGP.
-- With `scan_results` (default on), text results pass through content ingress; quarantined output is replaced, non-text output is withheld, and `structuredContent` is dropped (output schemas are not advertised) because it is not scanned.
+- With `scan_results` (default on), text results pass through content ingress; quarantined output is replaced and non-text output is withheld.
+- `structuredContent` is scanned too: every object key and string value is extracted (document order, joined so a payload split across fields is still seen) and scanned in overlapping 100,000-character chunks. Clean structured output and the tool's `outputSchema` pass through unchanged. If any part is quarantined, a text block of the same result is quarantined, the scanner fails, or the output is past the bounds (depth 32, 10,000 strings, 1,000,000 characters) or not plain JSON, `structuredContent` is withheld, `[ASGP quarantined this structured tool output]` is appended and the result is marked `isError`, so clients do not expect output matching the schema.
 - Upstream exceptions become `isError` results and never leak stack traces.
 - Transport: `stdio` (default) or `streamable-http` (`asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp`).
 - For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.
