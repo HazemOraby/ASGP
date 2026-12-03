@@ -22,6 +22,7 @@ class UpstreamServer(BaseModel):
     url: str | None = None
     headers: dict[str, str] = Field(default_factory=dict)
     timeout_seconds: float = Field(default=10, gt=0, le=120)
+    call_timeout_seconds: float = Field(default=300, gt=0, le=3600)
 
     @model_validator(mode="after")
     def one_transport(self) -> "UpstreamServer":

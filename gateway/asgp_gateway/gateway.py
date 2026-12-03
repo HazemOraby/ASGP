@@ -49,6 +49,10 @@ logger = logging.getLogger(__name__)
 class UpstreamUnavailable(Exception):
     """A disconnected upstream cannot safely serve this tool call."""
 
+    def __init__(self, *, outcome_unknown: bool = False) -> None:
+        super().__init__("upstream unavailable")
+        self.outcome_unknown = outcome_unknown
+
 
 class _ExactASGIRoute(BaseRoute):
     """Route an exact MCP endpoint path directly to its ASGI request handler."""
@@ -211,9 +215,14 @@ class ASGPGateway:
             result = await self.upstreams[route.upstream].call_tool(
                 route.original_name, arguments or {}
             )
-        except UpstreamUnavailable:
+        except UpstreamUnavailable as error:
             await self.discover()  # publish the re-discovered catalog if reconnect succeeded
-            return _error(f"Upstream {route.upstream} unavailable; retry the tool call")
+            if error.outcome_unknown:
+                return _error(
+                    f"Upstream {route.upstream} did not complete the call; "
+                    "the outcome is unknown. Check before retrying."
+                )
+            return _error(f"Upstream {route.upstream} unavailable; the call was not sent")
         except Exception as error:
             logger.warning("Upstream %s failed for %s: %s", route.upstream, name, error)
             return _error(f"Upstream tool error: {type(error).__name__}")

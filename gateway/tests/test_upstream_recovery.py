@@ -2,6 +2,7 @@
 
 import sys
 import textwrap
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,7 +10,7 @@ import anyio
 import httpx2
 import pytest
 from asgp_gateway.config import GatewayConfig, UpstreamServer
-from asgp_gateway.gateway import ASGPGateway
+from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
 from asgp_gateway.upstream import ManagedUpstream
 from asgp_sdk import ToolGuard
 from asgp_sdk.contracts import VerificationResult
@@ -59,6 +60,9 @@ def test_header_config_requires_environment_and_refuses_literal_secrets(monkeypa
                 ]
             }
         )
+    assert config.call_timeout_seconds == 300
+    with pytest.raises(ValueError):
+        UpstreamServer(name="remote", url="https://remote.example/mcp", call_timeout_seconds=0)
 
 
 def test_authenticated_http_upstream_reads_token_from_environment(monkeypatch):
@@ -144,11 +148,83 @@ def test_dead_stdio_upstream_returns_error_then_recovers(tmp_path: Path):
             first = await proxy.call_tool("ping", {})
             second = await proxy.call_tool("ping", {})
             assert first.is_error
-            assert first.content[0].text == "Upstream recoverable unavailable; retry the tool call"
+            assert first.content[0].text == (
+                "Upstream recoverable did not complete the call; "
+                "the outcome is unknown. Check before retrying."
+            )
             assert not second.is_error
             assert second.content[0].text == "recovered"
             assert [tool.name for tool in (await proxy.list_tools()).tools] == ["ping"]
         finally:
             await managed.aclose()
+
+    anyio.run(run)
+
+
+def test_slow_tool_timeout_does_not_restart_live_stdio_server(tmp_path: Path):
+    script = tmp_path / "slow.py"
+    script.write_text(
+        textwrap.dedent(
+            '''
+            import os
+            import time
+            from mcp.server.mcpserver import MCPServer
+
+            server = MCPServer("slow")
+            @server.tool()
+            def pid() -> str:
+                """Return the server's process ID."""
+                return str(os.getpid())
+
+            @server.tool()
+            def slow() -> str:
+                """Perform a slow operation."""
+                time.sleep(1)
+                return "completed"
+
+            server.run("stdio")
+            '''
+        ),
+        encoding="utf-8",
+    )
+
+    async def run():
+        managed = ManagedUpstream(
+            UpstreamServer(
+                name="slow", command=sys.executable, args=[str(script)],
+                timeout_seconds=5, call_timeout_seconds=0.2,
+            )
+        )
+        try:
+            await managed.start()
+            first = (await managed.call_tool("pid", {})).content[0].text
+            with pytest.raises(UpstreamUnavailable) as caught:
+                await managed.call_tool("slow", {})
+            assert caught.value.outcome_unknown
+            assert (await managed.call_tool("pid", {})).content[0].text == first
+        finally:
+            await managed.aclose()
+
+    anyio.run(run)
+
+
+def test_down_upstream_does_not_reconnect_on_every_list(monkeypatch):
+    monkeypatch.delenv("MISSING_REMOTE_TOKEN", raising=False)
+    managed = ManagedUpstream(UpstreamServer(
+        name="down", url="https://remote.example/mcp",
+        headers={"Authorization": "Bearer ${MISSING_REMOTE_TOKEN}"},
+    ))
+
+    async def run():
+        with pytest.raises(UpstreamUnavailable):
+            await managed.start()
+        before = time.monotonic()
+        for _ in range(3):
+            with pytest.raises(UpstreamUnavailable) as caught:
+                await managed.list_tools()
+            assert not caught.value.outcome_unknown  # nothing was sent
+        assert managed._failures == 1
+        assert time.monotonic() - before < 1
+        await managed.aclose()
 
     anyio.run(run)

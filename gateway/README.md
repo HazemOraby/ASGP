@@ -107,7 +107,8 @@ upstream configuration. The config never contains the credential itself:
       "name": "remote",
       "url": "https://mcp.example.org/mcp",
       "headers": {"Authorization": "Bearer ${REMOTE_MCP_TOKEN}"},
-      "timeout_seconds": 10
+      "timeout_seconds": 10,
+      "call_timeout_seconds": 300
     }
   ]
 }
@@ -116,12 +117,16 @@ upstream configuration. The config never contains the credential itself:
 Set `REMOTE_MCP_TOKEN` in the gateway process environment before starting it. A missing
 variable leaves that upstream unavailable; do not place the token in the JSON file.
 The same syntax supports other headers, e.g. `"X-API-Key": "${REMOTE_API_KEY}"`.
-Each upstream has a configurable connection and call timeout (more than 0, up to 120 seconds).
+Each upstream has `timeout_seconds` for connection and tool discovery (10 seconds by default,
+up to 120) and `call_timeout_seconds` for tool execution (300 seconds by default, up to 3600).
 
-When an upstream drops or its stdio process crashes, that call returns an error and is
-**never replayed** (a failed call might already have executed). The gateway reconnects
-with short exponential backoff and re-discovers tools. Retry the call once the upstream
-is healthy; `tools/list` refreshes the published catalog. Healthy upstreams continue to
+When an upstream drops or its stdio process crashes, that call returns an error saying its
+outcome is unknown; check the upstream before retrying an action. A failed call is
+**never replayed** (it might already have executed). The gateway reconnects after genuine
+transport failures and re-discovers tools. A tool execution timeout does not restart a
+still-live server. A call blocked before transmission reports that it was not sent.
+Unhealthy upstreams retry with bounded backoff so `tools/list` stays responsive;
+`tools/list` refreshes the published catalog. Healthy upstreams continue to
 work while one is down. Health and failure logs contain the upstream name and error type,
 not credentials or response bodies.
 

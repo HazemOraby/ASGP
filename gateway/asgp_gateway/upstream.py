@@ -3,18 +3,34 @@
 import asyncio
 import logging
 import os
+import time
 from contextlib import AsyncExitStack
 from typing import Any
 
+import anyio
 import httpx2
 import mcp_types as types
-from mcp import Client, StdioServerParameters
+from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.streamable_http import streamable_http_client
 
 from asgp_gateway.config import UpstreamServer
 from asgp_gateway.gateway import UpstreamUnavailable
 
 logger = logging.getLogger(__name__)
+
+
+def _transport_failed(error: Exception) -> bool:
+    if isinstance(error, BaseExceptionGroup):
+        return any(
+            _transport_failed(item) for item in error.exceptions if isinstance(item, Exception)
+        )
+    if isinstance(error, MCPError):
+        return error.code == -32000 and error.message == "Connection closed"
+    return isinstance(
+        error,
+        (anyio.BrokenResourceError, anyio.ClosedResourceError, anyio.EndOfStream,
+         httpx2.TransportError, ConnectionError, OSError, EOFError),
+    )
 
 
 class ManagedUpstream:
@@ -25,6 +41,7 @@ class ManagedUpstream:
         self._tools: types.ListToolsResult | None = None
         self._lock = asyncio.Lock()
         self._failures = 0
+        self._retry_after = 0.0
 
     async def _open(self) -> None:
         stack = AsyncExitStack()
@@ -58,6 +75,7 @@ class ManagedUpstream:
             raise
         self._client, self._stack, self._tools = client, stack, tools
         self._failures = 0
+        self._retry_after = 0.0
         logger.info("Upstream %s healthy (%d tools)", self.config.name, len(tools.tools))
 
     async def _close(self) -> None:
@@ -75,6 +93,7 @@ class ManagedUpstream:
             await self._open()
         except Exception as error:
             self._failures += 1
+            self._retry_after = time.monotonic() + 2.0
             logger.warning(
                 "Upstream %s unavailable at startup: %s", self.config.name, type(error).__name__
             )
@@ -88,12 +107,15 @@ class ManagedUpstream:
         async with self._lock:
             if self._client is not None and self._client is not failed_client:
                 return  # another concurrent call already restored this connection
+            if self._client is None and time.monotonic() < self._retry_after:
+                raise UpstreamUnavailable()
             await self._close()
-            await asyncio.sleep(min(0.1 * 2 ** min(self._failures, 4), 2.0))
             try:
                 await self._open()
             except Exception as error:
                 self._failures += 1
+                delay = min(2.0 * 2 ** min(self._failures - 1, 2), 8.0)
+                self._retry_after = time.monotonic() + delay
                 logger.warning(
                     "Upstream %s reconnect failed: %s", self.config.name, type(error).__name__
                 )
@@ -121,15 +143,20 @@ class ManagedUpstream:
         try:
             return await asyncio.wait_for(
                 client.call_tool(
-                    name, arguments, read_timeout_seconds=self.config.timeout_seconds
+                    name, arguments, read_timeout_seconds=self.config.call_timeout_seconds
                 ),
-                timeout=self.config.timeout_seconds,
+                timeout=self.config.call_timeout_seconds,
             )
+        except TimeoutError as error:
+            # The tool may have executed; cancelling the wait must not kill a healthy server.
+            logger.warning("Upstream %s call timed out", self.config.name)
+            raise UpstreamUnavailable(outcome_unknown=True) from error
         except Exception as error:
             logger.warning("Upstream %s failed: %s", self.config.name, type(error).__name__)
-            try:
-                await self._recover(client)
-            except UpstreamUnavailable:
-                pass
+            if _transport_failed(error):
+                try:
+                    await self._recover(client)
+                except UpstreamUnavailable:
+                    pass
             # A failed call must never be replayed; it may already have taken effect upstream.
-            raise UpstreamUnavailable() from error
+            raise UpstreamUnavailable(outcome_unknown=True) from error
