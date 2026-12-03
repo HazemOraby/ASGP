@@ -121,6 +121,29 @@ _MAX_STRUCTURED_STRINGS = 10_000
 _MAX_STRUCTURED_CHARS = 1_000_000
 
 
+def _log_governance(
+    name: str, decision: GuardDecision, approval: ApprovalOutcome | None, started: float
+) -> None:
+    """One line per call: how long the governance step held it, and where the time went (KPI)."""
+    if not logger.isEnabledFor(logging.INFO):
+        return
+    parts = [f"ASGP round trip {decision.client_latency_ms or 0:.1f} ms"]
+    if decision.server_latency_ms is not None:
+        parts.append(f"backend pipeline {decision.server_latency_ms:.1f} ms")
+    if approval is not None:
+        parts.append(f"approval wait {approval.waited_ms or 0:.1f} ms")
+    outcome = decision.outcome.value
+    if approval is not None:
+        outcome = "ALLOW (approved)" if approval.approved else approval.reason_code or "DENIED"
+    logger.info(
+        "Governance for %s: %s in %.1f ms (%s)",
+        name,
+        outcome,
+        (time.perf_counter() - started) * 1000,
+        ", ".join(parts),
+    )
+
+
 def _error(text: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=True)
 
@@ -265,6 +288,7 @@ class ASGPGateway:
         """
         timeout = self.guard.approval_timeout_seconds
         started = time.monotonic()
+        measured_from = time.perf_counter()
         logger.info(
             "Tool call %s waits up to %g s for human approval %s (action %s)",
             decision.tool_name,
@@ -279,12 +303,14 @@ class ASGPGateway:
                 logger.info(
                     "Approval %s ended: %s", decision.approval_id, outcome.reason_code or "APPROVED"
                 )
-                return outcome
+                return self.guard.record_approval(decision, outcome, measured_from)
             elapsed = time.monotonic() - started
             remaining = timeout - elapsed
             if remaining <= 0:
                 logger.info("Approval %s timed out after %g s", decision.approval_id, timeout)
-                return self.guard.approval_denied(APPROVAL_TIMEOUT)
+                return self.guard.record_approval(
+                    decision, self.guard.approval_denied(APPROVAL_TIMEOUT), measured_from
+                )
             if report_progress is not None:
                 # Progress must increase with every notification.
                 last_progress = max(round(elapsed, 1), last_progress + 0.1)
@@ -309,15 +335,18 @@ class ASGPGateway:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
         # A tool hidden from tools/list still goes through ASGP below, which blocks it while it
         # is unregistered. Nothing here can let a call skip verification.
+        started = time.perf_counter()
         try:
             decision = await asyncio.to_thread(self.guard.check, name, arguments or {})
         except RunTerminated as error:
             return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
+        approval: ApprovalOutcome | None = None
         if decision.outcome is DecisionOutcome.ESCALATE:
             approval = await self.wait_for_approval(decision, report_progress)
-            if not approval.approved:
-                return _error(approval.message)
-        elif decision.outcome is not DecisionOutcome.ALLOW:
+        _log_governance(name, decision, approval, started)
+        if approval is not None and not approval.approved:
+            return _error(approval.message)
+        if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
             return _error(decision.message)
         try:
             result = await self.upstreams[route.upstream].call_tool(

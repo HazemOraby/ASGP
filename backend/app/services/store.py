@@ -1,4 +1,7 @@
+import math
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, or_, select
@@ -817,8 +820,17 @@ class DatabaseStore:
     def pipeline_metrics(self) -> dict[str, object]:
         with self.database.session() as db:
             records = db.scalars(select(DecisionRecord)).all()
+            approvals = db.execute(
+                select(ApprovalRecord.status, ApprovalRecord.created_at, ApprovalRecord.resolved_at)
+            ).all()
+        waits = self._approval_waits(approvals)
         if not records:
-            return {"decision_count": 0, "average_total_latency_ms": 0, "stage_averages_ms": {}}
+            return {
+                "decision_count": 0,
+                "average_total_latency_ms": 0,
+                "stage_averages_ms": {},
+                "approval_wait_ms": waits,
+            }
         stages: dict[str, list[float]] = {}
         for record in records:
             for name, duration in record.stage_timings_ms.items():
@@ -831,6 +843,43 @@ class DatabaseStore:
             "stage_averages_ms": {
                 name: round(sum(values) / len(values), 6) for name, values in stages.items()
             },
+            "approval_wait_ms": waits,
+        }
+
+    @staticmethod
+    def _approval_waits(rows: Sequence[Any]) -> dict[str, object]:
+        """How long escalated calls waited for a human, from request to decision (ASGP-50).
+
+        Aggregate only: counts and percentiles across every approval, no names or sessions.
+        Only approvals a human resolved count toward the percentiles; expired and still-pending
+        ones are counted separately, since they never got a human decision.
+        """
+        waits: list[float] = []
+        counts = {"pending": 0, "expired": 0}
+        for status, created_at, resolved_at in rows:
+            if status in counts:
+                counts[status] += 1
+                continue
+            if resolved_at is None:
+                continue
+            created = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+            resolved = resolved_at if resolved_at.tzinfo else resolved_at.replace(tzinfo=UTC)
+            waits.append(max(0.0, (resolved - created).total_seconds() * 1000))
+        waits.sort()
+
+        def percentile(share: float) -> float | None:
+            if not waits:
+                return None
+            index = max(0, min(len(waits) - 1, math.ceil(share * len(waits)) - 1))
+            return round(waits[index], 3)
+
+        return {
+            "resolved_count": len(waits),
+            "pending_count": counts["pending"],
+            "expired_count": counts["expired"],
+            "median": percentile(0.5),
+            "p95": percentile(0.95),
+            "max": round(waits[-1], 3) if waits else None,
         }
 
     def risk_for_session(self, session_id: UUID) -> list[RiskChange]:

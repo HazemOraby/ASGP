@@ -217,4 +217,19 @@ def test_pipeline_metrics_stay_aggregate_for_every_human_key(client: TestClient)
         assert metrics.status_code == 200
         body = metrics.json()
         assert body["decision_count"] == 1  # counted for everyone, with no session detail
-        assert set(body) == {"decision_count", "average_total_latency_ms", "stage_averages_ms"}
+        assert set(body) == {
+            "decision_count",
+            "average_total_latency_ms",
+            "stage_averages_ms",
+            "approval_wait_ms",
+        }
+        # Approval waits are counts and percentiles only: no session, tool or person.
+        assert set(body["approval_wait_ms"]) == {
+            "resolved_count",
+            "pending_count",
+            "expired_count",
+            "median",
+            "p95",
+            "max",
+        }
+        assert body["approval_wait_ms"]["pending_count"] == 1

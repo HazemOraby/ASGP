@@ -16,13 +16,19 @@ enforces the rules adapters must not break:
   it counts toward ``max_blocks``.
 - **Optional result scanning:** tool output can be passed through content ingress before the
   model sees it; a quarantined or unscannable result is withheld.
+- **Measured overhead (KPI):** every decision carries the round trip the agent waited for
+  (``client_latency_ms``: signing, HTTP and retries) next to the backend's own pipeline time
+  (``server_latency_ms``), and every resolved approval carries how long the agent waited
+  (``ApprovalOutcome.waited_ms``). ``on_decision`` / ``on_approval`` hooks let a harness collect
+  them; a failing hook is logged and never changes a decision.
 """
 
 import json
 import logging
 import threading
-from collections.abc import Mapping
-from dataclasses import dataclass
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
@@ -72,6 +78,8 @@ class ApprovalOutcome:
     """Why it was denied: ``APPROVAL_TIMEOUT``, ``APPROVAL_REJECTED``, ``APPROVAL_EXPIRED``,
     ``APPROVAL_CONSUMED``, ``APPROVAL_ACTION_MISMATCH`` or ``ASGP_UNAVAILABLE``."""
     detail: str = ""
+    waited_ms: float | None = field(default=None, compare=False)
+    """How long the agent waited for the human, as the agent saw it (set by the waiting calls)."""
 
     @property
     def approved(self) -> bool:
@@ -112,6 +120,10 @@ def classify_failure(error: Exception) -> tuple[str, bool]:
     return VERIFICATION_ERROR, False
 
 
+def _elapsed_ms(started: float) -> float:
+    return round((time.perf_counter() - started) * 1000, 3)
+
+
 class ApprovalClient(Protocol):
     def get_approval(self, approval_id: UUID) -> ApprovalResult: ...
 
@@ -132,6 +144,10 @@ class GuardDecision:
     call_id: str | None = None
     unavailable: bool = False
     """True when ASGP could not decide (outage or rate limit), not a policy decision."""
+    client_latency_ms: float | None = field(default=None, compare=False)
+    """What the agent waited for this decision: signing, HTTP round trip and retries."""
+    server_latency_ms: float | None = field(default=None, compare=False)
+    """The backend's own pipeline time (``total_latency_ms``); None if it never answered."""
 
     @property
     def allowed(self) -> bool:
@@ -153,6 +169,8 @@ class ToolGuard:
         max_blocks: int = 5,
         max_unavailable: int = 10,
         approval_timeout_seconds: float = 300,
+        on_decision: Callable[[GuardDecision], None] | None = None,
+        on_approval: Callable[[GuardDecision, ApprovalOutcome], None] | None = None,
     ) -> None:
         self.verifier = verifier
         self.session_id = UUID(str(session_id))
@@ -161,6 +179,8 @@ class ToolGuard:
         self.max_blocks = max_blocks
         self.max_unavailable = max_unavailable
         self.approval_timeout_seconds = approval_timeout_seconds
+        self.on_decision = on_decision
+        self.on_approval = on_approval
         self.blocks = 0
         self.unavailable = 0
         """Consecutive calls ASGP could not decide; reset by any decision ASGP makes."""
@@ -192,6 +212,7 @@ class ToolGuard:
                 return cached
         self.ensure_running()
         action_id = uuid4()
+        started = time.perf_counter()
         try:
             parameters = json.loads(json.dumps(dict(arguments or {}), default=str))
             result = self.verifier.verify(
@@ -210,6 +231,8 @@ class ToolGuard:
                 tool_name=tool_name,
                 approval_id=result.approval_id,
                 call_id=call_id,
+                client_latency_ms=_elapsed_ms(started),
+                server_latency_ms=result.total_latency_ms,
             )
         except Exception as error:  # fail closed on any verification problem
             reason, outage = classify_failure(error)
@@ -220,6 +243,7 @@ class ToolGuard:
                 tool_name=tool_name,
                 call_id=call_id,
                 unavailable=outage,
+                client_latency_ms=_elapsed_ms(started),
             )
         with self._lock:
             if decision.unavailable:
@@ -230,7 +254,30 @@ class ToolGuard:
                     self.blocks += 1
             if call_id is not None:
                 self._cache[call_id] = decision
+        self._notify(self.on_decision, decision)
         return decision
+
+    @staticmethod
+    def _notify(hook: Callable[..., None] | None, *args: Any) -> None:
+        """Call a measurement hook; it can never change or break a decision."""
+        if hook is None:
+            return
+        try:
+            hook(*args)
+        except Exception:
+            logger.warning("ASGP measurement hook failed", exc_info=True)
+
+    def record_approval(
+        self, decision: GuardDecision, outcome: ApprovalOutcome, started: float
+    ) -> ApprovalOutcome:
+        """Stamp ``outcome`` with the wait since ``started`` (a ``perf_counter``) and report it.
+
+        Used by every waiting caller (``resolve_approval``, the MCP gateway's polling loop), so
+        the approval wait is measured the same way wherever the agent waits.
+        """
+        timed = replace(outcome, waited_ms=_elapsed_ms(started))
+        self._notify(self.on_approval, decision, timed)
+        return timed
 
     # --- approvals --------------------------------------------------------------------
 
@@ -254,8 +301,13 @@ class ToolGuard:
     def resolve_approval(self, decision: GuardDecision) -> ApprovalOutcome:
         """Block until a human resolves the approval (or the wait times out).
 
-        Approved only if the approval was granted and consumed for this exact action.
+        Approved only if the approval was granted and consumed for this exact action. The outcome
+        carries ``waited_ms``, the time the agent spent waiting here.
         """
+        started = time.perf_counter()
+        return self.record_approval(decision, self._resolve_approval(decision), started)
+
+    def _resolve_approval(self, decision: GuardDecision) -> ApprovalOutcome:
         waiter = getattr(self.verifier, "wait_for_approval", None)
         if decision.approval_id is None or waiter is None:
             return self.approval_denied("ASGP_UNAVAILABLE")
