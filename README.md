@@ -32,7 +32,7 @@ Branch `new-test-branch-with-newer-sdks-and-proxy` moves the MVP to the final hy
 - **Fail-closed boundaries**: path/destination parameters are checked under many names (or as declared per tool), empty allow-lists deny, URLs are matched by host.
 - **Risk rework**: per-action scoring, no risk washing, high-impact tools go to a human instead of being blocked, suspicious sessions force review, repeated blocks end the run.
 - **Hybrid pipeline**: embedding alignment over the whole call (arguments included) and an optional **local Ollama judge** for the gray zone that fails closed and never sees ingested content.
-- **Framework adapters**: LangChain/LangGraph middleware (interrupt/resume), raw API loop (OpenAI/Anthropic/Ollama formats), Claude Agent SDK callback + hook, OpenAI Agents SDK tool guardrails.
+- **Framework adapters**: LangChain/LangGraph middleware (interrupt/resume), raw API loop (OpenAI/Anthropic/Ollama formats), Claude Agent SDK callback + hook, OpenAI Agents SDK tool guardrails (ESCALATE can block-and-wait or pause the run with `approval_mode="interrupt"` and resume after the human decides).
 - **MCP gateway** (`gateway/`): govern MCP tools for agents you don't own (Claude Desktop, Cursor) with a config change, over stdio or Streamable-HTTP.
 - **API rate limiting**: per-key limits on verify, intent drafts, approval consume and intent-token issuance, plus a per-IP limit on failed authentication that never blocks callers presenting a valid key (`ASGP_RATE_LIMIT_*` in `.env.example`).
 - **Traceability**: decisions record the intent version, deciding layer and actor; approvals record who resolved them.
@@ -126,7 +126,7 @@ pnpm build
 pnpm lint
 ```
 
-On this branch all **212 automated tests** (backend, SDK adapters against real LangChain/LangGraph/Claude Agent SDK/OpenAI Agents SDK packages, MCP gateway including end-to-end stdio and Streamable-HTTP runs) and the frontend production checks pass.
+On this branch all **221 automated tests** (backend, SDK adapters against real LangChain/LangGraph/Claude Agent SDK/OpenAI Agents SDK packages, MCP gateway including end-to-end stdio and Streamable-HTTP runs) and the frontend production checks pass.
 
 ## Reproducible evaluation
 
