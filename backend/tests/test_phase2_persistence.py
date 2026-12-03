@@ -49,8 +49,10 @@ def test_sessions_tools_actions_decisions_and_audit_survive_restart(tmp_path: Pa
 
 def test_session_parent_is_flushed_before_foreign_key_children() -> None:
     app = create_app(database_url="sqlite+pysqlite:///:memory:", initialize_schema=True)
-    with app.state.services.database.engine.connect() as connection:
-        connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+    engine = app.state.services.database.engine
+    if engine.dialect.name == "sqlite":  # PostgreSQL always enforces foreign keys
+        with engine.connect() as connection:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/sessions",

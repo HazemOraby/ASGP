@@ -188,9 +188,12 @@ class RiskChangeRecord(Base):
 
 class ApprovalRecord(Base):
     __tablename__ = "approvals"
+    # Matches migration 0002: a unique constraint plus a separate (non-unique) index. The
+    # constraint is named as PostgreSQL names it so `alembic check` sees no difference.
+    __table_args__ = (UniqueConstraint("action_id", name="approvals_action_id_key"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    action_id: Mapped[str] = mapped_column(String(36), unique=True, nullable=False, index=True)
+    action_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     session_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     tool_name: Mapped[str] = mapped_column(String(120), nullable=False)
     action_digest: Mapped[str] = mapped_column(String(64), nullable=False)
