@@ -17,11 +17,11 @@ import httpx
 import uvicorn
 from asgp_sdk.client import ASGPClient
 from asgp_sdk.guard import ToolGuard
-from mcp import Client, StdioServerParameters
 from mcp.server.stdio import stdio_server
 
 from asgp_gateway.config import GatewayConfig
-from asgp_gateway.gateway import ASGPGateway
+from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
+from asgp_gateway.upstream import ManagedUpstream
 
 logger = logging.getLogger("asgp_gateway")
 
@@ -93,16 +93,15 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
 async def serve(config: GatewayConfig) -> None:
     guard = build_guard(config)
     async with AsyncExitStack() as stack:
-        upstreams: dict[str, Any] = {}
+        upstreams: dict[str, ManagedUpstream] = {}
         for upstream in config.upstreams:
-            target: Any = upstream.url
-            if upstream.command is not None:
-                target = StdioServerParameters(
-                    command=upstream.command,
-                    args=upstream.args,
-                    env={**os.environ, **upstream.env} if upstream.env else None,
-                )
-            upstreams[upstream.name] = await stack.enter_async_context(Client(target))
+            managed = ManagedUpstream(upstream)
+            stack.push_async_callback(managed.aclose)
+            upstreams[upstream.name] = managed
+            try:
+                await managed.start()
+            except UpstreamUnavailable:
+                pass  # keep serving healthy upstreams; retry this one on tools/list
         gateway = ASGPGateway(guard, upstreams, scan_results=config.scan_results)
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))

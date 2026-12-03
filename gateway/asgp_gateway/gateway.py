@@ -35,6 +35,10 @@ from starlette.routing import BaseRoute, Match
 logger = logging.getLogger(__name__)
 
 
+class UpstreamUnavailable(Exception):
+    """A disconnected upstream cannot safely serve this tool call."""
+
+
 class _ExactASGIRoute(BaseRoute):
     """Route an exact MCP endpoint path directly to its ASGI request handler."""
 
@@ -94,7 +98,11 @@ class ASGPGateway:
         """Collect upstream tools. Name clashes are exposed as ``<upstream>__<tool>``."""
         listed: list[tuple[str, types.Tool]] = []
         for upstream_name, client in self.upstreams.items():
-            result = await client.list_tools()
+            try:
+                result = await client.list_tools()
+            except UpstreamUnavailable:
+                logger.warning("Upstream %s unavailable during discovery", upstream_name)
+                continue
             listed += [(upstream_name, tool) for tool in result.tools]
         counts: dict[str, int] = {}
         for _, tool in listed:
@@ -111,6 +119,8 @@ class ASGPGateway:
         return routes
 
     async def list_tools(self) -> types.ListToolsResult:
+        # A list refresh also re-discovers tools after a previously unavailable server recovers.
+        await self.discover()
         return types.ListToolsResult(tools=[route.tool for route in self.routes.values()])
 
     async def call_tool(self, name: str, arguments: dict[str, Any] | None) -> types.CallToolResult:
@@ -131,6 +141,9 @@ class ASGPGateway:
             result = await self.upstreams[route.upstream].call_tool(
                 route.original_name, arguments or {}
             )
+        except UpstreamUnavailable:
+            await self.discover()  # publish the re-discovered catalog if reconnect succeeded
+            return _error(f"Upstream {route.upstream} unavailable; retry the tool call")
         except Exception as error:
             logger.warning("Upstream %s failed for %s: %s", route.upstream, name, error)
             return _error(f"Upstream tool error: {type(error).__name__}")

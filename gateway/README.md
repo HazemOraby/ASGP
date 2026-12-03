@@ -43,6 +43,36 @@ Secrets come from the environment:
 | `ASGP_INTENT_TOKEN` | the signed intent token from step 1 |
 | `ASGP_ADMIN_KEY` | only if `register_tools` is true |
 
+### Authenticated HTTP upstream and recovery
+
+For a Streamable-HTTP upstream, map each HTTP header to an environment variable in the
+upstream configuration. The config never contains the credential itself:
+
+```json
+{
+  "upstreams": [
+    {
+      "name": "remote",
+      "url": "https://mcp.example.org/mcp",
+      "headers": {"Authorization": "Bearer ${REMOTE_MCP_TOKEN}"},
+      "timeout_seconds": 10
+    }
+  ]
+}
+```
+
+Set `REMOTE_MCP_TOKEN` in the gateway process environment before starting it. A missing
+variable leaves that upstream unavailable; do not place the token in the JSON file.
+The same syntax supports other headers, e.g. `"X-API-Key": "${REMOTE_API_KEY}"`.
+Each upstream has a configurable connection and call timeout (more than 0, up to 120 seconds).
+
+When an upstream drops or its stdio process crashes, that call returns an error and is
+**never replayed** (a failed call might already have executed). The gateway reconnects
+with short exponential backoff and re-discovers tools. Retry the call once the upstream
+is healthy; `tools/list` refreshes the published catalog. Healthy upstreams continue to
+work while one is down. Health and failure logs contain the upstream name and error type,
+not credentials or response bodies.
+
 ## 3. Point the MCP client at the gateway
 
 Claude Desktop (`claude_desktop_config.json`):
