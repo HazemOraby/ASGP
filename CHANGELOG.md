@@ -17,8 +17,18 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
   again, `resolve_asgp_approvals` leaves the item pending, and `ToolGuard.check_approval`
   returns status `unavailable`. `ASGPClient.wait_for_approval` tolerates
   `max_unavailable_polls` (default 5) failed lookups in a row.
+- `ASGPClient.check_backend()` reads `/api/v1/health` and returns a `BackendInfo` (version, base
+  URL); it raises the new `BackendIncompatible` when the answer is not an ASGP backend or its
+  version is outside the supported range (`>=0.1.0, <1.0.0`).
+- `ASGPClient.list_tool_names()` and `ASGPClient.register_tool()` read and write the tool
+  registry with the client's retries and error types.
 
 ### asgp-gateway
+
+- Start-up check: `asgp-gateway` and `asgp-gateway register` check the API key and the ASGP
+  backend (reachable, an ASGP backend, a supported version) before any upstream starts, and
+  stop with one readable error line otherwise. The backend version is logged at start-up.
+- Registry reads and tool registration use the SDK client instead of raw `httpx` calls.
 
 - The approval wait survives brief ASGP outages: up to `asgp.approval_max_unavailable_polls`
   (default 5) failed checks in a row, reported in the progress message, before it ends with
