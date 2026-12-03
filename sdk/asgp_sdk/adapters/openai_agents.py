@@ -10,7 +10,29 @@ Behavior per tool call:
 - ALLOW -> tool executes normally.
 - BLOCK -> tool never executes; ``ToolGuardrailFunctionOutput.reject_content`` returns
   ``Blocked by ASGP: ...`` to the model.
-- ESCALATE -> waits for human approval (fail closed on rejection/timeout).
+- ESCALATE -> depends on ``approval_mode``:
+
+  - ``"wait"`` (default): the guardrail blocks until a human resolves the approval or
+    ``approval_timeout_seconds`` passes (fail closed on rejection/timeout).
+  - ``"interrupt"``: the tool gets an ASGP ``needs_approval`` policy, so the run **pauses**
+    with ``result.interruptions`` instead of holding a worker. After the human decides in the
+    ASGP dashboard, settle the pause and resume::
+
+        guarded = guard_tools(tools, guard, approval_mode="interrupt")
+        result = await Runner.run(agent, prompt)
+        while result.interruptions:
+            state = result.to_state()
+            settled = await resolve_asgp_approvals(state, guard)
+            if settled.pending:
+                ...  # nothing decided yet: keep ``state`` and try again later
+            result = await Runner.run(agent, state)
+
+    ASGP stays the authority: approving an item directly with ``RunState.approve`` does not
+    run the tool unless the ASGP approval is also approved (it is checked and consumed exactly
+    once when the tool is about to run). Keep the same ``ToolGuard`` between the pause and the
+    resume; a new process verifies the call again and asks for a fresh approval. Needs
+    openai-agents >= 0.8.0 and the default ``pre_approval_tool_input_guardrails=False``.
+
 - RunTerminated -> raises ``ToolInputGuardrailTripwireTriggered`` via ``raise_exception`` so
   the agent run halts immediately after repeated blocked calls.
 
@@ -19,10 +41,13 @@ MCP servers attached directly to the agent bypass them; route MCP through ``asgp
 """
 
 import asyncio
+import inspect
 import json
-from collections.abc import Iterable
-from dataclasses import replace
-from typing import Any
+import threading
+import weakref
+from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import dataclass, fields, replace
+from typing import Any, Literal
 
 try:
     from agents import (
@@ -43,6 +68,35 @@ from asgp_sdk.contracts import DecisionOutcome
 from asgp_sdk.exceptions import ContentQuarantined
 from asgp_sdk.guard import BLOCK_PREFIX, GuardDecision, RunTerminated, ToolGuard
 
+ApprovalMode = Literal["wait", "interrupt"]
+NeedsApproval = Callable[[Any, dict[str, Any], str], Awaitable[bool]]
+
+# Per guard: tool names wrapped in interrupt mode, and call IDs whose ASGP approval was already
+# consumed by ``resolve_asgp_approvals`` (one-shot: the guardrail takes each one exactly once).
+_INTERRUPT_TOOLS: "weakref.WeakKeyDictionary[ToolGuard, set[str]]" = weakref.WeakKeyDictionary()
+_APPROVED_CALLS: "weakref.WeakKeyDictionary[ToolGuard, set[str]]" = weakref.WeakKeyDictionary()
+_REGISTRY_LOCK = threading.Lock()
+
+
+def _remember(store: "weakref.WeakKeyDictionary[ToolGuard, set[str]]", guard: ToolGuard, key: str):
+    with _REGISTRY_LOCK:
+        store.setdefault(guard, set()).add(key)
+
+
+def _take_approved_call(guard: ToolGuard, call_id: str | None) -> bool:
+    if not call_id:
+        return False
+    with _REGISTRY_LOCK:
+        approved = _APPROVED_CALLS.get(guard)
+        if approved is None or call_id not in approved:
+            return False
+        approved.discard(call_id)
+        return True
+
+
+def _supports_needs_approval() -> bool:
+    return any(field.name == "needs_approval" for field in fields(FunctionTool))
+
 
 def _parse_arguments(raw: Any) -> dict[str, Any] | None:
     if raw is None or raw == "":
@@ -62,9 +116,12 @@ def asgp_tool_input_guardrail(
     guard: ToolGuard,
     *,
     raise_on_terminate: bool = True,
+    approval_mode: ApprovalMode = "wait",
     name: str = "asgp_tool_input_guardrail",
 ) -> ToolInputGuardrail[Any]:
     """Create a ``ToolInputGuardrail`` that enforces ASGP before a tool executes."""
+    if approval_mode not in ("wait", "interrupt"):
+        raise ValueError(f"approval_mode must be 'wait' or 'interrupt', not {approval_mode!r}")
 
     @tool_input_guardrail(name=name)
     async def guardrail(data: ToolInputGuardrailData) -> ToolGuardrailFunctionOutput:
@@ -90,7 +147,14 @@ def asgp_tool_input_guardrail(
             )
 
         if decision.outcome is DecisionOutcome.ESCALATE:
-            approved = await asyncio.to_thread(guard.wait_for_approval, decision)
+            if approval_mode == "interrupt":
+                # The run paused and resumed: run only if the ASGP approval is approved, and
+                # consume it exactly once (already consumed by resolve_asgp_approvals, or now).
+                approved = _take_approved_call(guard, call_id) or (
+                    await asyncio.to_thread(guard.poll_approval, decision) == "approved"
+                )
+            else:
+                approved = await asyncio.to_thread(guard.wait_for_approval, decision)
             if not approved:
                 return ToolGuardrailFunctionOutput.reject_content(
                     decision.message,
@@ -147,24 +211,61 @@ def asgp_tool_output_guardrail(
     return guardrail
 
 
+def asgp_needs_approval(guard: ToolGuard, tool_name: str) -> NeedsApproval:
+    """``FunctionTool.needs_approval`` policy: pause the run only when ASGP says ESCALATE.
+
+    The decision is cached by call ID, so the input guardrail that runs later reuses it instead
+    of verifying the call a second time. BLOCK and ALLOW do not pause: the guardrail enforces
+    them. If the guard has terminated the run, the guardrail raises when the tool is invoked.
+    """
+
+    async def needs_approval(_context: Any, arguments: dict[str, Any], call_id: str) -> bool:
+        try:
+            decision = await asyncio.to_thread(
+                guard.check, tool_name, dict(arguments or {}), call_id=call_id or None
+            )
+        except RunTerminated:
+            return False
+        return decision.outcome is DecisionOutcome.ESCALATE
+
+    return needs_approval
+
+
 def guard_function_tool(
     tool: FunctionTool,
     guard: ToolGuard,
     *,
     scan_results: bool = False,
     raise_on_terminate: bool = True,
+    approval_mode: ApprovalMode = "wait",
 ) -> FunctionTool:
-    """Return a copy of ``tool`` with ASGP input (and optional output) guardrails prepended."""
-    input_guardrail = asgp_tool_input_guardrail(guard, raise_on_terminate=raise_on_terminate)
+    """Return a copy of ``tool`` with ASGP input (and optional output) guardrails prepended.
+
+    With ``approval_mode="interrupt"`` the copy also gets an ASGP ``needs_approval`` policy, so
+    an ESCALATE pauses the run (see the module docstring).
+    """
+    input_guardrail = asgp_tool_input_guardrail(
+        guard, raise_on_terminate=raise_on_terminate, approval_mode=approval_mode
+    )
     existing_in = list(tool.tool_input_guardrails or [])
     existing_out = list(tool.tool_output_guardrails or [])
     if scan_results:
         existing_out = [asgp_tool_output_guardrail(guard), *existing_out]
-    return replace(
-        tool,
-        tool_input_guardrails=[input_guardrail, *existing_in],
-        tool_output_guardrails=existing_out or None,
-    )
+    changes: dict[str, Any] = {
+        "tool_input_guardrails": [input_guardrail, *existing_in],
+        "tool_output_guardrails": existing_out or None,
+    }
+    if approval_mode == "interrupt":
+        if not _supports_needs_approval():
+            raise RuntimeError("approval_mode='interrupt' needs openai-agents >= 0.8.0")
+        if getattr(tool, "needs_approval", False) is not False:
+            raise ValueError(
+                f"Tool {tool.name!r} already has needs_approval; in interrupt mode ASGP decides "
+                "which calls pause. Remove it or use approval_mode='wait'."
+            )
+        changes["needs_approval"] = asgp_needs_approval(guard, tool.name)
+        _remember(_INTERRUPT_TOOLS, guard, tool.name)
+    return replace(tool, **changes)
 
 
 def guard_tools(
@@ -173,6 +274,7 @@ def guard_tools(
     *,
     scan_results: bool = False,
     raise_on_terminate: bool = True,
+    approval_mode: ApprovalMode = "wait",
 ) -> list[FunctionTool]:
     """Wrap an iterable of OpenAI Agents SDK ``FunctionTool`` objects with ASGP guardrails."""
     return [
@@ -181,6 +283,98 @@ def guard_tools(
             guard,
             scan_results=scan_results,
             raise_on_terminate=raise_on_terminate,
+            approval_mode=approval_mode,
         )
         for tool in tools
     ]
+
+
+# --- pause / resume -------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ApprovalResolution:
+    """What ``resolve_asgp_approvals`` did with each paused call (by call ID)."""
+
+    approved: tuple[str, ...] = ()
+    rejected: tuple[str, ...] = ()
+    pending: tuple[str, ...] = ()
+    skipped: tuple[str, ...] = ()
+    """Paused calls of tools not wrapped by this guard in interrupt mode; left to the app."""
+
+
+def _item_call(item: Any) -> tuple[str | None, Any]:
+    raw = getattr(item, "raw_item", None)
+    if isinstance(raw, dict):
+        return raw.get("call_id"), raw.get("arguments")
+    return getattr(raw, "call_id", None), getattr(raw, "arguments", None)
+
+
+def _reject(state: Any, item: Any, message: str) -> None:
+    # ``rejection_message`` exists in newer openai-agents; older versions send their default.
+    if "rejection_message" in inspect.signature(state.reject).parameters:
+        state.reject(item, rejection_message=message)
+    else:
+        state.reject(item)
+
+
+async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolution:
+    """Approve or reject the paused calls in ``state`` from their ASGP decisions.
+
+    For each interruption of a tool wrapped with ``approval_mode="interrupt"``:
+
+    - ASGP approved the call -> ``state.approve`` (the approval is consumed now, exactly once);
+    - ASGP rejected it, it expired, or anything fails -> ``state.reject`` (fail closed);
+    - still pending -> left paused and reported in ``pending``.
+
+    Never approves calls of other tools (``skipped``). Call ``Runner.run(agent, state)`` after.
+    """
+    with _REGISTRY_LOCK:
+        ours = set(_INTERRUPT_TOOLS.get(guard, set()))
+    approved: list[str] = []
+    rejected: list[str] = []
+    pending: list[str] = []
+    skipped: list[str] = []
+    for item in state.get_interruptions():
+        call_id, raw_arguments = _item_call(item)
+        label = call_id or str(item.tool_name)
+        if item.tool_name not in ours:
+            skipped.append(label)
+            continue
+        arguments = _parse_arguments(raw_arguments)
+        if arguments is None or not call_id:
+            _reject(state, item, f"{BLOCK_PREFIX}: INVALID_ARGUMENTS")
+            rejected.append(label)
+            continue
+        try:
+            decision = await asyncio.to_thread(
+                guard.check, item.tool_name, arguments, call_id=call_id
+            )
+        except RunTerminated:
+            _reject(state, item, f"{BLOCK_PREFIX}: RUN_TERMINATED")
+            rejected.append(label)
+            continue
+        if decision.outcome is DecisionOutcome.ALLOW:
+            state.approve(item)
+            approved.append(label)
+            continue
+        if decision.outcome is not DecisionOutcome.ESCALATE:
+            _reject(state, item, decision.message)
+            rejected.append(label)
+            continue
+        poll = await asyncio.to_thread(guard.poll_approval, decision)
+        if poll == "approved":
+            _remember(_APPROVED_CALLS, guard, call_id)
+            state.approve(item)
+            approved.append(label)
+        elif poll == "pending":
+            pending.append(label)
+        else:
+            _reject(state, item, f"{BLOCK_PREFIX}: APPROVAL_NOT_GRANTED")
+            rejected.append(label)
+    return ApprovalResolution(
+        approved=tuple(approved),
+        rejected=tuple(rejected),
+        pending=tuple(pending),
+        skipped=tuple(skipped),
+    )

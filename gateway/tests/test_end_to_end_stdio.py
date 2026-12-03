@@ -5,6 +5,7 @@ with the ASGP backend served over real HTTP. This is the Claude Desktop / Cursor
 import json
 import os
 import socket
+import subprocess
 import sys
 import textwrap
 import threading
@@ -77,7 +78,7 @@ def test_stdio_gateway_end_to_end(tmp_path: Path) -> None:
                     "upstreams": [
                         {"name": "mail", "command": sys.executable, "args": [str(upstream)]}
                     ],
-                    "register_tools": True,
+                    "register_tools": False,
                     "tools": {
                         "read_email": {"sensitivity": "low", "category": "read"},
                         "delete_email": {"sensitivity": "high", "category": "delete"},
@@ -85,17 +86,22 @@ def test_stdio_gateway_end_to_end(tmp_path: Path) -> None:
                 }
             )
         )
-        # The human confirms a scope: reading is fine, deleting is not part of the request.
-        httpx.post(
-            f"{base}/api/v1/tools/register",
-            json={"name": "read_email", "category": "read"},
-            headers=h(ADMIN),
-        ).raise_for_status()
-        httpx.post(
-            f"{base}/api/v1/tools/register",
-            json={"name": "delete_email", "sensitivity": "high", "category": "delete"},
-            headers=h(ADMIN),
-        ).raise_for_status()
+        # Follow the README order: register on a fresh backend, then draft and confirm.
+        registration_env = {
+            key: value
+            for key, value in os.environ.items()
+            if key not in {"ASGP_AGENT_KEY", "ASGP_SESSION_ID", "ASGP_INTENT_TOKEN"}
+        }
+        registration_env["ASGP_ADMIN_KEY"] = ADMIN
+        registered = subprocess.run(
+            [sys.executable, "-m", "asgp_gateway", "register", "--config", str(config)],
+            env=registration_env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        assert "Registered 2 tool(s)" in registered.stdout
         draft = httpx.post(
             f"{base}/api/v1/intents/drafts",
             json={"intent": "Read my latest emails"},
