@@ -296,7 +296,6 @@ class ToolGuard:
             )
             self._notify(self.on_decision, decision)
             return decision
-            )
         except Exception as error:  # fail closed on any verification problem
             reason, outage = classify_failure(error)
             decision = GuardDecision(
