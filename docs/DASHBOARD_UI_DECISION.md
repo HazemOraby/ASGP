@@ -1,6 +1,6 @@
 # Dashboard UI choice (ASGP-37)
 
-Status: implementation choice for ASGP-37. Continue with plain React + CSS for this iteration. Record the team's agreement on ASGP-37 in Linear.
+Status: decided for ASGP-37. Continue with plain React + CSS for this iteration. The team agreed on 2026-12-03; the agreement is recorded as a comment on ASGP-37 in Linear.
 
 ## Criteria
 
