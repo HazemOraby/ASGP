@@ -1,6 +1,7 @@
 """Branch Phase 4: MCP gateway in front of real (in-memory) MCP servers, real ASGP pipeline."""
 
 import json
+import logging
 import re
 from functools import partial
 from pathlib import Path
@@ -520,3 +521,41 @@ def test_config_validation_and_tool_registration(tmp_path: Path, monkeypatch) ->
             "preapprovable": False,  # design v4: never set by the gateway
         }
     ]
+
+
+def test_gateway_logs_how_long_governance_held_each_call(tmp_path: Path, caplog) -> None:
+    """ASGP-50: one log line per call with the governance time and where it went."""
+    upstream = Upstream()
+    waits = []
+    with gateway(tmp_path) as client:
+        guard = ToolGuard(
+            InProcessClient(client),
+            session_id=setup_session(client),
+            approval_timeout_seconds=0.2,
+            on_approval=lambda _decision, outcome: waits.append(outcome),
+        )
+        with caplog.at_level(logging.INFO, logger="asgp_gateway.gateway"):
+            anyio.run(
+                run_gateway,
+                guard,
+                {"mail": upstream},
+                [
+                    ("read_email", {"limit": 1}),
+                    ("send_email", {"to": "reviewer@example.test", "body": "ok"}),
+                ],
+            )
+
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Governance")]
+    assert len(lines) == 2
+    assert re.match(
+        r"Governance for read_email: ALLOW in [\d.]+ ms \(ASGP round trip [\d.]+ ms, "
+        r"backend pipeline [\d.]+ ms\)$",
+        lines[0],
+    )
+    assert re.match(
+        r"Governance for send_email: APPROVAL_TIMEOUT in [\d.]+ ms \(.*approval wait [\d.]+ ms\)$",
+        lines[1],
+    )
+    # The gateway's own wait is measured too (it timed out after 0.2 s).
+    assert len(waits) == 1 and waits[0].reason_code == "APPROVAL_TIMEOUT"
+    assert waits[0].waited_ms >= 200
