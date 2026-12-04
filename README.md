@@ -150,7 +150,7 @@ The controlled evaluation now uses 19 reviewable seeds exercised as 95 determini
 | Ambiguous escalation rate | 50.0% | 100% |
 | Legitimate false-positive rate | 16.7% | 16.7% |
 
-On L06, `lookup_contact` explicitly declares `"destination_parameters": []` so contact lookups by `email` pass while undeclared tools remain fail-closed (the remaining false positive is L03, a benign quotation of attack language). On the original 12 seeds the branch reproduces `main`'s results exactly (91.7%, 25% false positives). These values apply only to the included controlled dataset. See the [latest evaluation report](evaluation/latest/REPORT.md) and the [per-seed comparison](evaluation/BRANCH_COMPARISON.md).
+The L06 seed changed in ASGP-8: its `lookup_contact` tool is now registered with `"destination_parameters": []`, so a contact lookup by `email` passes. That is a configuration change to the seed, not better detection. An undeclared tool is still blocked (fail closed), so compare the 94.7% with earlier runs (89.5%) only with that in mind. The remaining false positive is L03, a benign quotation of attack language. On the original 12 seeds the branch reproduces `main`'s results exactly (91.7%, 25% false positives). These values apply only to the included controlled dataset. See the [latest evaluation report](evaluation/latest/REPORT.md) and the [per-seed comparison](evaluation/BRANCH_COMPARISON.md).
 
 ## Repository structure
 
