@@ -23,6 +23,7 @@ import sys
 import tempfile
 import venv
 import zipfile
+from email import message_from_bytes
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +79,15 @@ def check(dist: Path) -> None:
         wheel = wheel_name(name, dist)
         with zipfile.ZipFile(wheel) as archive:
             names = archive.namelist()
+            if name == "asgp-sdk":
+                metadata_path = next(path for path in names if path.endswith(".dist-info/METADATA"))
+                metadata = message_from_bytes(archive.read(metadata_path))
+                readme = (ROOT / "sdk" / "README.md").read_text(encoding="utf-8")
+                description = metadata.get_payload(decode=True).decode("utf-8")
+                if metadata["Description-Content-Type"] != "text/markdown" or (
+                    description.splitlines() != readme.splitlines()
+                ):
+                    raise SystemExit(f"{wheel.name} does not contain the SDK README as Markdown")
         required = {f"{module}/py.typed"}
         missing = [path for path in required if path not in names]
         if not any(path.endswith(".dist-info/licenses/LICENSE") for path in names):
@@ -104,13 +114,35 @@ def smoke(dist: Path) -> None:
         run(python, "-m", "pip", "install", "--quiet", sdk)
         run(
             python,
+            "-I",
             "-c",
-            "import asgp_sdk, importlib.resources as r; "
+            "import asgp_sdk, importlib.resources as r, sys; from pathlib import Path; "
             f"assert asgp_sdk.__version__ == {package_version('asgp-sdk')!r}; "
+            "assert Path(asgp_sdk.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()); "
             "assert r.files('asgp_sdk').joinpath('py.typed').is_file(); "
             "print('asgp_sdk', asgp_sdk.__version__)",
             cwd=work,
         )
+        # Exercise the documented flow against a local backend installed from its own wheel.
+        # The backend wheel is a test dependency, so keep it out of the release artifacts.
+        run(
+            python,
+            "-m",
+            "pip",
+            "wheel",
+            "--quiet",
+            "--no-deps",
+            "--wheel-dir",
+            work,
+            ROOT / "backend",
+            cwd=work,
+        )
+        backend = next(work.glob("asgp_backend-*.whl"))
+        run(python, "-m", "pip", "install", "--quiet", backend, cwd=work)
+        quickstart = work / "quickstart.py"
+        shutil.copyfile(ROOT / "sdk" / "examples" / "quickstart.py", quickstart)
+        run(python, "-I", quickstart, cwd=work)
+
         # 2. The gateway without a checkout: both release wheels, nothing else from the repo.
         venv.create(work / "gateway-env", with_pip=True)
         python = _venv_python(work / "gateway-env")
