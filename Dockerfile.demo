@@ -6,4 +6,4 @@ COPY sdk/pyproject.toml /tmp/sdk/pyproject.toml
 COPY sdk/asgp_sdk /tmp/sdk/asgp_sdk
 RUN pip install --no-cache-dir /tmp/backend /tmp/sdk
 COPY demo ./demo
-CMD ["python", "-m", "demo.run_agent", "--base-url", "http://backend:8000"]
+CMD ["python", "-m", "demo.run_v4_demo", "--base-url", "http://backend:8000"]

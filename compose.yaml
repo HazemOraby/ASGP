@@ -50,7 +50,12 @@ services:
       ASGP_DEMO_ADMIN_KEY: dev-admin-key-change-me
       ASGP_DEMO_USER_KEY: dev-user-key-change-me
       ASGP_DEMO_AGENT_KEY: dev-agent-key-change-me
-    command: ["python", "-m", "demo.run_agent", "--base-url", "http://backend:8000"]
+      ASGP_DEMO_BASE_URL: http://backend:8000
+      ASGP_OLLAMA_URL: ${ASGP_OLLAMA_URL:-http://ollama:11434}
+      ASGP_DEMO_MODEL: ${ASGP_DEMO_MODEL:-qwen2.5:3b}
+    # Design v4 demo (ASGP-15). ASGP_DEMO_LLM=ollama drives it with a local model from the
+    # judge profile; the default scripted run needs no model. The older demo: demo.run_agent.
+    command: ["sh", "-c", "python -m demo.run_v4_demo --llm $${ASGP_DEMO_LLM:-scripted}"]
 
   # Optional local LLM judge: `docker compose --profile judge up`, then
   # `docker compose exec ollama ollama pull qwen2.5:3b` and set ASGP_JUDGE=ollama.

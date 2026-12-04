@@ -140,6 +140,34 @@ jobs:
           path: dist/
           retention-days: 14
 
+  compose:
+    name: Docker Compose end to end (Design v4 demo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build and start PostgreSQL, the backend and the dashboard
+        run: docker compose up --build --detach --wait
+
+      - name: Run the scripted Design v4 demo (draft, confirm, ALLOW, ESCALATE, BLOCK, terminate, audit)
+        run: docker compose --profile demo run --rm demo-agent
+
+      - name: The dashboard and the API answer
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 2; done
+          curl -fsS http://127.0.0.1:4173/ | grep -qi "<div id=\"root\""
+          curl -fsS http://127.0.0.1:8000/api/v1/health
+
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose --profile demo logs --no-color
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose --profile demo down --volumes
+
   frontend:
     name: Frontend build, lint and tests
     runs-on: ubuntu-latest
