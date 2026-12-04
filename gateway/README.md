@@ -115,7 +115,30 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 - Upstream log messages go to the gateway log (`asgp_gateway.upstream`, from level `info`, truncated to 2,000 characters), never to the model.
 - Transport: `stdio` (default) or `streamable-http` (`asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp`).
 - For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.
-- All MCP clients of one gateway process share its single ASGP session, intent token and block counter, so repeated blocks from any client end the run for all of them. Run one gateway per governed agent session; per-client sessions are future work.
+- By default all MCP clients of one gateway process share its single ASGP session, intent token and block counter, so repeated blocks from any client end the run for all of them. Over Streamable-HTTP, `per_client_sessions` gives each client its own session (next section).
+
+### One gateway, several clients (`per_client_sessions`)
+
+With `"transport": "streamable-http"` and `"per_client_sessions": true`, each MCP client brings its own ASGP session, confirmed by a human for that client, in two headers it sends with every request:
+
+| Header | Value |
+|---|---|
+| `X-ASGP-Session` | the ASGP session ID |
+| `X-ASGP-Intent-Token` | that session's intent token |
+
+The gateway keeps one guard per ASGP session, so each client has its own block counter, run termination, approvals and audit trail. `ASGP_SESSION_ID` and `ASGP_INTENT_TOKEN` are not used in this mode; the agent key (`ASGP_AGENT_KEY`) and, off loopback, the bearer token are shared.
+
+| The request | The client sees |
+|---|---|
+| no `X-ASGP-Session` | `Blocked by ASGP: ASGP_CLIENT_SESSION_MISSING` |
+| a session that is not a UUID | `Blocked by ASGP: ASGP_CLIENT_SESSION_INVALID` |
+| no `X-ASGP-Intent-Token` | `Blocked by ASGP: INTENT_TOKEN_MISSING` |
+| a token that can't be read, or belongs to another session | `Blocked by ASGP: INTENT_TOKEN_MALFORMED` / `INTENT_TOKEN_SESSION_MISMATCH` |
+| another ASGP session on an MCP session already bound to one | `Blocked by ASGP: ASGP_CLIENT_SESSION_CHANGED` |
+
+These are checked by the gateway before anything is sent to ASGP or the upstream. The token's signature, expiry and match with the current intent are still checked by ASGP on every call. A client renews an expired or stale token by sending the new one in the header; it doesn't need to reconnect.
+
+A client's guard is released when its MCP session ends (`DELETE`, 2025 protocol versions), after `client_session_idle_seconds` (default 1800) without a tool call, or, beyond `max_client_sessions` (default 1000), least recently used first. The 2026-07-28 protocol has no MCP sessions, so there only the idle timeout and the cap apply. A released guard starts a fresh block counter if the client comes back; ASGP's own per-session block limit (`ASGP_MAX_BLOCKS_PER_SESSION`) is not affected.
 
 ### Renewing the intent token
 

@@ -127,6 +127,14 @@ class GatewayConfig(BaseModel):
     port: int = Field(default=8090, ge=1, le=65535)
     path: str = Field(default="/mcp", pattern=r"^/[a-zA-Z0-9/_-]*$")
     bearer_token_env: str = "ASGP_GATEWAY_BEARER_TOKEN"
+    per_client_sessions: bool = False
+    """Streamable-HTTP only (ASGP-20): each client names its own ASGP session and intent token in
+    the ``X-ASGP-Session`` / ``X-ASGP-Intent-Token`` headers and gets its own guard, instead of
+    every client sharing ``asgp.session_id``. Calls without usable headers are blocked."""
+    client_session_idle_seconds: float = Field(default=1800, gt=0, le=86_400)
+    """A client's guard is released after this long without a tool call."""
+    max_client_sessions: int = Field(default=1000, ge=1, le=100_000)
+    """Most client guards kept at once; beyond it the least recently used one is released."""
 
     @model_validator(mode="after")
     def unique_upstreams(self) -> "GatewayConfig":

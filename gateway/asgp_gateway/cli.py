@@ -29,6 +29,7 @@ from mcp import Client, StdioServerParameters
 from mcp.server.lowlevel import NotificationOptions
 from mcp.server.stdio import stdio_server
 
+from asgp_gateway.clients import ClientGuards
 from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
 from asgp_gateway.upstream import ManagedUpstream
@@ -124,18 +125,44 @@ def build_async_client(config: GatewayConfig) -> AsyncASGPClient:
     )
 
 
-def build_guard(config: GatewayConfig, client: AsyncASGPClient | None = None) -> ToolGuard:
-    if client is None:
-        client = build_async_client(config)
+def new_guard(
+    config: GatewayConfig,
+    client: AsyncASGPClient,
+    session_id: str,
+    intent_token: IntentTokenSource,
+) -> ToolGuard:
     return ToolGuard(
         client,
-        session_id=config.asgp.resolved_session_id(),
-        intent_token=resolve_intent_token_source(config),
+        session_id=session_id,
+        intent_token=intent_token,
         content_guard=client if config.scan_results else None,
         max_blocks=config.asgp.max_blocks,
         max_unavailable=config.asgp.max_unavailable,
         approval_timeout_seconds=config.asgp.approval_timeout_seconds,
     )
+
+
+def build_guard(config: GatewayConfig, client: AsyncASGPClient | None = None) -> ToolGuard:
+    """The one guard every client shares (stdio, and HTTP without ``per_client_sessions``)."""
+    return new_guard(
+        config,
+        client if client is not None else build_async_client(config),
+        config.asgp.resolved_session_id(),
+        resolve_intent_token_source(config),
+    )
+
+
+def build_client_guards(
+    config: GatewayConfig, client: AsyncASGPClient | None = None
+) -> tuple[ClientGuards, AsyncASGPClient]:
+    """Per-client mode (ASGP-20): one shared ASGP client, one guard per client session."""
+    shared = client if client is not None else build_async_client(config)
+    guards = ClientGuards(
+        lambda session_id, token: new_guard(config, shared, session_id, token),
+        idle_seconds=config.client_session_idle_seconds,
+        max_sessions=config.max_client_sessions,
+    )
+    return guards, shared
 
 
 def registered_tool_names(client: ASGPClient) -> list[str]:
@@ -171,9 +198,16 @@ def register_tools(
 
 
 async def serve(config: GatewayConfig) -> None:
+    if config.per_client_sessions and config.transport != "streamable-http":
+        raise SystemExit("per_client_sessions needs transport 'streamable-http'")
     agent = build_client(config, config.asgp.agent_key_env, "agent")
     verifier = build_async_client(config)
-    guard = build_guard(config, verifier)
+    client_guards: ClientGuards | None = None
+    guard: ToolGuard | None = None
+    if config.per_client_sessions:
+        client_guards, _ = build_client_guards(config, verifier)
+    else:
+        guard = build_guard(config, verifier)
     check_backend(agent)  # before any upstream starts: never serve tools without ASGP
     async with AsyncExitStack() as stack:
         stack.callback(agent.close)
@@ -197,6 +231,7 @@ async def serve(config: GatewayConfig) -> None:
             refresh_seconds=config.tools_refresh_seconds,
             approval_poll_seconds=config.asgp.approval_poll_seconds,
             max_unavailable_polls=config.asgp.approval_max_unavailable_polls,
+            client_guards=client_guards,
         )
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
