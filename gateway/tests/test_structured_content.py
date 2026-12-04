@@ -69,7 +69,7 @@ class StructuredUpstream:
             ]
         )
 
-    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None):
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None, **_: Any):
         self.calls.append(name)
         return RESULTS[name]
 

@@ -370,7 +370,7 @@ def test_config_passes_retry_and_outage_limits_to_the_guard(monkeypatch) -> None
     guard = build_guard(config)
     assert guard.max_unavailable == 4
     assert guard.verifier.max_retries == 1 and guard.verifier.max_retry_after_seconds == 3
-    guard.verifier.close()
+    anyio.run(guard.verifier.aclose)
     defaults = GatewayConfig.model_validate({"upstreams": [{"name": "m", "url": "http://u"}]})
     assert defaults.asgp.max_unavailable == 10 and defaults.asgp.max_retries == 2
     assert defaults.asgp.approval_max_unavailable_polls == 5
@@ -424,6 +424,17 @@ def test_example_covers_reference_filesystem_tools() -> None:
     }
 
 
+def route_sdk_to(client, monkeypatch) -> None:
+    """Send the CLI's ASGPClient requests to the in-process backend (a TestClient is an
+    httpx.Client), so they go through the SDK's own transport, retries and errors."""
+    from asgp_gateway import cli
+
+    def connected(*args, **kwargs):
+        return ASGPClient(*args, **kwargs, http_client=client)
+
+    monkeypatch.setattr(cli, "ASGPClient", connected)
+
+
 def test_register_without_agent_session(tmp_path: Path, monkeypatch) -> None:
     from asgp_gateway import cli
 
@@ -451,19 +462,22 @@ def test_register_without_agent_session(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("ASGP_SESSION_ID", raising=False)
     monkeypatch.delenv("ASGP_INTENT_TOKEN", raising=False)
     monkeypatch.setenv("ASGP_ADMIN_KEY", ADMIN)
-    monkeypatch.setattr(
-        "asgp_gateway.cli.scan_tool_metadata", lambda *_: MetadataScanOutcome.CLEAN
-    )
+    monkeypatch.setattr("asgp_gateway.cli.scan_tool_metadata", lambda *_: MetadataScanOutcome.CLEAN)
     with gateway(tmp_path) as client:
-        monkeypatch.setattr(
-            httpx,
-            "post",
-            lambda url, json, headers, timeout: client.post(
-                url.replace("http://asgp.test", ""), json=json, headers=headers
-            ),
-        )
+        route_sdk_to(client, monkeypatch)
         assert anyio.run(register, config) == ["read_email"]
         assert client.get("/api/v1/tools", headers=h(USER)).json()[0]["name"] == "read_email"
+
+
+def test_the_registration_gateway_blocks_any_tool_call() -> None:
+    """``asgp-gateway register`` only discovers tools; its guard refuses every call."""
+    from uuid import UUID
+
+    from asgp_gateway.cli import _DiscoveryOnly
+
+    guard = ToolGuard(_DiscoveryOnly(), session_id=UUID(int=0))
+    decision = guard.check("read_email", {"limit": 1})
+    assert decision.outcome.value == "BLOCK" and not decision.allowed
 
 
 def test_config_validation_and_tool_registration(tmp_path: Path, monkeypatch) -> None:
@@ -495,11 +509,7 @@ def test_config_validation_and_tool_registration(tmp_path: Path, monkeypatch) ->
 
     upstream = Upstream()
     with gateway(tmp_path) as client:
-
-        def post(url, json, headers, timeout):
-            return client.post(url.replace("http://asgp.test", ""), json=json, headers=headers)
-
-        monkeypatch.setattr(httpx, "post", post)
+        route_sdk_to(client, monkeypatch)
         monkeypatch.setenv("ASGP_ADMIN_KEY", ADMIN)
 
         async def discover():

@@ -119,7 +119,12 @@ From the repository root:
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m ruff check backend sdk gateway demo tests_support
+.\.venv\Scripts\python.exe -m ruff format --check sdk gateway
+.\.venv\Scripts\python.exe -m mypy --config-file sdk/pyproject.toml sdk/asgp_sdk
+.\.venv\Scripts\python.exe -m mypy --config-file gateway/pyproject.toml gateway/asgp_gateway
 ```
+
+CI runs the same checks: Ruff lint, `ruff format --check` for the SDK and gateway, and mypy for both packages (they ship `py.typed`, so their type hints must hold).
 
 From the `frontend` directory:
 

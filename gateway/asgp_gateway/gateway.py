@@ -14,6 +14,12 @@ tools and routes every ``tools/call`` through ASGP before forwarding:
   rejection is returned as ``APPROVAL_TIMEOUT`` / ``APPROVAL_REJECTED``, not as a policy block.
 - Unknown tools, gateway errors and upstream errors never fall through to execution.
 
+Progress the upstream reports for an allowed call is relayed to the client (numbers only; the
+upstream's message text is untrusted and is replaced by the gateway's own). When the client
+cancels a call (``notifications/cancelled``), a pending approval wait stops without consuming
+the approval, the upstream is never called afterwards, an upstream call in flight is cancelled
+upstream too, and the gateway logs what happened.
+
 With a ``registered_tools`` source (the CLI's default ``expose: "registered"``), ``tools/list``
 only advertises tools registered in ASGP, so the model is not offered tools that would always
 be blocked. The list is refreshed at most every ``refresh_seconds`` on ``tools/list`` and
@@ -36,7 +42,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import mcp_types as types
 from asgp_sdk.contracts import DecisionOutcome
@@ -49,13 +55,16 @@ from asgp_sdk.guard import (
     ToolGuard,
 )
 from mcp.server import Server
+from mcp.server.streamable_http import MCP_SESSION_ID_HEADER
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ToolsListChanged
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Match
+from starlette.types import Receive, Scope, Send
 
+from asgp_gateway.clients import ClientGuards
 from asgp_gateway.metadata import (
     MetadataScanOutcome,
     fingerprint,
@@ -82,24 +91,28 @@ class _ExactASGIRoute(BaseRoute):
         self.app = app
         self.methods = methods
 
-    def matches(self, scope: dict[str, Any]) -> tuple[Match, dict[str, Any]]:
+    def matches(self, scope: Scope) -> tuple[Match, dict[str, Any]]:
         if scope.get("path") != self.path:
             return Match.NONE, {}
         if scope.get("method") not in self.methods:
             return Match.PARTIAL, {}
         return Match.FULL, {"endpoint": self.app}
 
-    async def handle(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+    async def handle(self, scope: Scope, receive: Receive, send: Send) -> None:
         await self.app(scope, receive, send)
 
 
-class UpstreamClient:
+class UpstreamClient(Protocol):
     """What the gateway needs from an upstream connection (``mcp.Client`` satisfies it)."""
 
     async def list_tools(self) -> types.ListToolsResult: ...  # pragma: no cover
 
     async def call_tool(
-        self, name: str, arguments: dict[str, Any] | None = None
+        self,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        progress_callback: "ReportProgress | None" = None,
     ) -> types.CallToolResult: ...  # pragma: no cover
 
 
@@ -115,6 +128,56 @@ RegisteredTools = Callable[[], Iterable[str]]
 
 ReportProgress = Callable[[float, float | None, str | None], Awaitable[None]]
 """Sends one MCP progress notification for the current request (a no-op without a token)."""
+
+CancelRequested = Callable[[], bool]
+"""True once the client has cancelled the current request."""
+
+
+class ClientCancelled(Exception):
+    """The client cancelled the call; nothing more is done for it."""
+
+
+class _ProgressRelay:
+    """The progress notifications of one client request, best effort.
+
+    MCP requires every value to be larger than the last, so the upstream's progress counts on
+    from where the approval wait stopped, and a value that would go backwards is dropped.
+    """
+
+    def __init__(self, report: ReportProgress | None) -> None:
+        self._report = report
+        self.last: float | None = None
+
+    async def send(self, progress: float, total: float | None, message: str) -> None:
+        if self._report is None or not math.isfinite(progress):
+            return
+        if self.last is not None and progress <= self.last:
+            return
+        self.last = progress
+        try:
+            await self._report(progress, total, message)
+        except Exception as error:  # best effort: never changes the decision
+            logger.debug("progress notification not sent: %s", error)
+
+    def upstream(self, tool: str) -> ReportProgress:
+        """A ``progress_callback`` for the upstream call of ``tool``."""
+        offset = self.last or 0.0
+        message = f"Upstream tool {tool} is running"
+
+        async def relay(progress: float, total: float | None, _message: str | None) -> None:
+            # The upstream's message is untrusted text: only its numbers are passed on.
+            if total is not None and not (math.isfinite(total) and total >= progress):
+                total = None
+            await self.send(offset + progress, None if total is None else offset + total, message)
+
+        return relay
+
+
+def _require(guard: ToolGuard | None) -> ToolGuard:
+    """The guard for a call; there is always one (shared, or this client's in per-client mode)."""
+    if guard is None:  # fail closed: a call without a guard is never forwarded
+        raise RuntimeError("ASGPGateway has no guard for this call")
+    return guard
 
 
 STRUCTURED_QUARANTINE_NOTICE = "[ASGP quarantined this structured tool output]"
@@ -204,7 +267,7 @@ async def _notify_tools_changed(ctx: Any, bus: InMemorySubscriptionBus) -> None:
 class ASGPGateway:
     def __init__(
         self,
-        guard: ToolGuard,
+        guard: ToolGuard | None,
         upstreams: Mapping[str, UpstreamClient],
         *,
         scan_results: bool = True,
@@ -212,12 +275,15 @@ class ASGPGateway:
         registered_tools: RegisteredTools | None = None,
         refresh_seconds: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
-        metadata_scan: Callable[[str], bool] | None = None,
+        metadata_scan: Callable[[str], bool | MetadataScanOutcome] | None = None,
         lock_file: Path | None = None,
         approval_poll_seconds: float = 2.0,
         max_unavailable_polls: int = 5,
+        client_guards: ClientGuards | None = None,
     ) -> None:
         self.guard = guard
+        self.client_guards = client_guards
+        """Per-client mode (ASGP-20): each HTTP client's headers select its own guard."""
         self.upstreams = dict(upstreams)
         self.scan_results = scan_results
         self.name = name
@@ -261,9 +327,10 @@ class ASGPGateway:
         for upstream_name, tool in listed:
             exposed = tool.name if counts[tool.name] == 1 else f"{upstream_name}__{tool.name}"
             tool_fingerprint = fingerprint(tool)
-            if not await asyncio.to_thread(self._metadata_clean, tool, tool_fingerprint):
-                hidden[exposed] = "TOOL_METADATA_QUARANTINED"
-                logger.warning("Tool metadata quarantined: %s", exposed)
+            withheld = await asyncio.to_thread(self._metadata_withheld, tool, tool_fingerprint)
+            if withheld is not None:
+                hidden[exposed] = withheld
+                logger.warning("Tool %s hidden: %s", exposed, withheld)
             elif self.lock_file is not None and pins.get(exposed) != tool_fingerprint:
                 hidden[exposed] = "TOOL_DEFINITION_CHANGED"
                 logger.warning("Tool definition unpinned or changed: %s", exposed)
@@ -273,16 +340,21 @@ class ASGPGateway:
         self.hidden_reasons = hidden
         return routes
 
-    def _metadata_clean(self, tool: types.Tool, tool_fingerprint: str) -> bool:
-        """Scan once per fingerprint; cache only definite clean/quarantined answers."""
+    def _metadata_withheld(self, tool: types.Tool, tool_fingerprint: str) -> str | None:
+        """Why the tool must stay hidden, or None if its metadata scanned clean.
+
+        Each definition is scanned once per fingerprint. Only a definite answer (clean or
+        quarantined) is cached: a scanner outage hides the tool now (fail closed) and the next
+        listing or call scans it again, so a short ASGP blip never hides a tool for good.
+        """
         if self.metadata_scan is None:
-            return True
+            return None
         if tool_fingerprint not in self._metadata_scan_cache:
             outcome = scan_metadata(tool, self.metadata_scan)
             if outcome is MetadataScanOutcome.UNAVAILABLE:
-                return False
+                return "TOOL_METADATA_UNAVAILABLE"
             self._metadata_scan_cache[tool_fingerprint] = outcome is MetadataScanOutcome.CLEAN
-        return self._metadata_scan_cache[tool_fingerprint]
+        return None if self._metadata_scan_cache[tool_fingerprint] else "TOOL_METADATA_QUARANTINED"
 
     async def _refresh_called_route(self, name: str) -> None:
         """Re-check only the called upstream tool, never the entire catalog.
@@ -302,8 +374,9 @@ class ASGPGateway:
             self.hidden_reasons[name] = "TOOL_DEFINITION_CHANGED"
             return
         current_fingerprint = fingerprint(current)
-        if not await asyncio.to_thread(self._metadata_clean, current, current_fingerprint):
-            self.hidden_reasons[name] = "TOOL_METADATA_QUARANTINED"
+        withheld = await asyncio.to_thread(self._metadata_withheld, current, current_fingerprint)
+        if withheld is not None:
+            self.hidden_reasons[name] = withheld
             return
         try:
             pins = load_pins(self.lock_file) if self.lock_file else {}
@@ -356,7 +429,11 @@ class ASGPGateway:
         )
 
     async def wait_for_approval(
-        self, decision: GuardDecision, report_progress: ReportProgress | None = None
+        self,
+        decision: GuardDecision,
+        report_progress: "ReportProgress | _ProgressRelay | None" = None,
+        cancelled: CancelRequested | None = None,
+        guard: ToolGuard | None = None,
     ) -> ApprovalOutcome:
         """Poll ASGP until the human decides or ``guard.approval_timeout_seconds`` runs out.
 
@@ -365,8 +442,18 @@ class ASGPGateway:
         is unreachable does not end the wait: up to ``max_unavailable_polls`` such checks in a
         row are tolerated, then the wait ends with ``ASGP_UNAVAILABLE``. Fails closed: only an
         approval that is granted and consumed for this exact action lets the call through.
+
+        Each poll only looks the approval up. It is consumed once it is granted and the client
+        has not cancelled, so a cancelled wait leaves the approval unused. When the client gives
+        up, this raises ``ClientCancelled`` (or the task's cancellation) after logging it.
         """
-        timeout = self.guard.approval_timeout_seconds
+        relay = (
+            report_progress
+            if isinstance(report_progress, _ProgressRelay)
+            else _ProgressRelay(report_progress)
+        )
+        guard = _require(guard or self.guard)
+        timeout = guard.approval_timeout_seconds
         started = time.monotonic()
         measured_from = time.perf_counter()
         logger.info(
@@ -376,78 +463,142 @@ class ASGPGateway:
             decision.approval_id,
             decision.action_id,
         )
-        last_progress = -1.0
         failed_checks = 0
-        while True:
-            outcome = await asyncio.to_thread(self.guard.check_approval, decision)
-            if outcome.status == "unavailable":
-                failed_checks += 1
-                logger.warning(
-                    "Approval %s: ASGP unreachable (%d of %d checks in a row)",
-                    decision.approval_id,
-                    failed_checks,
-                    self.max_unavailable_polls,
-                )
-                if failed_checks >= self.max_unavailable_polls:  # fail closed: ASGP_UNAVAILABLE
-                    return self.guard.record_approval(decision, outcome, measured_from)
-            elif outcome.status != "pending":
-                logger.info(
-                    "Approval %s ended: %s", decision.approval_id, outcome.reason_code or "APPROVED"
-                )
-                return self.guard.record_approval(decision, outcome, measured_from)
-            else:
-                failed_checks = 0
-            elapsed = time.monotonic() - started
-            remaining = timeout - elapsed
-            if remaining <= 0:
-                logger.info("Approval %s timed out after %g s", decision.approval_id, timeout)
-                return self.guard.record_approval(
-                    decision, self.guard.approval_denied(APPROVAL_TIMEOUT), measured_from
-                )
-            if report_progress is not None:
+        consuming = False
+        try:
+            while True:
+                outcome = await guard.acheck_approval(decision, consume=False)
+                if outcome.status == "granted":
+                    if cancelled is not None and cancelled():
+                        raise ClientCancelled
+                    consuming = True
+                    outcome = await guard.aconsume_approval(decision)
+                    consuming = False
+                if outcome.status == "unavailable":
+                    failed_checks += 1
+                    logger.warning(
+                        "Approval %s: ASGP unreachable (%d of %d checks in a row)",
+                        decision.approval_id,
+                        failed_checks,
+                        self.max_unavailable_polls,
+                    )
+                    if failed_checks >= self.max_unavailable_polls:  # fail closed
+                        return guard.record_approval(decision, outcome, measured_from)
+                elif outcome.status != "pending":
+                    logger.info(
+                        "Approval %s ended: %s",
+                        decision.approval_id,
+                        outcome.reason_code or "APPROVED",
+                    )
+                    return guard.record_approval(decision, outcome, measured_from)
+                else:
+                    failed_checks = 0
+                elapsed = time.monotonic() - started
+                remaining = timeout - elapsed
+                if remaining <= 0:
+                    logger.info("Approval %s timed out after %g s", decision.approval_id, timeout)
+                    return guard.record_approval(
+                        decision, guard.approval_denied(APPROVAL_TIMEOUT), measured_from
+                    )
                 # Progress must increase with every notification.
-                last_progress = max(round(elapsed, 1), last_progress + 0.1)
+                floor = relay.last if relay.last is not None else -1.0
                 note = " (ASGP is unreachable right now, still waiting)" if failed_checks else ""
-                message = (
+                await relay.send(
+                    max(round(elapsed, 1), floor + 0.1),
+                    timeout,
                     f"Waiting for human approval in the ASGP dashboard{note} "
-                    f"({math.ceil(remaining)} s left, approval {decision.approval_id})"
+                    f"({math.ceil(remaining)} s left, approval {decision.approval_id})",
                 )
-                try:
-                    await report_progress(last_progress, timeout, message)
-                except Exception as error:  # best effort: never changes the decision
-                    logger.debug("progress notification not sent: %s", error)
-            await asyncio.sleep(min(self.approval_poll_seconds, remaining))
+                await asyncio.sleep(min(self.approval_poll_seconds, remaining))
+        except (asyncio.CancelledError, ClientCancelled):
+            if consuming:
+                logger.warning(
+                    "Approval %s: the client cancelled while the approval was being consumed; "
+                    "it may be used up. The call was not sent upstream.",
+                    decision.approval_id,
+                )
+            else:
+                logger.warning(
+                    "Approval %s: the client cancelled the wait; the approval was not used and "
+                    "the call was not sent upstream.",
+                    decision.approval_id,
+                )
+            raise
 
     async def call_tool(
         self,
         name: str,
         arguments: dict[str, Any] | None,
         report_progress: ReportProgress | None = None,
+        cancelled: CancelRequested | None = None,
+        guard: ToolGuard | None = None,
     ) -> types.CallToolResult:
+        """Verify the call, wait for a human approval if needed, forward it, scan the result.
+
+        ``report_progress`` sends progress to the client (the approval wait, then the upstream's
+        own progress). When the client cancels (the task is cancelled, or ``cancelled()``
+        turns true), nothing more is done for the call and it is never sent upstream later.
+        """
+        guard = _require(guard or self.guard)
         await self._refresh_called_route(name)
         if name in self.hidden_reasons:
             return _error(f"{BLOCK_PREFIX}: {self.hidden_reasons[name]}")
         route = self.routes.get(name)
         if route is None:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
-        # A tool hidden from tools/list still goes through ASGP below, which blocks it while it
-        # is unregistered. Nothing here can let a call skip verification.
-        started = time.perf_counter()
+        relay = _ProgressRelay(report_progress)
+        stage = "verification"
         try:
-            decision = await asyncio.to_thread(self.guard.check, name, arguments or {})
-        except RunTerminated as error:
-            return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
-        approval: ApprovalOutcome | None = None
-        if decision.outcome is DecisionOutcome.ESCALATE:
-            approval = await self.wait_for_approval(decision, report_progress)
-        _log_governance(name, decision, approval, started)
-        if approval is not None and not approval.approved:
-            return _error(approval.message)
-        if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
-            return _error(decision.message)
+            # A tool hidden from tools/list still goes through ASGP below, which blocks it while
+            # it is unregistered. Nothing here can let a call skip verification.
+            started = time.perf_counter()
+            try:
+                decision = await guard.acheck(name, arguments or {})
+            except RunTerminated as error:
+                return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
+            approval: ApprovalOutcome | None = None
+            if decision.outcome is DecisionOutcome.ESCALATE:
+                stage = "approval"
+                approval = await self.wait_for_approval(decision, relay, cancelled, guard)
+            _log_governance(name, decision, approval, started)
+            if approval is not None and not approval.approved:
+                return _error(approval.message)
+            if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
+                return _error(decision.message)
+            if cancelled is not None and cancelled():
+                stage = "before the upstream call"
+                raise ClientCancelled
+            stage = "upstream"
+            return await self._forward(route, name, arguments, relay, guard)
+        except (asyncio.CancelledError, ClientCancelled) as error:
+            if stage == "upstream":
+                logger.warning(
+                    "Tool call %s cancelled by the client during the upstream call; the "
+                    "cancellation was passed to upstream %s (the call may have taken effect)",
+                    name,
+                    route.upstream,
+                )
+            elif stage != "approval":  # the approval wait logs its own cancellation
+                logger.warning(
+                    "Tool call %s cancelled by the client (%s); it was not sent upstream",
+                    name,
+                    stage,
+                )
+            if isinstance(error, ClientCancelled):
+                return _error("Cancelled by the client; the call was not sent upstream")
+            raise
+
+    async def _forward(
+        self,
+        route: Route,
+        name: str,
+        arguments: dict[str, Any] | None,
+        relay: _ProgressRelay,
+        guard: ToolGuard,
+    ) -> types.CallToolResult:
         try:
             result = await self.upstreams[route.upstream].call_tool(
-                route.original_name, arguments or {}
+                route.original_name, arguments or {}, progress_callback=relay.upstream(name)
             )
         except UpstreamUnavailable as error:
             await self.discover()  # publish the re-discovered catalog if reconnect succeeded
@@ -462,15 +613,18 @@ class ASGPGateway:
             return _error(f"Upstream tool error: {type(error).__name__}")
         if not self.scan_results:
             return result
-        return await asyncio.to_thread(self._scan, name, result)
+        return await self._scan(name, result, guard)
 
-    def _scan(self, name: str, result: types.CallToolResult) -> types.CallToolResult:
+    async def _scan(
+        self, name: str, result: types.CallToolResult, guard: ToolGuard | None = None
+    ) -> types.CallToolResult:
+        guard = _require(guard or self.guard)
         source = f"mcp:{name}"
         content: list[Any] = []
         quarantined = False
         for block in result.content:
             if isinstance(block, types.TextContent):
-                scanned = self.guard.scan_result(block.text, source=source)
+                scanned = await guard.ascan_result(block.text, source=source)
                 # Clean ingress returns the scanned text unchanged; anything else is a notice.
                 quarantined = quarantined or scanned != block.text[:_SCAN_CHUNK_SIZE]
                 content.append(block.model_copy(update={"text": scanned}))
@@ -482,8 +636,9 @@ class ASGPGateway:
                     )
                 )
         update: dict[str, Any] = {"content": content}
-        if result.structured_content is not None and (
-            quarantined or not self._structured_clean(result.structured_content, source)
+        structured = result.structured_content
+        if structured is not None and (
+            quarantined or not await self._structured_clean(structured, source, guard)
         ):
             # Fail closed: the agent never sees structured output that did not scan clean. The
             # result becomes an error so clients do not expect output matching the tool's schema.
@@ -491,8 +646,11 @@ class ASGPGateway:
             update.update(structured_content=None, is_error=True)
         return result.model_copy(update=update)
 
-    def _structured_clean(self, value: Any, source: str) -> bool:
+    async def _structured_clean(
+        self, value: Any, source: str, guard: ToolGuard | None = None
+    ) -> bool:
         """True only if every key and string in ``value`` was scanned and found clean."""
+        guard = _require(guard or self.guard)
         try:
             strings = _structured_strings(value)
             if strings is None:
@@ -501,7 +659,7 @@ class ASGPGateway:
             step = _SCAN_CHUNK_SIZE - _SCAN_OVERLAP
             for start in range(0, len(text), step):
                 chunk = text[start : start + _SCAN_CHUNK_SIZE]
-                if self.guard.scan_result(chunk, source=source) != chunk:
+                if await guard.ascan_result(chunk, source=source) != chunk:
                     return False
                 if start + _SCAN_CHUNK_SIZE >= len(text):
                     break
@@ -519,8 +677,19 @@ class ASGPGateway:
         ) -> types.CallToolResult:
             if await self.refresh_registered():
                 await _notify_tools_changed(ctx, self._events)
+            guard = self.guard
+            if self.client_guards is not None:
+                resolved = self._client_guard(ctx)
+                if isinstance(resolved, str):  # fail closed: no usable session for this client
+                    return _error(f"{BLOCK_PREFIX}: {resolved}")
+                guard = resolved
+            cancel_requested = getattr(ctx, "cancel_requested", None)
             return await self.call_tool(
-                params.name, params.arguments, report_progress=ctx.session.report_progress
+                params.name,
+                params.arguments,
+                report_progress=ctx.session.report_progress,
+                cancelled=cancel_requested.is_set if cancel_requested is not None else None,
+                guard=guard,
             )
 
         extra: dict[str, Any] = {}
@@ -533,6 +702,15 @@ class ASGPGateway:
             on_call_tool=on_call_tool,
             **extra,
         )
+
+    def _client_guard(self, ctx: Any) -> ToolGuard | str:
+        """Per-client mode: the guard named by this request's ``X-ASGP-*`` headers."""
+        assert self.client_guards is not None
+        request = getattr(ctx, "request", None)
+        headers = getattr(request, "headers", None)
+        if headers is None:
+            return self.client_guards.resolve(None)
+        return self.client_guards.resolve(dict(headers), headers.get(MCP_SESSION_ID_HEADER))
 
     def build_http_app(
         self,
@@ -578,6 +756,10 @@ class ASGPGateway:
                     await response(scope, receive, send)
                     return
             await session_manager.handle_request(scope, receive, send)
+            if self.client_guards is not None and scope.get("method") == "DELETE":
+                ended = Request(scope).headers.get(MCP_SESSION_ID_HEADER)
+                if ended:  # the client closed its MCP session: release its guard
+                    self.client_guards.release(ended)
 
         return Starlette(
             routes=[_ExactASGIRoute(mount_path, handle_request, {"GET", "POST", "DELETE"})],

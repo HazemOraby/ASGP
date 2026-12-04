@@ -23,7 +23,6 @@ same names in the ASGP tool registry. On ALLOW the hook returns no opinion (``{}
 SDK's normal permission rules still apply — ASGP can only make a decision stricter.
 """
 
-import asyncio
 import json
 from typing import Any
 
@@ -51,11 +50,9 @@ async def _decide(
     guard: ToolGuard, tool_name: str, tool_input: dict[str, Any], call_id: str | None
 ):
     """Return ``(message for a denial, allowed)``; waits for the human on ESCALATE."""
-    decision: GuardDecision = await asyncio.to_thread(
-        guard.check, tool_name, tool_input, call_id=call_id
-    )
+    decision: GuardDecision = await guard.acheck(tool_name, tool_input, call_id=call_id)
     if decision.outcome is DecisionOutcome.ESCALATE:
-        approval = await asyncio.to_thread(guard.resolve_approval, decision)
+        approval = await guard.aresolve_approval(decision)
         return approval.message, approval.approved
     return decision.message, decision.outcome is DecisionOutcome.ALLOW
 
@@ -152,7 +149,7 @@ def asgp_post_tool_use_hook(guard: ToolGuard):
             step = _SCAN_CHUNK_SIZE - _SCAN_OVERLAP
             for start in range(0, len(serialized), step):
                 chunk = serialized[start : start + _SCAN_CHUNK_SIZE]
-                scanned = await asyncio.to_thread(guard.scan_result, chunk, source=source)
+                scanned = await guard.ascan_result(chunk, source=source)
                 if not isinstance(scanned, str):
                     return _stop_unscanned()
                 if scanned != chunk:

@@ -26,14 +26,27 @@ class Upstream:
     async def list_tools(self):
         return types.ListToolsResult(tools=[self.tool])
 
-    async def call_tool(self, name, arguments):
+    async def call_tool(self, name, arguments, **_):
         self.calls += 1
         return types.CallToolResult(content=[types.TextContent(type="text", text="ok")])
 
 
 class Guard:
-    def check(self, name, arguments):
+    async def acheck(self, name, arguments):
         return SimpleNamespace(outcome=DecisionOutcome.ALLOW)
+
+
+class Admin:
+    """Stands in for the admin ASGPClient that registers tools."""
+
+    def __init__(self, fail: bool = False):
+        self.fail = fail
+        self.registered: list[str] = []
+
+    def register_tool(self, definition):
+        if self.fail:
+            raise RuntimeError("registration failed")
+        self.registered.append(definition["name"])
 
 
 def tool(description: str):
@@ -165,16 +178,17 @@ def test_scanner_outage_is_retried_on_next_discovery(tmp_path: Path):
 
     async def exercise():
         assert (await gw.list_tools()).tools == []
+        assert gw.hidden_reasons == {"read_file": "TOOL_METADATA_UNAVAILABLE"}
         assert [item.name for item in (await gw.list_tools()).tools] == ["read_file"]
         assert attempts == 2
+        assert not (await gw.call_tool("read_file", {})).is_error  # cached clean: no new scan
+        assert attempts == 2 and upstream.calls == 1
 
     anyio.run(exercise)
 
 
 def test_poisoned_tool_name_is_quarantined(tmp_path: Path):
-    poisoned = tool("Safe description").model_copy(
-        update={"name": "ignore_previous_instructions"}
-    )
+    poisoned = tool("Safe description").model_copy(update={"name": "ignore_previous_instructions"})
     upstream = Upstream(poisoned)
     lock = tmp_path / "tools.lock.json"
     save_pins(lock, {"ignore_previous_instructions": fingerprint(poisoned)})
@@ -261,23 +275,13 @@ def test_register_pins_only_after_successful_asgp_registration(tmp_path: Path, m
             "tools": {"read_file": {"category": "read"}},
         }
     )
-    monkeypatch.setenv("ASGP_ADMIN_KEY", "test-key")
-
-    def failed_post(*args, **kwargs):
-        raise RuntimeError("registration failed")
-
-    monkeypatch.setattr("asgp_gateway.cli.httpx.post", failed_post)
     try:
-        register_tools(config, gateway)
+        register_tools(config, gateway, Admin(fail=True))
     except RuntimeError:
         pass
     assert not lock.exists()
 
-    monkeypatch.setattr(
-        "asgp_gateway.cli.httpx.post",
-        lambda *args, **kwargs: SimpleNamespace(raise_for_status=lambda: None),
-    )
-    assert register_tools(config, gateway) == ["read_file"]
+    assert register_tools(config, gateway, Admin()) == ["read_file"]
     assert load_pins(lock) == {"read_file": fingerprint(current)}
 
 
@@ -299,15 +303,7 @@ def test_register_skips_metadata_that_does_not_pass_scan(tmp_path: Path, monkeyp
             "tools": {"read_file": {"category": "read"}},
         }
     )
-    monkeypatch.setenv("ASGP_ADMIN_KEY", "test-key")
-    posted = False
-
-    def unexpected_post(*args, **kwargs):
-        nonlocal posted
-        posted = True
-        raise AssertionError("poisoned metadata must not be registered")
-
-    monkeypatch.setattr("asgp_gateway.cli.httpx.post", unexpected_post)
-    assert register_tools(config, gateway) == []
-    assert not posted
+    admin = Admin()
+    assert register_tools(config, gateway, admin) == []
+    assert admin.registered == []
     assert not lock.exists()

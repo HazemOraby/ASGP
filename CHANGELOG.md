@@ -17,12 +17,49 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
   again, `resolve_asgp_approvals` leaves the item pending, and `ToolGuard.check_approval`
   returns status `unavailable`. `ASGPClient.wait_for_approval` tolerates
   `max_unavailable_polls` (default 5) failed lookups in a row.
+- Type hints are checked with mypy in CI (the package ships `py.typed`). Fixed what it found: the
+  OpenAI Agents output guardrail read a missing `code` attribute when a scanner raised
+  `ContentQuarantined`; it now reports the finding codes.
+- `ASGPClient.check_backend()` reads `/api/v1/health` and returns a `BackendInfo` (version, base
+  URL); it raises the new `BackendIncompatible` when the answer is not an ASGP backend or its
+  version is outside the supported range (`>=0.1.0, <1.0.0`).
+- `ASGPClient.list_tool_names()` and `ASGPClient.register_tool()` read and write the tool
+  registry with the client's retries and error types.
+- `ToolGuard.check_approval(..., consume=False)` reports a granted approval as `granted`
+  without using it up, and `ToolGuard.consume_approval` uses it up.
 
 ### asgp-gateway
+
+- **Upgrade step:** the gateway now scans upstream tool metadata (names, descriptions, schemas,
+  annotations) before the model sees it, and pins each tool's definition in
+  `<config>.lock.json` (ASGP-26). A tool that is unpinned, changed or flagged stays hidden and
+  is blocked (`TOOL_DEFINITION_CHANGED`, `TOOL_METADATA_QUARANTINED`). If the scanner is
+  unreachable, the tool is hidden as `TOOL_METADATA_UNAVAILABLE` and scanned again on the next
+  listing or call. Existing setups have no lock file yet, so every tool is hidden until you run
+  `asgp-gateway register --config ...` once with the admin key. `register` scans the tools
+  too, and never registers or pins one that fails the scan.
+
+- Start-up check: `asgp-gateway` and `asgp-gateway register` check the API key and the ASGP
+  backend (reachable, an ASGP backend, a supported version) before any upstream starts, and
+  stop with one readable error line otherwise. The backend version is logged at start-up.
+- Registry reads and tool registration use the SDK client instead of raw `httpx` calls.
 
 - The approval wait survives brief ASGP outages: up to `asgp.approval_max_unavailable_polls`
   (default 5) failed checks in a row, reported in the progress message, before it ends with
   `ASGP_UNAVAILABLE`.
+- Type hints are checked with mypy in CI. Fixed what it found: a call to a tool the upstream no
+  longer advertises failed with `TypeError` instead of "unavailable; the call was not sent", and
+  `asgp-gateway register` built its discovery gateway without a guard (it now has one that
+  blocks every call).
+- Progress that the upstream reports for an allowed call is relayed to the client (numbers only,
+  with the gateway's own message), continuing from the approval wait's progress.
+- A cancelled call (`notifications/cancelled`) stops the approval wait without consuming the
+  approval and is never sent upstream afterwards; a cancel during the upstream call cancels the
+  upstream request. Every case is logged.
+- Sampling, elicitation and roots requests from an upstream are refused by design, as their own
+  requests and inside `InputRequiredResult`. The gateway offers none of these capabilities and
+  refuses to connect if it would. Upstream log messages go to the gateway log, never to the
+  model.
 
 ## [0.1.0] - not yet released
 
