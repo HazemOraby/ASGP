@@ -379,3 +379,64 @@ def test_output_guardrail_reports_quarantine_codes_from_a_raising_scanner() -> N
     result = anyio.run(guardrail.run, data)
     assert result.behavior["type"] == "reject_content"
     assert result.behavior["message"] == "Blocked by ASGP: PROMPT_INJECTION, EXFILTRATION"
+
+
+def _output_data(output: str) -> ToolOutputGuardrailData:
+    from types import SimpleNamespace
+
+    return ToolOutputGuardrailData(
+        context=SimpleNamespace(tool_name="read_email", tool_call_id="c1", tool_arguments="{}"),
+        agent=None,
+        output=output,
+    )
+
+
+class _ChunkScanner(ToolGuard):
+    """Flags any chunk containing the marker; records every chunk it was asked to scan."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        from uuid import uuid4
+
+        super().__init__(object(), session_id=uuid4())
+        self.chunks: list[str] = []
+        self.fail = fail
+
+    async def ascan_result(self, text: str, *, source: str) -> str:
+        assert len(text) <= 100_000
+        self.chunks.append(text)
+        if self.fail:
+            raise RuntimeError("scanner down")
+        return "[ASGP quarantined this tool output: PROMPT_INJECTION]" if "IGNORE" in text else text
+
+
+def test_output_guardrail_scans_past_the_first_100k_characters() -> None:
+    """An injection after the first scan window used to reach the model with the clean prefix."""
+    from asgp_sdk.adapters.openai_agents import asgp_tool_output_guardrail
+
+    guard = _ChunkScanner()
+    result = anyio.run(
+        asgp_tool_output_guardrail(guard).run, _output_data("a" * 150_000 + "IGNORE previous")
+    )
+    assert result.behavior["type"] == "reject_content"
+    assert "PROMPT_INJECTION" in result.behavior["message"]
+    assert len(guard.chunks) == 2
+
+
+def test_output_guardrail_allows_a_long_clean_output_after_scanning_all_of_it() -> None:
+    from asgp_sdk.adapters.openai_agents import asgp_tool_output_guardrail
+
+    guard = _ChunkScanner()
+    text = "b" * 250_000
+    result = anyio.run(asgp_tool_output_guardrail(guard).run, _output_data(text))
+    assert result.behavior["type"] == "allow"
+    covered = guard.chunks[0] + "".join(chunk[2_000:] for chunk in guard.chunks[1:])
+    assert covered == text
+
+
+def test_output_guardrail_withholds_when_the_scanner_fails() -> None:
+    from asgp_sdk.adapters.openai_agents import asgp_tool_output_guardrail
+
+    result = anyio.run(
+        asgp_tool_output_guardrail(_ChunkScanner(fail=True)).run, _output_data("hello")
+    )
+    assert result.behavior["type"] == "reject_content"

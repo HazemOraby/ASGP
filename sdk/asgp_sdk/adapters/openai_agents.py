@@ -66,7 +66,11 @@ except ImportError as error:  # pragma: no cover - optional dependency
 from asgp_sdk.contracts import DecisionOutcome
 from asgp_sdk.coverage import CoverageReport, build_report, is_marked, mark
 from asgp_sdk.exceptions import ContentQuarantined
-from asgp_sdk.guard import BLOCK_PREFIX, GuardDecision, RunTerminated, ToolGuard
+from asgp_sdk.guard import BLOCK_PREFIX, SCAN_UNAVAILABLE, GuardDecision, RunTerminated, ToolGuard
+
+# One content scan holds at most 100,000 characters (the backend limit).
+_SCAN_CHUNK_SIZE = 100_000
+_SCAN_OVERLAP = 2_000
 
 ApprovalMode = Literal["wait", "interrupt"]
 NeedsApproval = Callable[[Any, dict[str, Any], str], Awaitable[bool]]
@@ -199,19 +203,37 @@ def asgp_tool_output_guardrail(
         tool_name = data.context.tool_name
         raw_output = data.output
         text = raw_output if isinstance(raw_output, str) else json.dumps(raw_output, default=str)
-        try:
-            scanned = await guard.ascan_result(text, source=f"tool:{tool_name}")
-        except ContentQuarantined as error:
-            codes = ", ".join(error.finding_codes) or "CONTENT_QUARANTINED"
-            return ToolGuardrailFunctionOutput.reject_content(
-                f"{BLOCK_PREFIX}: {codes}",
-                output_info={"tool": tool_name, "code": codes},
-            )
-        if scanned.startswith(("[ASGP quarantined", "[ASGP withheld")):
-            return ToolGuardrailFunctionOutput.reject_content(
-                scanned,
-                output_info={"tool": tool_name, "code": "CONTENT_QUARANTINED"},
-            )
+        # The SDK forwards the original output when this guardrail allows it, so every part of
+        # it must be scanned: one scan request holds at most 100,000 characters. Overlapping
+        # chunks keep a payload split across a boundary visible to the scanner (as the Claude
+        # hook does). Anything other than the chunk coming back unchanged withholds the output.
+        source = f"tool:{tool_name}"
+        step = _SCAN_CHUNK_SIZE - _SCAN_OVERLAP
+        for start in range(0, max(len(text), 1), step):
+            chunk = text[start : start + _SCAN_CHUNK_SIZE]
+            try:
+                scanned = await guard.ascan_result(chunk, source=source)
+            except ContentQuarantined as error:
+                codes = ", ".join(error.finding_codes) or "CONTENT_QUARANTINED"
+                return ToolGuardrailFunctionOutput.reject_content(
+                    f"{BLOCK_PREFIX}: {codes}",
+                    output_info={"tool": tool_name, "code": codes},
+                )
+            except Exception:
+                scanned = SCAN_UNAVAILABLE
+            if scanned != chunk:
+                message = (
+                    scanned
+                    if isinstance(scanned, str)
+                    and scanned.startswith(("[ASGP quarantined", "[ASGP withheld"))
+                    else f"{BLOCK_PREFIX}: CONTENT_QUARANTINED"
+                )
+                return ToolGuardrailFunctionOutput.reject_content(
+                    message,
+                    output_info={"tool": tool_name, "code": "CONTENT_QUARANTINED"},
+                )
+            if start + _SCAN_CHUNK_SIZE >= len(text):
+                break
         return ToolGuardrailFunctionOutput.allow()
 
     return guardrail

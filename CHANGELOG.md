@@ -9,6 +9,8 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ### asgp-sdk
 
+- OpenAI Agents adapter: the tool output guardrail now scans the whole output in overlapping 100,000-character chunks. It used to scan only the first 100,000 characters and then forward the whole output, so text past that point reached the model unscanned. It also withholds output whose scan changed the text, as the Claude hook does.
+
 - `ASGPClient` and `AsyncASGPClient` now expose `create_intent_draft(IntentDraftRequest)`,
   `get_intent_draft(draft_id)`, and `get_intent_public_key()` with strict fail-closed Pydantic
   contracts (`IntentDraftRequest`, `IntentDraftResult`, `IntentPublicKeyResult`, `ScopeItemResult`,
