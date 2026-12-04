@@ -1,8 +1,11 @@
+import base64
+import binascii
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -130,3 +133,73 @@ class ApprovalResult(BaseModel):
     approval_id: UUID
     action_id: UUID
     status: ApprovalState
+
+
+class DraftStatus(StrEnum):
+    PENDING = "pending"
+    CONFIRMED = "confirmed"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+
+
+class IntentDraftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    intent: str = Field(min_length=3, max_length=2_000)
+    candidate_tools: tuple[str, ...] | None = Field(default=None, max_length=200)
+    allowed_paths: tuple[str, ...] = Field(default=(), max_length=50)
+    allowed_destinations: tuple[str, ...] = Field(default=(), max_length=50)
+    owner: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+class ScopeItemResult(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    tool: str
+    included: bool
+    requires_approval: bool = False
+    reason: str
+
+
+class IntentDraftResult(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    draft_id: UUID
+    intent: str
+    status: DraftStatus
+    allowed_tools: tuple[str, ...] = ()
+    forbidden_tools: tuple[str, ...] = ()
+    approval_required_tools: tuple[str, ...] = ()
+    allowed_paths: tuple[str, ...] = ()
+    allowed_destinations: tuple[str, ...] = ()
+    items: tuple[ScopeItemResult, ...] = ()
+    summary: str = ""
+    drafted_by: str = ""
+    created_by: str = ""
+    owner: str | None = None
+    created_at: datetime
+    expires_at: datetime
+    session_id: UUID | None = None
+    resolved_by: str | None = None
+    resolved_at: datetime | None = None
+
+
+class IntentPublicKeyResult(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    algorithm: str = Field(min_length=1)
+    public_key: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_key(self) -> "IntentPublicKeyResult":
+        if self.algorithm != "Ed25519":
+            raise ValueError("Unsupported intent public key algorithm")
+        try:
+            raw = base64.b64decode(self.public_key, validate=True)
+            Ed25519PublicKey.from_public_bytes(raw)
+        except (ValueError, binascii.Error) as error:
+            raise ValueError("Invalid Ed25519 public key") from error
+        return self
+
+
+IntentDraftResult.model_rebuild()

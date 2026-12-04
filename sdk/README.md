@@ -11,6 +11,52 @@ pip install "asgp-wheels/asgp_sdk-0.1.0-py3-none-any.whl[langchain]"   # extras:
 
 From a checkout, for development: `pip install -e ./sdk`. The package ships `py.typed`.
 
+## Quickstart: Design v4 flow (Draft → Confirm → ToolGuard)
+
+In Design v4, an agent drafts a least-privilege intent scope for a named human (`owner`), the
+human confirms it in ASGP, and the runtime configures `ToolGuard` with the returned session,
+signed intent token, and optional Ed25519 request signer:
+
+```python
+from asgp_sdk import (
+    ASGPClient,
+    DraftStatus,
+    Ed25519KeyPair,
+    IntentDraftRequest,
+    ToolGuard,
+)
+
+# 1. Agent drafts a scope (owner must name the human user who will confirm it).
+agent_client = ASGPClient("http://127.0.0.1:8000", api_key=agent_key)
+draft = agent_client.create_intent_draft(
+    IntentDraftRequest(
+        intent="Read my emails and reply to the reviewer",
+        allowed_destinations=("reviewer@example.test",),
+        owner="alice",
+    )
+)
+
+# 2. The human confirms the draft (POST /api/v1/intents/drafts/{id}/confirm or dashboard)
+#    and passes back `session_id`, `intent_anchor_hash`, and `intent_token`.
+confirmed = agent_client.get_intent_draft(draft.draft_id)
+assert confirmed.status is DraftStatus.CONFIRMED and confirmed.session_id is not None
+
+# 3. Fetch the gateway's intent public key and build the signed client + ToolGuard.
+pub = agent_client.get_intent_public_key()
+signed_client = ASGPClient(
+    "http://127.0.0.1:8000",
+    api_key=agent_key,
+    signer=keys.signer(agent_id),  # Ed25519KeyPair registered with ASGP
+    intent_anchor_hash=intent_anchor_hash,
+    intent_token=intent_token,
+)
+guard = ToolGuard(signed_client, session_id=confirmed.session_id, intent_token=intent_token)
+guard.require_intent(pub.public_key)  # fails closed before the model starts
+```
+
+`AsyncASGPClient` provides the exact same `create_intent_draft`, `get_intent_draft`, and
+`get_intent_public_key` methods as coroutines.
+
 ## Human approval in interrupt mode
 
 LangGraph (`ASGPMiddleware(guard, approval_mode="interrupt")`) and the OpenAI Agents SDK

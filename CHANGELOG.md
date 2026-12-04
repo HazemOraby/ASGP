@@ -9,6 +9,10 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ### asgp-sdk
 
+- `ASGPClient` and `AsyncASGPClient` now expose `create_intent_draft(IntentDraftRequest)`,
+  `get_intent_draft(draft_id)`, and `get_intent_public_key()` with strict fail-closed Pydantic
+  contracts (`IntentDraftRequest`, `IntentDraftResult`, `IntentPublicKeyResult`, `ScopeItemResult`,
+  `DraftStatus`).
 - Interrupt-mode approvals report how they ended. After a rejection or an expiry, LangGraph
   gives the model `APPROVAL_REJECTED` / `APPROVAL_EXPIRED` (not the original escalation reason)
   and `resolve_asgp_approvals` rejects the item with that message (no more

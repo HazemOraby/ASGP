@@ -48,6 +48,9 @@ from asgp_sdk.contracts import (
     ContentIngressResult,
     ContentScanRequest,
     ContentScanResult,
+    IntentDraftRequest,
+    IntentDraftResult,
+    IntentPublicKeyResult,
     VerificationResult,
 )
 from asgp_sdk.exceptions import (
@@ -220,6 +223,15 @@ class _ClientPolicy:
         return payload
 
     @staticmethod
+    def _draft_path(draft_id: UUID | str) -> str:
+        validated = draft_id if isinstance(draft_id, UUID) else UUID(str(draft_id))
+        return f"/api/v1/intents/drafts/{validated}"
+
+    @staticmethod
+    def _draft_payload(request: IntentDraftRequest) -> dict[str, Any]:
+        return request.model_dump(mode="json", exclude_none=True)
+
+    @staticmethod
     def _approval_ready(approval: ApprovalResult, action_id: UUID) -> bool:
         """True: approved, consume it now. False: still pending. Raises if it can never run."""
         if approval.action_id != action_id:
@@ -364,6 +376,34 @@ class ASGPClient(_ClientPolicy):
         """Register (or replace) one tool definition. Needs an admin key."""
         self._send("POST", "/api/v1/tools/register", "ASGP tool registration", body=definition)
 
+    def create_intent_draft(self, request: IntentDraftRequest) -> IntentDraftResult:
+        """Draft a least-privilege intent scope for human confirmation."""
+        payload = self._draft_payload(request)
+        try:
+            response = self._send(
+                "POST", "/api/v1/intents/drafts", "Intent draft creation", body=payload
+            )
+            return IntentDraftResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("Intent draft creation failed closed") from error
+
+    def get_intent_draft(self, draft_id: UUID | str) -> IntentDraftResult:
+        """Fetch an intent draft by ID (readable by the draft owner or creating agent)."""
+        path = self._draft_path(draft_id)
+        try:
+            response = self._send("GET", path, "Intent draft lookup")
+            return IntentDraftResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("Intent draft lookup failed closed") from error
+
+    def get_intent_public_key(self) -> IntentPublicKeyResult:
+        """Fetch the gateway's Ed25519 public key used to verify signed intent tokens."""
+        try:
+            response = self._send("GET", "/api/v1/intents/public-key", "Intent public key lookup")
+            return IntentPublicKeyResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("Intent public key lookup failed closed") from error
+
     def get_approval(self, approval_id: UUID) -> ApprovalResult:
         try:
             response = self._send("GET", f"/api/v1/approvals/{approval_id}", "Approval lookup")
@@ -502,6 +542,36 @@ class AsyncASGPClient(_ClientPolicy):
             return ContentIngressResult.model_validate(response.json())
         except (httpx.HTTPError, ValidationError, ValueError) as error:
             raise VerificationUnavailable("ASGP content ingress failed closed") from error
+
+    async def create_intent_draft(self, request: IntentDraftRequest) -> IntentDraftResult:
+        """Draft a least-privilege intent scope for human confirmation."""
+        payload = self._draft_payload(request)
+        try:
+            response = await self._send(
+                "POST", "/api/v1/intents/drafts", "Intent draft creation", body=payload
+            )
+            return IntentDraftResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("Intent draft creation failed closed") from error
+
+    async def get_intent_draft(self, draft_id: UUID | str) -> IntentDraftResult:
+        """Fetch an intent draft by ID (readable by the draft owner or creating agent)."""
+        path = self._draft_path(draft_id)
+        try:
+            response = await self._send("GET", path, "Intent draft lookup")
+            return IntentDraftResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("Intent draft lookup failed closed") from error
+
+    async def get_intent_public_key(self) -> IntentPublicKeyResult:
+        """Fetch the gateway's Ed25519 public key used to verify signed intent tokens."""
+        try:
+            response = await self._send(
+                "GET", "/api/v1/intents/public-key", "Intent public key lookup"
+            )
+            return IntentPublicKeyResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("Intent public key lookup failed closed") from error
 
     async def get_approval(self, approval_id: UUID) -> ApprovalResult:
         try:
