@@ -23,6 +23,7 @@ class ServiceContainer:
     governance: GovernanceService
     intents: IntentService
     intent_tokens: IntentTokenService
+    preapproval_ttl_seconds: int
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ def build_container(
     *,
     initialize_schema: bool = False,
     approval_ttl_seconds: int = 300,
+    preapproval_ttl_seconds: int = 24 * 3600,
     ai_provider: AIProvider | None = None,
     max_blocks_per_session: int = 5,
     options: PipelineOptions | None = None,
@@ -91,4 +93,5 @@ def build_container(
         governance=governance,
         intents=IntentService(store, drafter, tokens),
         intent_tokens=tokens,
+        preapproval_ttl_seconds=preapproval_ttl_seconds,
     )

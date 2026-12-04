@@ -1,6 +1,7 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import Services
@@ -35,6 +36,13 @@ async def create_policy(
             raise HTTPException(status_code=422, detail="This tool is not pre-approvable")
         if request.expires_at is None or request.expires_at <= datetime.now(UTC):
             raise HTTPException(status_code=422, detail="expires_at must be in the future")
+        if request.expires_at > datetime.now(UTC) + timedelta(
+            seconds=services.preapproval_ttl_seconds
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="expires_at exceeds the maximum pre-approval lifetime",
+            )
         scope = PolicyScope.OWN
     elif scope is None:
         scope = PolicyScope.GLOBAL if principal.role is Role.ADMIN else PolicyScope.OWN
@@ -53,3 +61,36 @@ async def create_policy(
 async def list_policies(services: Services, principal: HumanUser) -> list[Policy]:
     """The global policies plus the caller's own rules; other users' rules are not shown."""
     return services.store.list_policies(owner=principal.name)
+
+
+@router.put("/{policy_id}/disable", response_model=Policy)
+async def disable_policy(
+    policy_id: UUID, services: Services, principal: HumanUser
+) -> Policy:
+    """Disable a global policy as an admin, or a caller-owned policy."""
+    policy = services.store.set_policy_enabled(
+        policy_id,
+        False,
+        owner=principal.name,
+        allow_global=principal.role is Role.ADMIN,
+    )
+    if policy is None:
+        raise HTTPException(status_code=404, detail="Policy not found")
+    return policy
+
+
+@router.delete("/{policy_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_policy(policy_id: UUID, services: Services, principal: HumanUser) -> Response:
+    """Delete a caller-owned policy; admins may also delete global policies.
+
+    This endpoint also removes pre-approvals. A policy belonging to another user is hidden as
+    404, including from administrators, to preserve owner-only policy visibility.
+    """
+    deleted = services.store.delete_policy(
+        policy_id,
+        owner=principal.name,
+        allow_global=principal.role is Role.ADMIN,
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Policy not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

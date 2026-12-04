@@ -272,6 +272,7 @@ class DatabaseStore:
         )
 
     def register_tool(self, tool: ToolDefinition) -> ToolDefinition:
+        persisted_tool = tool
         with self.database.session() as db:
             record = db.get(ToolRecord, tool.name)
             if record is None:
@@ -288,15 +289,24 @@ class DatabaseStore:
                     )
                 )
             else:
+                # Re-registering a tool for metadata refresh must not silently remove the
+                # administrator's pre-approval decision. Explicit true/false still updates it.
+                if "preapprovable" not in tool.model_fields_set:
+                    persisted_tool = ToolDefinition.model_validate(
+                        {
+                            **tool.model_dump(),
+                            "preapprovable": bool(record.preapprovable),
+                        }
+                    )
                 record.description = tool.description
                 record.sensitivity = tool.sensitivity.value
                 record.requires_signature = tool.requires_signature
                 record.category = tool.category.value
                 record.path_parameters = self._optional_list(tool.path_parameters)
                 record.destination_parameters = self._optional_list(tool.destination_parameters)
-                record.preapprovable = tool.preapprovable
+                record.preapprovable = persisted_tool.preapprovable
             db.commit()
-        return tool
+        return persisted_tool
 
     def is_tool_registered(self, name: str) -> bool:
         with self.database.session() as db:
@@ -441,6 +451,32 @@ class DatabaseStore:
             ordered = sorted(records, key=lambda record: (record.owner is not None, record.name))
             return [self._to_policy(record) for record in ordered]
 
+    def set_policy_enabled(
+        self, policy_id: UUID, enabled: bool, *, owner: str, allow_global: bool = False
+    ) -> Policy | None:
+        """Update a policy only when visible to its owner (or admin for global policies)."""
+        with self.database.session() as db:
+            record = db.get(PolicyRecord, str(policy_id))
+            if record is None or not (
+                record.owner == owner or (allow_global and record.owner is None)
+            ):
+                return None
+            record.enabled = enabled
+            db.commit()
+            return self._to_policy(record)
+
+    def delete_policy(self, policy_id: UUID, *, owner: str, allow_global: bool = False) -> bool:
+        """Delete a policy only when visible to its owner (or admin for global policies)."""
+        with self.database.session() as db:
+            record = db.get(PolicyRecord, str(policy_id))
+            if record is None or not (
+                record.owner == owner or (allow_global and record.owner is None)
+            ):
+                return False
+            db.delete(record)
+            db.commit()
+            return True
+
     def policies_for_session(self, session: Session) -> list[Policy]:
         """What governs a session: every global policy plus its owner's own rules (FR-6.3).
 
@@ -455,7 +491,12 @@ class DatabaseStore:
         if expires_at is not None and expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=UTC)
         return Policy.model_validate(
-            {**record.document, "owner": record.owner, "expires_at": expires_at}
+            {
+                **record.document,
+                "owner": record.owner,
+                "expires_at": expires_at,
+                "enabled": record.enabled,
+            }
         )
 
     def record_decision(
