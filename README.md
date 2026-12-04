@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
-    <img src="docs/assets/logo-light.png" alt="ASGP — Agent Security Governance Platform" width="300">
-  </picture>
+  <img src="docs/assets/banner.png" alt="ASGP — Agent Security Governance Platform. Safer agents, greater possibilities." width="100%">
 </p>
 
 <h3 align="center">Stop unsafe AI-agent actions before they run.</h3>
@@ -133,16 +130,16 @@ The [deployment guide](docs/DEPLOYMENT.md) covers a native Python and Node.js se
 
 ```mermaid
 flowchart LR
-    U([User]) -- "1. confirms intent" --> D[Dashboard]
-    A[AI agent] -- "2. tool call" --> S["ASGP SDK<br/>or MCP gateway"]
-    S -- "3. verify" --> P{{"ASGP security pipeline"}}
-    P -- ALLOW --> T[(Tool)]
-    P -- BLOCK --> X[Call never runs]
-    P -- ESCALATE --> D
-    D -- "approve / reject" --> P
-    T -- "4. result" --> C["Content scan<br/>(quarantine injections)"]
-    C --> A
-    P -. every decision .-> L[(Hash-chained audit)]
+    U(["User"]) -. confirms intent .-> P
+    A["AI agent"] -- tool call --> G["SDK /<br/>gateway"]
+    G -- verify --> P{"ASGP<br/>pipeline"}
+    P -- ALLOW --> T["Tool<br/>runs"]
+    P -- ESCALATE --> H["Human<br/>approves"]
+    H -- approved --> T
+    P -- BLOCK --> X["Never<br/>runs"]
+    T -- result --> C["Content<br/>scan"]
+    C -- "clean or<br/>quarantined" --> R["Back to<br/>the agent"]
+    P -. every decision .-> L[("Audit<br/>chain")]
 ```
 
 1. **Intent first.** The agent drafts the smallest scope it needs (tools, folders, destinations). A human reviews and confirms it, and ASGP issues an Ed25519-signed intent token for that session.
@@ -162,38 +159,22 @@ Full design and rationale: [DESIGN.md](docs/context/DESIGN.md) · [Architecture]
 ## Features
 
 <table>
-<tr>
-<td width="50%" valign="top">
-
-**🔐 Human-confirmed, signed intent**<br>
-Least-privilege scopes drafted by the agent, confirmed by a person, and carried as a signed token on every call.
-
-**🧱 Deterministic, fail-closed rules**<br>
-Tool, path and destination boundaries, explicit deny lists, and a safe policy language with no `eval`.
-
-**🧑‍⚖️ Action-bound human approval**<br>
-Escalations wait for a person. An approval covers one exact action and expires if it isn't used.
-
-**🕵️ Injection defense in both directions**<br>
-Suspicious calls are scored and blocked, and tool output is scanned and quarantined before the model reads it.
-
-</td>
-<td width="50%" valign="top">
-
-**🧩 Drop-in integrations**<br>
-LangChain / LangGraph, OpenAI Agents SDK, Claude Agent SDK, raw OpenAI / Anthropic / Ollama loops, and a `@protect_tool` decorator.
-
-**🔌 MCP gateway**<br>
-Govern MCP tools for agents you don't control (Claude Desktop, Cursor, Claude Code) with a config change, over stdio or Streamable HTTP.
-
-**📜 Tamper-evident audit**<br>
-Hash-chained, secret-redacted events with the intent version, deciding layer and actor.
-
-**🏠 Local by design**<br>
-PostgreSQL, a React dashboard and optional local models. No external AI APIs.
-
-</td>
-</tr>
+  <tr>
+    <td width="50%" valign="top"><b>🔐 Human-confirmed, signed intent</b><br>Least-privilege scopes drafted by the agent, confirmed by a person, and carried as a signed token on every call.</td>
+    <td width="50%" valign="top"><b>🧩 Drop-in integrations</b><br>LangChain / LangGraph, OpenAI Agents SDK, Claude Agent SDK, raw OpenAI / Anthropic / Ollama loops, and a <code>@protect_tool</code> decorator.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>🧱 Deterministic, fail-closed rules</b><br>Tool, path and destination boundaries, explicit deny lists, and a safe policy language with no <code>eval</code>.</td>
+    <td width="50%" valign="top"><b>🔌 MCP gateway</b><br>Govern MCP tools for agents you don't control (Claude Desktop, Cursor, Claude Code) with a config change, over stdio or Streamable HTTP.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>🧑‍⚖️ Action-bound human approval</b><br>Escalations wait for a person. An approval covers one exact action and expires if it isn't used.</td>
+    <td width="50%" valign="top"><b>📜 Tamper-evident audit</b><br>Hash-chained, secret-redacted events with the intent version, deciding layer and actor.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>🕵️ Injection defense in both directions</b><br>Suspicious calls are scored and blocked, and tool output is scanned and quarantined before the model reads it.</td>
+    <td width="50%" valign="top"><b>🏠 Local by design</b><br>PostgreSQL, a React dashboard and optional local models. No external AI APIs.</td>
+  </tr>
 </table>
 
 ## Protect your own agent
