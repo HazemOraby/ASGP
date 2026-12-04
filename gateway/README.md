@@ -215,6 +215,25 @@ The SDK adapters that wait (raw loop, LangChain `approval_mode="wait"`, Claude A
 
   Each case is logged as a warning that names the tool or the approval. Tested over stdio and Streamable-HTTP.
 
+### Resources and prompts
+
+The gateway also proxies upstream resources (`resources/list`, `resources/templates/list`, `resources/read`) and prompts (`prompts/list`, `prompts/get`), so a host keeps them when a server is routed through ASGP.
+
+- **Every resource read is checked by ASGP** as a call to the tool `read_resource` with arguments `{"uri": "<uri>"}`. It is blocked (`UNREGISTERED_TOOL`) until an administrator registers that tool, so out of the box no resource is read. To allow reads, register it like any other tool (`asgp-gateway register` does this when it is listed under `tools`):
+
+  ```json
+  "tools": {"read_resource": {"sensitivity": "low", "category": "read"}}
+  ```
+
+  A read can then be allowed, blocked or escalated for a human approval, and every read is audited. A refusal is an MCP error starting with `Blocked by ASGP`; the upstream is never asked for that resource.
+- **Prompts are not checked by ASGP** (the user picks them in the host), but like resources their text reaches the model, so it is scanned.
+- **Returned text is scanned** by content ingress before the client sees it, as for tool results (with `scan_results`, the default). Injected content is replaced by `[ASGP quarantined …]`. Binary resource content, and prompt content that is not text (images, audio, binary resources, links), is withheld because it cannot be scanned.
+- Reads are routed by URI: to the upstream that listed it, else to the upstream whose resource template matches it (longest prefix), else to the only upstream that offers resources. Otherwise the read fails with `UNKNOWN_RESOURCE`. Prompt names offered by several upstreams are exposed as `<upstream>__<name>`.
+
+### Upstream tool changes
+
+When an upstream changes its tools (`notifications/tools/list_changed` on older protocol versions, a `subscriptions/listen` event on 2026-07-28), the gateway reads its tools again and runs the same checks as at start-up: the metadata scan, and the pins if `tool_lock_file` is set. A new or changed tool stays hidden until it passes them. If what clients can see changed, they are told without a restart: on their `subscriptions/listen` stream (2026-07-28 clients) or with `notifications/tools/list_changed` (older clients). The registry filter (`expose`) still applies.
+
 ### Measuring the gateway's overhead
 
 With `--log-level INFO` the gateway logs one line per tool call: how long the governance step held it, split into the ASGP round trip, the backend pipeline and (for ESCALATE) the approval wait, for example `Governance for read_email: ALLOW in 9.8 ms (ASGP round trip 9.1 ms, backend pipeline 5.0 ms)`. `python -m demo.bench_overhead` measures the same tool directly against the upstream and through the gateway and writes `evaluation/latest/OVERHEAD.md` (median, P95, P99, with the machine it ran on).
@@ -256,4 +275,4 @@ not credentials or response bodies.
 
 ## Tests
 
-`gateway/tests/test_gateway.py` runs real in-memory MCP servers against the real ASGP pipeline; `test_expose_registered.py` covers `expose` (registered-only listing, hidden tools still blocked, refresh and `tools/list_changed` on both protocol eras, an unreadable registry); `test_end_to_end_stdio.py` runs the CLI as a subprocess against an HTTP backend and a stdio upstream; `test_streamable_http.py` drives the Streamable-HTTP app with a real MCP client (bearer auth, ALLOW and BLOCK).
+`gateway/tests/test_gateway.py` runs real in-memory MCP servers against the real ASGP pipeline; `test_expose_registered.py` covers `expose` (registered-only listing, hidden tools still blocked, refresh and `tools/list_changed` on both protocol eras, an unreadable registry); `test_end_to_end_stdio.py` runs the CLI as a subprocess against an HTTP backend and a stdio upstream; `test_streamable_http.py` drives the Streamable-HTTP app with a real MCP client (bearer auth, ALLOW and BLOCK); `test_resources_and_prompts.py` covers resources and prompts (reads checked as `read_resource`, injected and binary content withheld, routing, name clashes) and an upstream tool change reaching both kinds of client over stdio, on both upstream protocol eras.

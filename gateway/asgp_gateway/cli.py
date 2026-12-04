@@ -8,6 +8,7 @@ from on every call instead, so an expired or stale token can be renewed without 
 """
 
 import argparse
+import functools
 import logging
 import os
 import sys
@@ -34,7 +35,7 @@ from mcp.server.stdio import stdio_server
 
 from asgp_gateway.clients import ClientGuards
 from asgp_gateway.config import GatewayConfig
-from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
+from asgp_gateway.gateway import READ_RESOURCE_TOOL, ASGPGateway, UpstreamUnavailable
 from asgp_gateway.metadata import (
     MetadataScanOutcome,
     fingerprint,
@@ -221,6 +222,19 @@ def register_tools(
         if gateway.lock_file:
             pins[exposed] = fingerprint(route.tool.model_copy(update={"name": route.original_name}))
             save_pins(gateway.lock_file, pins)
+    read = config.tools.get(READ_RESOURCE_TOOL)
+    if read is not None and READ_RESOURCE_TOOL not in gateway.routes:
+        # Resource reads are checked as this tool (ASGP-35); it has no upstream definition.
+        body = {
+            "name": READ_RESOURCE_TOOL,
+            "description": read.description or "Read an MCP resource from an upstream server",
+            "sensitivity": read.sensitivity,
+            "category": read.category,
+        }
+        if read.path_parameters is not None:
+            body["path_parameters"] = read.path_parameters
+        admin.register_tool(body)
+        registered.append(READ_RESOURCE_TOOL)
     return registered
 
 
@@ -262,6 +276,8 @@ async def serve(config: GatewayConfig) -> None:
             max_unavailable_polls=config.asgp.approval_max_unavailable_polls,
             client_guards=client_guards,
         )
+        for name, managed in upstreams.items():  # an upstream tool change reaches the clients
+            managed.tools_changed = functools.partial(gateway.upstream_tools_changed, name)
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
         if config.register_tools:
@@ -284,9 +300,8 @@ async def serve(config: GatewayConfig) -> None:
             return
         server = gateway.build_server()
         read_stream, write_stream = await stack.enter_async_context(stdio_server())
-        options = server.create_initialization_options(
-            NotificationOptions(tools_changed=config.expose == "registered")
-        )
+        # The advertised tools can change: with the registry and with upstream tool changes.
+        options = server.create_initialization_options(NotificationOptions(tools_changed=True))
         await server.run(read_stream, write_stream, options)
 
 
