@@ -9,3 +9,43 @@ export interface PipelineMetrics { decisions?:number; errors?:number; average_to
 export interface EvaluationSummary { scenario_count:number; seed_scenario_count:number; exact_accuracy:number; malicious_detection_rate:number; legitimate_false_positive_rate:number; ambiguous_escalation_rate:number; macro_precision:number; macro_recall:number; macro_f1:number; security_precision:number; security_recall:number; security_f1:number; latency_p50_ms:number; latency_p95_ms:number; confusion_matrix:Record<Decision,Record<Decision,number>>; failures:string[] }
 export interface EvaluationRun { mode:string; summary:EvaluationSummary }
 export interface EvaluationReport { full:EvaluationRun; policy_only:EvaluationRun }
+
+export interface DraftScope {
+  allowed_tools: string[]
+  forbidden_tools: string[]
+  allowed_paths: string[]
+  allowed_destinations: string[]
+}
+
+export interface IntentDraft extends DraftScope {
+  draft_id: string
+  intent: string
+  summary: string
+  status: 'pending' | 'confirmed' | 'rejected' | 'expired'
+  expires_at: string
+  session_id: string | null
+  items: { tool: string; included: boolean; requires_approval: boolean; reason: string }[]
+}
+
+export interface ConfirmedIntent {
+  session: Session
+  intent_token: { token: string; expires_at: string }
+}
+
+export type PolicyOperator = 'equals' | 'not_equals' | 'contains' | 'in' | 'not_in' | 'matches' | 'greater_than' | 'less_than'
+export interface PolicyRule { field: string; operator: PolicyOperator; value: unknown }
+export type PolicyInput =
+  | { name: string; effect: 'deny'; tool_name: string | null; rules: PolicyRule[] }
+  | { name: string; effect: 'preapprove'; tool_name: string; destination_pattern: string; expires_at: string }
+export interface Policy {
+  policy_id: string
+  name: string
+  effect: 'deny' | 'preapprove'
+  tool_name: string | null
+  rules: PolicyRule[]
+  owner: string | null
+  enabled: boolean
+  destination_pattern: string | null
+  expires_at: string | null
+}
+export interface RegisteredTool { name: string; preapprovable: boolean }

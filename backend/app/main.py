@@ -74,7 +74,6 @@ def create_app(
         version="0.1.0",
         description="Security governance gateway for integrated AI-agent tool calls.",
         lifespan=lifespan,
-        telemetry={"logs": False},
     )
     application.state.services = build_container(
         database_url or settings.database_url,
