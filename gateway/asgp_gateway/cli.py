@@ -8,6 +8,7 @@ from on every call instead, so an expired or stale token can be renewed without 
 """
 
 import argparse
+import functools
 import logging
 import os
 import sys
@@ -34,13 +35,14 @@ from mcp.server.stdio import stdio_server
 
 from asgp_gateway.clients import ClientGuards
 from asgp_gateway.config import GatewayConfig
-from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
+from asgp_gateway.gateway import READ_RESOURCE_TOOL, ASGPGateway, UpstreamUnavailable
 from asgp_gateway.metadata import (
     MetadataScanOutcome,
     fingerprint,
     load_pins,
     save_pins,
 )
+from asgp_gateway.oauth import JWTTokenVerifier
 from asgp_gateway.upstream import ManagedUpstream
 
 logger = logging.getLogger("asgp_gateway")
@@ -57,6 +59,24 @@ def resolve_http_bearer_token(config: GatewayConfig) -> str | None:
             f"set {config.bearer_token_env} or bind to 127.0.0.1"
         )
     return token
+
+
+def resolve_http_auth(config: GatewayConfig) -> dict[str, Any]:
+    """``build_http_app`` arguments for the configured client authentication (ASGP-23)."""
+    if config.client_auth == "static":
+        return {"bearer_token": resolve_http_bearer_token(config)}
+    assert config.oauth is not None  # the config requires it for "oauth"
+    if os.getenv(config.bearer_token_env):
+        raise SystemExit(
+            f'client_auth is "oauth": unset {config.bearer_token_env} '
+            "(clients authenticate one way at a time)"
+        )
+    return {
+        "token_verifier": JWTTokenVerifier(config.oauth),
+        "resource_url": config.oauth.resource_url,
+        "authorization_servers": config.oauth.advertised_servers,
+        "required_scopes": config.oauth.required_scopes,
+    }
 
 
 def resolve_intent_token_source(config: GatewayConfig) -> IntentTokenSource:
@@ -221,12 +241,29 @@ def register_tools(
         if gateway.lock_file:
             pins[exposed] = fingerprint(route.tool.model_copy(update={"name": route.original_name}))
             save_pins(gateway.lock_file, pins)
+    read = config.tools.get(READ_RESOURCE_TOOL)
+    if read is not None and READ_RESOURCE_TOOL not in gateway.routes:
+        # Resource reads are checked as this tool (ASGP-35); it has no upstream definition.
+        body = {
+            "name": READ_RESOURCE_TOOL,
+            "description": read.description or "Read an MCP resource from an upstream server",
+            "sensitivity": read.sensitivity,
+            "category": read.category,
+        }
+        if read.path_parameters is not None:
+            body["path_parameters"] = read.path_parameters
+        admin.register_tool(body)
+        registered.append(READ_RESOURCE_TOOL)
     return registered
 
 
 async def serve(config: GatewayConfig) -> None:
     if config.per_client_sessions and config.transport != "streamable-http":
         raise SystemExit("per_client_sessions needs transport 'streamable-http'")
+    if config.client_auth == "oauth" and config.transport != "streamable-http":
+        raise SystemExit("client_auth 'oauth' needs transport 'streamable-http'")
+    # Checked before anything starts: a misconfigured client authentication never serves.
+    http_auth = resolve_http_auth(config) if config.transport == "streamable-http" else {}
     agent = build_client(config, config.asgp.agent_key_env, "agent")
     verifier = build_async_client(config)
     client_guards: ClientGuards | None = None
@@ -262,6 +299,8 @@ async def serve(config: GatewayConfig) -> None:
             max_unavailable_polls=config.asgp.approval_max_unavailable_polls,
             client_guards=client_guards,
         )
+        for name, managed in upstreams.items():  # an upstream tool change reaches the clients
+            managed.tools_changed = functools.partial(gateway.upstream_tools_changed, name)
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
         if config.register_tools:
@@ -270,10 +309,7 @@ async def serve(config: GatewayConfig) -> None:
         if config.expose == "registered":
             logger.info("Advertising %d registered tool(s)", len(gateway.visible_names()))
         if config.transport == "streamable-http":
-            app = gateway.build_http_app(
-                path=config.path,
-                bearer_token=resolve_http_bearer_token(config),
-            )
+            app = gateway.build_http_app(path=config.path, **http_auth)
             server_config = uvicorn.Config(
                 app,
                 host=config.host,
@@ -284,9 +320,8 @@ async def serve(config: GatewayConfig) -> None:
             return
         server = gateway.build_server()
         read_stream, write_stream = await stack.enter_async_context(stdio_server())
-        options = server.create_initialization_options(
-            NotificationOptions(tools_changed=config.expose == "registered")
-        )
+        # The advertised tools can change: with the registry and with upstream tool changes.
+        options = server.create_initialization_options(NotificationOptions(tools_changed=True))
         await server.run(read_stream, write_stream, options)
 
 

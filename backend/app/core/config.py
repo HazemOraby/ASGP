@@ -34,6 +34,8 @@ class Settings(BaseModel):
     require_intent_token: bool = False
     intent_signing_key: str = ""
     intent_token_ttl_seconds: int = Field(default=3600, ge=60, le=7 * 24 * 3600)
+    # Maximum lifetime of a user's standing pre-approval.
+    preapproval_ttl_seconds: int = Field(default=24 * 3600, ge=60, le=30 * 24 * 3600)
     # API rate limiting (ASGP-11)
     rate_limit_enabled: bool = True
     rate_limit_verify_requests: int = Field(default=120, ge=1, le=100_000)
@@ -91,6 +93,7 @@ class Settings(BaseModel):
             in {"1", "true", "yes"},
             intent_signing_key=env("ASGP_INTENT_SIGNING_KEY", ""),
             intent_token_ttl_seconds=int(env("ASGP_INTENT_TOKEN_TTL_SECONDS", "3600")),
+            preapproval_ttl_seconds=int(env("ASGP_PREAPPROVAL_TTL_SECONDS", "86400")),
             rate_limit_enabled=rate_limit_enabled,
             rate_limit_verify_requests=int(env("ASGP_RATE_LIMIT_VERIFY_REQUESTS", "120")),
             rate_limit_auth_requests=int(env("ASGP_RATE_LIMIT_AUTH_REQUESTS", "30")),

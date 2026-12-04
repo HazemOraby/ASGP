@@ -4,6 +4,7 @@ The owner is the human who must confirm the draft. Read, confirm and reject answ
 other key, administrators included; the agent that created a draft may still read its status.
 """
 
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -63,6 +64,23 @@ def reject(client: TestClient, draft_id: str, key: str):
 
 
 # --- who owns a new draft ---------------------------------------------------------------------
+
+def test_dashboard_lists_only_the_callers_drafts(client: TestClient) -> None:
+    older = draft_for(client, "alice")
+    draft_for(client, "bob")
+    newer = draft_for(client, "alice")
+    assert reject(client, newer["draft_id"], ALICE).status_code == 200
+
+    response = client.get(f"{API}/intents/drafts", headers=h(ALICE))
+    assert response.status_code == 200
+    drafts = response.json()
+    assert [(item["draft_id"], item["status"]) for item in drafts] == [
+        (newer["draft_id"], "rejected"),
+        (older["draft_id"], "pending"),
+    ]
+    assert datetime.fromisoformat(drafts[0]["expires_at"]).utcoffset() == timedelta(0)
+    assert client.get(f"{API}/intents/drafts", headers=h(ADMIN)).json() == []
+    assert client.get(f"{API}/intents/drafts", headers=h(AGENT)).status_code == 403
 
 
 def test_an_agent_must_name_the_owner(client: TestClient) -> None:

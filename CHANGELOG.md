@@ -34,6 +34,23 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ### asgp-gateway
 
+- Upstream resources and prompts are proxied (`resources/list`, `resources/templates/list`,
+  `resources/read`, `prompts/list`, `prompts/get`). Every resource read is checked by ASGP as
+  the tool `read_resource` with `{"uri": ...}`, so reads stay blocked until an administrator
+  registers it (list it under `tools` and run `asgp-gateway register`). The returned text is
+  scanned like a tool result, and content that cannot be scanned (binary, images, audio) is
+  withheld. Prompts are scanned, not checked.
+- An upstream tool change (`notifications/tools/list_changed`, or a `subscriptions/listen`
+  event on 2026-07-28) is picked up without a restart. The new tools get the same metadata
+  scan and pin checks, and clients are told (`subscriptions/listen` or
+  `notifications/tools/list_changed`). The stdio gateway now always advertises
+  `tools.listChanged`.
+- OAuth client authentication for Streamable-HTTP (`client_auth: "oauth"`). The gateway accepts
+  JWT access tokens from an external authorization server and checks the signature against its
+  published keys, plus the issuer, audience (`resource_url`), expiry and required scopes, on
+  every request. It also serves the RFC 9728 protected resource metadata, and binds each MCP
+  session to the token's principal. The static bearer token stays the default and is unchanged.
+  New dependency: `pyjwt[crypto]`.
 - **Upgrade step:** the gateway now scans upstream tool metadata (names, descriptions, schemas,
   annotations) before the model sees it, and pins each tool's definition in
   `<config>.lock.json` (ASGP-26). A tool that is unpinned, changed or flagged stays hidden and

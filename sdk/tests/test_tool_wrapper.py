@@ -9,6 +9,7 @@ from asgp_sdk import (
     VerificationUnavailable,
     protect_tool,
 )
+from asgp_sdk.guard import RunTerminated, ToolGuard
 
 from demo.tools import CountedDemoTools
 
@@ -66,3 +67,19 @@ def test_verification_failure_fails_closed() -> None:
         wrapped("msg-1")
 
     assert tools.executions.get("read_message", 0) == 0
+
+
+def test_protect_tool_uses_tool_guard_block_counter() -> None:
+    verifier = FakeVerifier(DecisionOutcome.BLOCK)
+    session_id = uuid4()
+    guard = ToolGuard(verifier, session_id=session_id)
+    first = protect_tool(session_id=session_id, verifier=verifier, guard=guard)(lambda: None)
+    second = protect_tool(session_id=session_id, verifier=verifier, guard=guard)(lambda: None)
+
+    for wrapped in (first, first, first, second, second):
+        with pytest.raises(ActionBlocked):
+            wrapped()
+    with pytest.raises(RunTerminated):
+        second()
+
+    assert len(verifier.requests) == 5

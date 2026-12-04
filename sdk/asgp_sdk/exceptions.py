@@ -37,7 +37,7 @@ class ActionBlocked(ASGPError):
 
 
 class ApprovalRequired(ASGPError):
-    """Reserved for the Phase 3 approval workflow."""
+    """Raised when a tool call needs approval that was not granted."""
 
 
 class ContentQuarantined(ASGPError):

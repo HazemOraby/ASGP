@@ -78,6 +78,12 @@ def create_draft(
     return services.intents.create_draft(request, created_by=principal.name, owner=owner)
 
 
+@router.get("/drafts", response_model=list[IntentDraft])
+def list_drafts(services: Services, principal: HumanUser) -> list[IntentDraft]:
+    """List only the drafts owned by the caller."""
+    return services.store.list_drafts(principal.name)
+
+
 @router.get("/drafts/{draft_id}", response_model=IntentDraft)
 def get_draft(draft_id: UUID, services: Services, principal: AgentOrUser) -> IntentDraft:
     """Owner-only, except that the agent that created the draft may follow its status."""

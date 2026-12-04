@@ -28,6 +28,12 @@ be blocked. The list is refreshed at most every ``refresh_seconds`` on ``tools/l
 A hidden tool that is called anyway still goes through ASGP, which blocks it while it is
 unregistered (fail closed, and audited).
 
+Upstream resources and prompts are proxied too (ASGP-35). Every ``resources/read`` is checked
+by ASGP as the tool ``read_resource`` with ``{"uri": ...}`` (blocked until it is registered);
+prompts are picked by the user and not checked. Text from both is scanned like a tool result,
+and content that cannot be scanned is withheld. When an upstream changes its tools, they are
+discovered again with the same metadata checks and clients are told.
+
 This works for agents you don't own (Claude Desktop, Cursor, any MCP client) with only a config
 change. It is bypass-resistant **only if** the upstream servers are reachable solely through the
 gateway (e.g. launched by it over stdio, or bound to a private network).
@@ -39,7 +45,8 @@ import hmac
 import logging
 import math
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+import weakref
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -54,11 +61,20 @@ from asgp_sdk.guard import (
     RunTerminated,
     ToolGuard,
 )
+from mcp import MCPError
 from mcp.server import Server
+from mcp.server.auth.middleware.auth_context import AuthContextMiddleware
+from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend, RequireAuthMiddleware
+from mcp.server.auth.provider import TokenVerifier
+from mcp.server.auth.routes import build_resource_metadata_url, create_protected_resource_routes
 from mcp.server.streamable_http import MCP_SESSION_ID_HEADER
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ToolsListChanged
+from mcp_types.version import MODERN_PROTOCOL_VERSIONS
+from pydantic import AnyHttpUrl
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Match
@@ -115,12 +131,42 @@ class UpstreamClient(Protocol):
         progress_callback: "ReportProgress | None" = None,
     ) -> types.CallToolResult: ...  # pragma: no cover
 
+    async def list_resources(self) -> types.ListResourcesResult: ...  # pragma: no cover
+
+    async def list_resource_templates(
+        self,
+    ) -> types.ListResourceTemplatesResult: ...  # pragma: no cover
+
+    async def read_resource(self, uri: str) -> types.ReadResourceResult: ...  # pragma: no cover
+
+    async def list_prompts(self) -> types.ListPromptsResult: ...  # pragma: no cover
+
+    async def get_prompt(
+        self, name: str, arguments: dict[str, str] | None = None
+    ) -> types.GetPromptResult: ...  # pragma: no cover
+
 
 @dataclass(frozen=True)
 class Route:
     upstream: str
     original_name: str
     tool: types.Tool
+
+
+@dataclass(frozen=True)
+class PromptRoute:
+    upstream: str
+    original_name: str
+
+
+READ_RESOURCE_TOOL = "read_resource"
+"""The tool ASGP checks for every ``resources/read``, with arguments ``{"uri": <uri>}``.
+
+Register it (low sensitivity, category ``read``) to let clients read upstream resources; while
+it is unregistered every read is blocked (``UNREGISTERED_TOOL``), like any unknown tool."""
+
+RESOURCE_WITHHELD_NOTICE = "[ASGP withheld binary resource content from scanning]"
+PROMPT_WITHHELD_NOTICE = "[ASGP withheld non-text prompt content ({kind}) from scanning]"
 
 
 RegisteredTools = Callable[[], Iterable[str]]
@@ -131,6 +177,13 @@ ReportProgress = Callable[[float, float | None, str | None], Awaitable[None]]
 
 CancelRequested = Callable[[], bool]
 """True once the client has cancelled the current request."""
+
+
+class _Stage:
+    """How far a governed request got, for the log when the client cancels it."""
+
+    def __init__(self) -> None:
+        self.name = "verification"
 
 
 class ClientCancelled(Exception):
@@ -252,6 +305,18 @@ def _structured_strings(value: Any) -> list[str] | None:
     return strings if collect(value, 0) else None
 
 
+def _offers(client: Any, capability: str) -> bool:
+    """False only when the upstream's capabilities are known and do not include
+    ``capability`` (``resources`` or ``prompts``)."""
+    try:
+        capabilities = client.server_capabilities
+    except Exception:  # unknown (not connected yet, or not an mcp.Client): just ask
+        return True
+    if capabilities is None:
+        return True
+    return getattr(capabilities, capability, None) is not None
+
+
 async def _notify_tools_changed(ctx: Any, bus: InMemorySubscriptionBus) -> None:
     """Best effort: tell clients to re-list tools (it is not part of any decision)."""
     try:
@@ -303,6 +368,15 @@ class ASGPGateway:
         self.lock_file = lock_file
         self.hidden_reasons: dict[str, str] = {}
         self._metadata_scan_cache: dict[str, bool] = {}
+        self.resource_routes: dict[str, str] = {}
+        """Resource URI → upstream, from the last ``resources/list``."""
+        self.template_routes: list[tuple[str, str]] = []
+        """(literal URI prefix of a resource template, upstream), from the last listing."""
+        self.prompt_routes: dict[str, PromptRoute] = {}
+        self._connections: weakref.WeakSet[Any] = weakref.WeakSet()
+        """Older-protocol client connections, told about upstream tool changes outside a
+        request (2026-07-28 clients get them on their ``subscriptions/listen`` stream)."""
+        self._tools_changed_lock = asyncio.Lock()
 
     async def discover(self) -> dict[str, Route]:
         """Collect upstream tools. Name clashes are exposed as ``<upstream>__<tool>``."""
@@ -547,46 +621,62 @@ class ASGPGateway:
         if route is None:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
         relay = _ProgressRelay(report_progress)
-        stage = "verification"
+        stage = _Stage()
         try:
             # A tool hidden from tools/list still goes through ASGP below, which blocks it while
             # it is unregistered. Nothing here can let a call skip verification.
-            started = time.perf_counter()
-            try:
-                decision = await guard.acheck(name, arguments or {})
-            except RunTerminated as error:
-                return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
-            approval: ApprovalOutcome | None = None
-            if decision.outcome is DecisionOutcome.ESCALATE:
-                stage = "approval"
-                approval = await self.wait_for_approval(decision, relay, cancelled, guard)
-            _log_governance(name, decision, approval, started)
-            if approval is not None and not approval.approved:
-                return _error(approval.message)
-            if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
-                return _error(decision.message)
+            refusal = await self._govern(name, arguments or {}, relay, cancelled, guard, stage)
+            if refusal is not None:
+                return _error(refusal)
             if cancelled is not None and cancelled():
-                stage = "before the upstream call"
+                stage.name = "before the upstream call"
                 raise ClientCancelled
-            stage = "upstream"
+            stage.name = "upstream"
             return await self._forward(route, name, arguments, relay, guard)
         except (asyncio.CancelledError, ClientCancelled) as error:
-            if stage == "upstream":
+            if stage.name == "upstream":
                 logger.warning(
                     "Tool call %s cancelled by the client during the upstream call; the "
                     "cancellation was passed to upstream %s (the call may have taken effect)",
                     name,
                     route.upstream,
                 )
-            elif stage != "approval":  # the approval wait logs its own cancellation
+            elif stage.name != "approval":  # the approval wait logs its own cancellation
                 logger.warning(
                     "Tool call %s cancelled by the client (%s); it was not sent upstream",
                     name,
-                    stage,
+                    stage.name,
                 )
             if isinstance(error, ClientCancelled):
                 return _error("Cancelled by the client; the call was not sent upstream")
             raise
+
+    async def _govern(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        relay: "_ProgressRelay",
+        cancelled: CancelRequested | None,
+        guard: ToolGuard,
+        stage: "_Stage",
+    ) -> str | None:
+        """Ask ASGP, waiting for a human if it escalates. None if the request may go ahead,
+        otherwise the message to answer with instead (it never goes upstream)."""
+        started = time.perf_counter()
+        try:
+            decision = await guard.acheck(name, arguments)
+        except RunTerminated as error:
+            return f"{BLOCK_PREFIX}: {error.reason_code}"
+        approval: ApprovalOutcome | None = None
+        if decision.outcome is DecisionOutcome.ESCALATE:
+            stage.name = "approval"
+            approval = await self.wait_for_approval(decision, relay, cancelled, guard)
+        _log_governance(name, decision, approval, started)
+        if approval is not None and not approval.approved:
+            return approval.message
+        if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
+            return decision.message
+        return None
 
     async def _forward(
         self,
@@ -668,13 +758,287 @@ class ASGPGateway:
             return False
         return True
 
+    async def upstream_tools_changed(self, upstream_name: str) -> None:
+        """Upstream ``upstream_name`` changed its tools (``notifications/tools/list_changed``).
+
+        Tools are discovered again with the same checks as at start-up (metadata scan and
+        pins), so a new or changed definition stays hidden until it scans clean and, with a
+        lock file, is pinned. Clients are told only if what they can see changed.
+        """
+        async with self._tools_changed_lock:  # one announcement per change, not one per notice
+            before = self._advertised()
+            await self.discover()
+            if self._advertised() == before:
+                return
+        logger.info("Upstream %s changed its tools; telling clients", upstream_name)
+        await self._broadcast_tools_changed()
+
+    def _advertised(self) -> list[dict[str, Any]]:
+        return [self.routes[name].tool.model_dump() for name in self.visible_names()]
+
+    async def _broadcast_tools_changed(self) -> None:
+        """Best effort, outside any request: ``subscriptions/listen`` streams (2026-07-28+)
+        and every older-protocol client connection seen so far."""
+        try:
+            await self._events.publish(ToolsListChanged())
+        except Exception as error:
+            logger.debug("tools list change not published: %s", error)
+        for connection in list(self._connections):
+            try:
+                await connection.outbound.notify("notifications/tools/list_changed", None)
+            except Exception as error:  # a closed connection; its next list is fresh anyway
+                logger.debug("tools/list_changed not sent: %s", error)
+
+    async def _listings(self, kind: str) -> list[tuple[str, Any]]:
+        """``(upstream, result)`` of ``list_<kind>`` for every upstream that answers it.
+
+        An upstream without the capability, or that cannot answer now, is skipped: a listing
+        only decides what a client sees, never what runs.
+        """
+        listed: list[tuple[str, Any]] = []
+        capability = "prompts" if kind == "prompts" else "resources"
+        for upstream_name, client in self.upstreams.items():
+            lister = getattr(client, f"list_{kind}", None)
+            if lister is None or not _offers(client, capability):
+                continue
+            try:
+                listed.append((upstream_name, await lister()))
+            except Exception as error:
+                logger.warning(
+                    "Upstream %s could not list %s: %s",
+                    upstream_name,
+                    kind.replace("_", " "),
+                    type(error).__name__,
+                )
+        return listed
+
+    async def list_resources(self) -> types.ListResourcesResult:
+        resources: list[types.Resource] = []
+        routes: dict[str, str] = {}
+        for upstream_name, result in await self._listings("resources"):
+            for resource in result.resources:
+                uri = str(resource.uri)
+                if uri in routes:
+                    logger.warning(
+                        "Resource %s is offered by %s and %s; reads go to %s",
+                        uri,
+                        routes[uri],
+                        upstream_name,
+                        routes[uri],
+                    )
+                    continue
+                routes[uri] = upstream_name
+                resources.append(resource)
+        self.resource_routes = routes
+        return types.ListResourcesResult(resources=resources)
+
+    async def list_resource_templates(self) -> types.ListResourceTemplatesResult:
+        templates: list[types.ResourceTemplate] = []
+        routes: list[tuple[str, str]] = []
+        for upstream_name, result in await self._listings("resource_templates"):
+            for template in result.resource_templates:
+                templates.append(template)
+                routes.append((template.uri_template.split("{", 1)[0], upstream_name))
+        self.template_routes = routes
+        return types.ListResourceTemplatesResult(resource_templates=templates)
+
+    async def _resource_upstream(self, uri: str) -> str | None:
+        """The upstream that serves ``uri``: the one that listed it, else the one whose
+        template has the longest matching prefix, else the only upstream offering resources.
+        None when that is unknown or ambiguous."""
+        if uri not in self.resource_routes:
+            await self.list_resources()
+            await self.list_resource_templates()
+        if uri in self.resource_routes:
+            return self.resource_routes[uri]
+        matching = [(len(p), up) for p, up in self.template_routes if p and uri.startswith(p)]
+        if matching:
+            longest = max(length for length, _ in matching)
+            upstreams = {up for length, up in matching if length == longest}
+            return upstreams.pop() if len(upstreams) == 1 else None
+        offering = [
+            name
+            for name, client in self.upstreams.items()
+            if hasattr(client, "read_resource") and _offers(client, "resources")
+        ]
+        return offering[0] if len(offering) == 1 else None
+
+    async def read_resource(
+        self,
+        uri: str,
+        report_progress: ReportProgress | None = None,
+        cancelled: CancelRequested | None = None,
+        guard: ToolGuard | None = None,
+    ) -> types.ReadResourceResult:
+        """Check the read with ASGP as ``read_resource`` ``{"uri": uri}``, forward it only if
+        allowed (after a human approval if it escalates), and scan what comes back.
+
+        A refusal is an MCP error (``Blocked by ASGP: …`` or the approval outcome); the
+        upstream is never asked for a resource ASGP did not allow.
+        """
+        guard = _require(guard or self.guard)
+        upstream = await self._resource_upstream(uri)
+        if upstream is None:
+            raise MCPError(types.INVALID_PARAMS, f"{BLOCK_PREFIX}: UNKNOWN_RESOURCE")
+        relay = _ProgressRelay(report_progress)
+        try:
+            refusal = await self._govern(
+                READ_RESOURCE_TOOL, {"uri": uri}, relay, cancelled, guard, _Stage()
+            )
+            if refusal is None and cancelled is not None and cancelled():
+                raise ClientCancelled
+        except ClientCancelled:
+            logger.warning("Resource read %s cancelled by the client; it was not sent", uri)
+            raise MCPError(
+                types.INVALID_REQUEST, "Cancelled by the client; the resource was not read"
+            ) from None
+        if refusal is not None:
+            raise MCPError(types.INVALID_REQUEST, refusal)
+        try:
+            result = await self.upstreams[upstream].read_resource(uri)
+        except UpstreamUnavailable:
+            raise MCPError(
+                types.INTERNAL_ERROR, f"Upstream {upstream} unavailable; the resource was not read"
+            ) from None
+        except Exception as error:  # the upstream's message is untrusted: never pass it on
+            logger.warning("Upstream %s failed to read %s: %s", upstream, uri, error)
+            raise MCPError(
+                types.INTERNAL_ERROR, f"Upstream resource error: {type(error).__name__}"
+            ) from None
+        if not self.scan_results:
+            return result
+        source = f"mcp-resource:{uri}"
+        contents: list[types.TextResourceContents | types.BlobResourceContents] = []
+        for item in result.contents:
+            if isinstance(item, types.TextResourceContents):
+                scanned = await guard.ascan_result(item.text, source=source)
+                contents.append(item.model_copy(update={"text": scanned}))
+            else:  # binary content cannot be scanned: withhold it (fail closed)
+                contents.append(
+                    types.TextResourceContents(
+                        uri=item.uri, mime_type="text/plain", text=RESOURCE_WITHHELD_NOTICE
+                    )
+                )
+        return result.model_copy(update={"contents": contents})
+
+    async def list_prompts(self) -> types.ListPromptsResult:
+        """Upstream prompts; a name offered by several upstreams becomes
+        ``<upstream>__<name>``, as for tools."""
+        listed = [
+            (upstream_name, prompt)
+            for upstream_name, result in await self._listings("prompts")
+            for prompt in result.prompts
+        ]
+        counts: dict[str, int] = {}
+        for _, prompt in listed:
+            counts[prompt.name] = counts.get(prompt.name, 0) + 1
+        prompts: list[types.Prompt] = []
+        routes: dict[str, PromptRoute] = {}
+        for upstream_name, prompt in listed:
+            exposed = prompt.name if counts[prompt.name] == 1 else f"{upstream_name}__{prompt.name}"
+            routes[exposed] = PromptRoute(upstream_name, prompt.name)
+            prompts.append(prompt.model_copy(update={"name": exposed}))
+        self.prompt_routes = routes
+        return types.ListPromptsResult(prompts=prompts)
+
+    async def get_prompt(
+        self,
+        name: str,
+        arguments: dict[str, str] | None = None,
+        guard: ToolGuard | None = None,
+    ) -> types.GetPromptResult:
+        """Forward ``prompts/get`` and scan what comes back.
+
+        A prompt is picked by the user in the host, so it is not checked by ASGP like a tool
+        call; its text still reaches the model, so it is scanned like a tool result.
+        """
+        guard = _require(guard or self.guard)
+        if name not in self.prompt_routes:
+            await self.list_prompts()
+        route = self.prompt_routes.get(name)
+        if route is None:
+            raise MCPError(types.INVALID_PARAMS, f"Unknown prompt: {name}")
+        try:
+            result = await self.upstreams[route.upstream].get_prompt(route.original_name, arguments)
+        except UpstreamUnavailable:
+            raise MCPError(
+                types.INTERNAL_ERROR,
+                f"Upstream {route.upstream} unavailable; the prompt was not fetched",
+            ) from None
+        except Exception as error:  # the upstream's message is untrusted: never pass it on
+            logger.warning("Upstream %s failed to get prompt %s: %s", route.upstream, name, error)
+            raise MCPError(
+                types.INTERNAL_ERROR, f"Upstream prompt error: {type(error).__name__}"
+            ) from None
+        if not self.scan_results:
+            return result
+        source = f"mcp-prompt:{name}"
+        messages: list[types.PromptMessage] = []
+        for message in result.messages:
+            content: Any = message.content
+            if isinstance(content, types.TextContent):
+                scanned = await guard.ascan_result(content.text, source=source)
+                content = content.model_copy(update={"text": scanned})
+            elif isinstance(content, types.EmbeddedResource) and isinstance(
+                content.resource, types.TextResourceContents
+            ):
+                scanned = await guard.ascan_result(content.resource.text, source=source)
+                resource = content.resource.model_copy(update={"text": scanned})
+                content = content.model_copy(update={"resource": resource})
+            else:  # images, audio, binary resources and links are not scanned: withhold them
+                content = types.TextContent(
+                    type="text", text=PROMPT_WITHHELD_NOTICE.format(kind=content.type)
+                )
+            messages.append(message.model_copy(update={"content": content}))
+        update: dict[str, Any] = {"messages": messages}
+        if result.description:
+            update["description"] = await guard.ascan_result(result.description, source=source)
+        return result.model_copy(update=update)
+
     def build_server(self) -> Server:
-        async def on_list_tools(_ctx: Any, _params: Any) -> types.ListToolsResult:
+        async def on_list_tools(ctx: Any, _params: Any) -> types.ListToolsResult:
+            self._remember(ctx)
             return await self.list_tools()
+
+        async def on_list_resources(ctx: Any, _params: Any) -> types.ListResourcesResult:
+            self._remember(ctx)
+            return await self.list_resources()
+
+        async def on_list_resource_templates(
+            ctx: Any, _params: Any
+        ) -> types.ListResourceTemplatesResult:
+            self._remember(ctx)
+            return await self.list_resource_templates()
+
+        async def on_read_resource(
+            ctx: Any, params: types.ReadResourceRequestParams
+        ) -> types.ReadResourceResult:
+            self._remember(ctx)
+            guard = self._request_guard(ctx)
+            cancel_requested = getattr(ctx, "cancel_requested", None)
+            return await self.read_resource(
+                str(params.uri),
+                report_progress=ctx.session.report_progress,
+                cancelled=cancel_requested.is_set if cancel_requested is not None else None,
+                guard=guard,
+            )
+
+        async def on_list_prompts(ctx: Any, _params: Any) -> types.ListPromptsResult:
+            self._remember(ctx)
+            return await self.list_prompts()
+
+        async def on_get_prompt(
+            ctx: Any, params: types.GetPromptRequestParams
+        ) -> types.GetPromptResult:
+            self._remember(ctx)
+            return await self.get_prompt(
+                params.name, params.arguments, guard=self._request_guard(ctx)
+            )
 
         async def on_call_tool(
             ctx: Any, params: types.CallToolRequestParams
         ) -> types.CallToolResult:
+            self._remember(ctx)
             if await self.refresh_registered():
                 await _notify_tools_changed(ctx, self._events)
             guard = self.guard
@@ -692,16 +1056,46 @@ class ASGPGateway:
                 guard=guard,
             )
 
-        extra: dict[str, Any] = {}
-        if self.registered_tools is not None:  # the advertised list can change
-            extra["on_subscriptions_listen"] = ListenHandler(self._events)
         return Server(
             self.name,
             instructions="Tools are governed by ASGP: some calls may be blocked or need approval.",
             on_list_tools=on_list_tools,
             on_call_tool=on_call_tool,
-            **extra,
+            on_list_resources=on_list_resources,
+            on_list_resource_templates=on_list_resource_templates,
+            on_read_resource=on_read_resource,
+            on_list_prompts=on_list_prompts,
+            on_get_prompt=on_get_prompt,
+            # The advertised tools change with the registry and with upstream tool changes.
+            on_subscriptions_listen=ListenHandler(self._events),
         )
+
+    def _remember(self, ctx: Any) -> None:
+        """Keep an older-protocol client's connection (weakly) so upstream tool changes can be
+        announced to it outside a request.
+
+        mcp builds a new ``ServerSession`` for every request; the connection behind it lives as
+        long as the client, but is only reachable through the private ``_connection``. If a
+        future mcp drops it, those clients simply see the change on their next ``tools/list``.
+        """
+        connection = getattr(getattr(ctx, "session", None), "_connection", None)
+        if connection is None or not hasattr(connection, "outbound"):
+            return
+        if getattr(connection, "protocol_version", None) in MODERN_PROTOCOL_VERSIONS:
+            return  # told on its subscriptions/listen stream
+        try:
+            self._connections.add(connection)
+        except TypeError:
+            pass
+
+    def _request_guard(self, ctx: Any) -> ToolGuard:
+        """The guard for this request; per-client mode without a usable session is refused."""
+        if self.client_guards is None:
+            return _require(self.guard)
+        resolved = self._client_guard(ctx)
+        if isinstance(resolved, str):  # fail closed: no usable session for this client
+            raise MCPError(types.INVALID_REQUEST, f"{BLOCK_PREFIX}: {resolved}")
+        return resolved
 
     def _client_guard(self, ctx: Any) -> ToolGuard | str:
         """Per-client mode: the guard named by this request's ``X-ASGP-*`` headers."""
@@ -719,8 +1113,18 @@ class ASGPGateway:
         json_response: bool = False,
         stateless: bool = False,
         bearer_token: str | None = None,
+        token_verifier: TokenVerifier | None = None,
+        resource_url: str | None = None,
+        authorization_servers: Sequence[str] = (),
+        required_scopes: Sequence[str] = (),
     ) -> Starlette:
         """Build a Starlette ASGI app serving this gateway over Streamable-HTTP.
+
+        Clients authenticate with the static ``bearer_token``, or, with a ``token_verifier``,
+        with OAuth access tokens issued for ``resource_url`` (ASGP-23): missing or invalid
+        tokens get ``401`` and missing ``required_scopes`` ``403``, both with a
+        ``WWW-Authenticate`` header that points to the protected resource metadata (RFC 9728)
+        served under ``/.well-known/oauth-protected-resource``.
 
         ``json_response=False`` (default) lets a long call (an approval wait) stream progress
         notifications and keep-alive pings over SSE; quick calls still get a plain JSON reply on
@@ -761,7 +1165,34 @@ class ASGPGateway:
                 if ended:  # the client closed its MCP session: release its guard
                     self.client_guards.release(ended)
 
+        methods = {"GET", "POST", "DELETE"}
+        if token_verifier is None:
+            return Starlette(
+                routes=[_ExactASGIRoute(mount_path, handle_request, methods)],
+                lifespan=lifespan,
+            )
+        if bearer_token:
+            raise ValueError("Use either the static bearer token or OAuth, not both")
+        if not resource_url or not authorization_servers:
+            raise ValueError("OAuth needs the gateway's resource URL and an authorization server")
+        resource = AnyHttpUrl(resource_url)
+        protected = RequireAuthMiddleware(
+            handle_request, list(required_scopes), build_resource_metadata_url(resource)
+        )
+        metadata = create_protected_resource_routes(
+            resource,
+            [AnyHttpUrl(server) for server in authorization_servers],
+            scopes_supported=list(required_scopes) or None,
+            resource_name=self.name,
+        )
         return Starlette(
-            routes=[_ExactASGIRoute(mount_path, handle_request, {"GET", "POST", "DELETE"})],
+            routes=[_ExactASGIRoute(mount_path, protected, methods), *metadata],
+            middleware=[
+                Middleware(
+                    AuthenticationMiddleware,
+                    backend=BearerAuthBackend(token_verifier, resource_server_url=resource),
+                ),
+                Middleware(AuthContextMiddleware),
+            ],
             lifespan=lifespan,
         )
