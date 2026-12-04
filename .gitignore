@@ -18,3 +18,4 @@ tmp/
 # copies of the root LICENSE made only while building wheels (scripts/packaging.py)
 /sdk/LICENSE
 /gateway/LICENSE
+demo/lab_data/output/

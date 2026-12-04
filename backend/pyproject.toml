@@ -11,6 +11,8 @@ dependencies = [
     "alembic>=1.14,<2",
     "cryptography>=44,<51",
     "fastapi>=0.115,<1",
+    # The Ollama judge and embedding providers call Ollama over HTTP (app/services/judge.py).
+    "httpx>=0.27,<1",
     # FastAPI 0.165 calls get_logger with positional arguments removed in OTel 1.46.
     "opentelemetry-api>=1.45.3,<1.46",
     "psycopg[binary]>=3.2,<4",
