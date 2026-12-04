@@ -55,8 +55,12 @@ class RiskEngine:
     SESSION_REVIEW_AT = 70
     HARD_BLOCK_SUSPICION = 20
 
-    def hard_block(self, previous: int, reason_code: str) -> RiskAssessment:
-        current = _clamp(previous + self.HARD_BLOCK_SUSPICION)
+    def hard_block(
+        self, previous: int, reason_code: str, *, suspicious: bool = True
+    ) -> RiskAssessment:
+        """A rules block. ``suspicious=False`` blocks without raising session risk: only for
+        blocks that say nothing about the agent's behaviour (an expired or stale intent token)."""
+        current = _clamp(previous + (self.HARD_BLOCK_SUSPICION if suspicious else 0))
         return RiskAssessment(
             previous,
             current - previous,

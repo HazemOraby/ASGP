@@ -34,11 +34,15 @@ class Settings(BaseModel):
     require_intent_token: bool = False
     intent_signing_key: str = ""
     intent_token_ttl_seconds: int = Field(default=3600, ge=60, le=7 * 24 * 3600)
+    # Maximum lifetime of a user's standing pre-approval.
+    preapproval_ttl_seconds: int = Field(default=24 * 3600, ge=60, le=30 * 24 * 3600)
     # API rate limiting (ASGP-11)
     rate_limit_enabled: bool = True
     rate_limit_verify_requests: int = Field(default=120, ge=1, le=100_000)
     rate_limit_auth_requests: int = Field(default=30, ge=1, le=100_000)
     rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    rate_limit_backend: Literal["memory", "redis"] = "memory"
+    rate_limit_redis_url: str = "redis://127.0.0.1:6379/0"
 
     @field_validator("api_prefix")
     @classmethod
@@ -57,9 +61,7 @@ class Settings(BaseModel):
         environment = env("ASGP_ENVIRONMENT", "development")
         rate_limit_raw = env("ASGP_RATE_LIMIT_ENABLED", "").strip().lower()
         rate_limit_enabled = (
-            rate_limit_raw in {"1", "true", "yes"}
-            if rate_limit_raw
-            else environment != "test"
+            rate_limit_raw in {"1", "true", "yes"} if rate_limit_raw else environment != "test"
         )
         return cls(
             environment=environment,
@@ -82,9 +84,7 @@ class Settings(BaseModel):
             api_keys=env("ASGP_API_KEYS", ""),
             max_blocks_per_session=int(env("ASGP_MAX_BLOCKS_PER_SESSION", "5")),
             alignment_provider=env("ASGP_ALIGNMENT_PROVIDER", "lexical").lower(),
-            embedding_model=env(
-                "ASGP_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
-            ),
+            embedding_model=env("ASGP_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
             judge=env("ASGP_JUDGE", "none").lower(),
             ollama_url=env("ASGP_OLLAMA_URL", "http://127.0.0.1:11434"),
             judge_model=env("ASGP_JUDGE_MODEL", "qwen2.5:3b"),
@@ -93,10 +93,13 @@ class Settings(BaseModel):
             in {"1", "true", "yes"},
             intent_signing_key=env("ASGP_INTENT_SIGNING_KEY", ""),
             intent_token_ttl_seconds=int(env("ASGP_INTENT_TOKEN_TTL_SECONDS", "3600")),
+            preapproval_ttl_seconds=int(env("ASGP_PREAPPROVAL_TTL_SECONDS", "86400")),
             rate_limit_enabled=rate_limit_enabled,
             rate_limit_verify_requests=int(env("ASGP_RATE_LIMIT_VERIFY_REQUESTS", "120")),
             rate_limit_auth_requests=int(env("ASGP_RATE_LIMIT_AUTH_REQUESTS", "30")),
             rate_limit_window_seconds=int(env("ASGP_RATE_LIMIT_WINDOW_SECONDS", "60")),
+            rate_limit_backend=env("ASGP_RATE_LIMIT_BACKEND", "memory").lower(),
+            rate_limit_redis_url=env("ASGP_RATE_LIMIT_REDIS_URL", "redis://127.0.0.1:6379/0"),
         )
 
 

@@ -144,6 +144,61 @@ def test_policy_names_are_unique_across_owners(client: TestClient) -> None:
     assert create_policy(client, BOB, deny("NO_SALARY", "salary")).status_code == 409
 
 
+def test_disable_and_delete_policy_are_owner_scoped(client: TestClient) -> None:
+    alice_policy = create_policy(client, ALICE, deny("ALICE_NO_SALARY", "salary")).json()
+    policy_id = alice_policy["policy_id"]
+    path = f"{API}/policies/{policy_id}"
+    session_id = new_session(client, ALICE)
+
+    # Neither another user nor an admin can inspect or change Alice's policy.
+    for key in (BOB, ADMIN):
+        assert client.put(f"{path}/disable", headers=h(key)).status_code == 404
+        assert client.delete(path, headers=h(key)).status_code == 404
+    assert client.get(f"{API}/policies", headers=h(ALICE)).json()[0]["enabled"] is True
+    assert verify(client, session_id, "quarterly report salary")["outcome"] == "BLOCK"
+
+    disabled = client.put(f"{path}/disable", headers=h(ALICE))
+    assert disabled.status_code == 200, disabled.text
+    assert disabled.json()["enabled"] is False
+    assert client.get(f"{API}/policies", headers=h(ALICE)).json()[0]["enabled"] is False
+    assert verify(client, session_id, "quarterly report salary")["outcome"] == "ALLOW"
+    assert client.delete(path, headers=h(ALICE)).status_code == 204
+    assert client.get(f"{API}/policies", headers=h(ALICE)).json() == []
+
+
+def test_admin_can_disable_and_delete_global_policy_but_agent_cannot(client: TestClient) -> None:
+    policy = create_policy(client, ADMIN, deny("GLOBAL_BLOCK", "payroll")).json()
+    path = f"{API}/policies/{policy['policy_id']}"
+    session_id = new_session(client, BOB)
+    assert verify(client, session_id, "quarterly report payroll")["outcome"] == "BLOCK"
+    assert client.put(f"{path}/disable", headers=h(AGENT)).status_code == 403
+    disabled = client.put(f"{path}/disable", headers=h(ADMIN))
+    assert disabled.status_code == 200 and disabled.json()["enabled"] is False
+    assert verify(client, session_id, "quarterly report payroll")["outcome"] == "ALLOW"
+    assert client.delete(path, headers=h(ADMIN)).status_code == 204
+    assert client.delete(path, headers=h(ADMIN)).status_code == 404
+
+
+def test_policy_management_requires_authentication(client: TestClient) -> None:
+    policy = create_policy(client, ALICE, deny("ALICE_NO_SALARY", "salary")).json()
+    path = f"{API}/policies/{policy['policy_id']}"
+    assert client.put(f"{path}/disable").status_code == 401
+    assert client.delete(path).status_code == 401
+
+
+def test_cors_preflight_allows_policy_delete(client: TestClient) -> None:
+    response = client.options(
+        f"{API}/policies/00000000-0000-0000-0000-000000000000",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "x-asgp-key",
+        },
+    )
+    assert response.status_code == 200
+    assert "DELETE" in response.headers["access-control-allow-methods"]
+
+
 def test_an_unowned_session_is_governed_by_global_policies_only(client: TestClient) -> None:
     assert create_policy(client, ADMIN, deny("NO_PAYROLL", "payroll")).is_success
     assert create_policy(client, ALICE, deny("ALICE_NO_SALARY", "salary")).is_success

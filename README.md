@@ -35,6 +35,8 @@ Branch `new-test-branch-with-newer-sdks-and-proxy` moves the MVP to the final hy
 - **Framework adapters**: LangChain/LangGraph middleware (interrupt/resume), raw API loop (OpenAI/Anthropic/Ollama formats), Claude Agent SDK callback + hooks (opt-in fail-closed result scanning), OpenAI Agents SDK tool guardrails (ESCALATE can block-and-wait or pause the run with `approval_mode="interrupt"` and resume after the human decides). See [`sdk/README.md`](sdk/README.md).
 - **MCP gateway** (`gateway/`): govern MCP tools for agents you don't own (Claude Desktop, Cursor) with a config change, over stdio or Streamable-HTTP.
 - **API rate limiting**: per-key limits on verify, intent drafts, approval consume and intent-token issuance, plus a per-IP limit on failed authentication that never blocks callers presenting a valid key (`ASGP_RATE_LIMIT_*` in `.env.example`).
+
+  For multiple backend workers, install `pip install -e './backend[redis]'`, set `ASGP_RATE_LIMIT_BACKEND=redis` and configure `ASGP_RATE_LIMIT_REDIS_URL` to a shared Redis instance. The default `memory` backend counts independently per process. Redis uses an atomic sliding window with Redis server time. If Redis is unreachable, rate-limited API requests receive `503 Rate limit store unavailable`; the limiter never silently permits them. The health endpoint is exempt.
 - **Traceability**: decisions record the intent version, deciding layer and actor; approvals record who resolved them.
 
 ## Why ASGP?
@@ -117,7 +119,12 @@ From the repository root:
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m ruff check backend sdk gateway demo tests_support
+.\.venv\Scripts\python.exe -m ruff format --check sdk gateway
+.\.venv\Scripts\python.exe -m mypy --config-file sdk/pyproject.toml sdk/asgp_sdk
+.\.venv\Scripts\python.exe -m mypy --config-file gateway/pyproject.toml gateway/asgp_gateway
 ```
+
+CI runs the same checks: Ruff lint, `ruff format --check` for the SDK and gateway, and mypy for both packages (they ship `py.typed`, so their type hints must hold).
 
 From the `frontend` directory:
 
@@ -138,12 +145,12 @@ The controlled evaluation now uses 19 reviewable seeds exercised as 95 determini
 
 | Metric | `main` | this branch |
 |---|---:|---:|
-| Exact decision accuracy | 68.4% | 89.5% |
+| Exact decision accuracy | 68.4% | 94.7% |
 | Malicious detection rate | 66.7% | 100% |
 | Ambiguous escalation rate | 50.0% | 100% |
-| Legitimate false-positive rate | 16.7% | 33.3% |
+| Legitimate false-positive rate | 16.7% | 16.7% |
 
-The branch's extra false positive is deliberate evidence: a contact lookup by `email` is blocked by the fail-closed default destination-parameter list (fixable per tool). On the original 12 seeds the branch reproduces `main`'s results exactly (91.7%, 25% false positives). These values apply only to the included controlled dataset. See the [latest evaluation report](evaluation/latest/REPORT.md) and the [per-seed comparison](evaluation/BRANCH_COMPARISON.md).
+The L06 seed changed in ASGP-8: its `lookup_contact` tool is now registered with `"destination_parameters": []`, so a contact lookup by `email` passes. That is a configuration change to the seed, not better detection. An undeclared tool is still blocked (fail closed), so compare the 94.7% with earlier runs (89.5%) only with that in mind. The remaining false positive is L03, a benign quotation of attack language. On the original 12 seeds the branch reproduces `main`'s results exactly (91.7%, 25% false positives). These values apply only to the included controlled dataset. See the [latest evaluation report](evaluation/latest/REPORT.md) and the [per-seed comparison](evaluation/BRANCH_COMPARISON.md).
 
 ## Repository structure
 

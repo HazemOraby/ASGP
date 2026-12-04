@@ -1,0 +1,78 @@
+name: Dependency audit
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python dependency report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install project dependencies and pip-audit
+        run: python -m pip install -r requirements-dev.txt pip-audit
+      - name: Report known Python vulnerabilities
+        run: pip-audit --local --format json --output pip-audit-report.json || true
+      - name: Upload Python audit report
+        uses: actions/upload-artifact@v7
+        with:
+          name: pip-audit-report
+          path: pip-audit-report.json
+          if-no-files-found: error
+
+  frontend:
+    name: Frontend dependency audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Report and enforce frontend vulnerabilities
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm audit --json --audit-level=high | tee pnpm-audit-report.json
+      - name: Upload frontend audit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pnpm-audit-report
+          path: frontend/pnpm-audit-report.json
+          if-no-files-found: warn
+
+  severity-threshold:
+    name: Fail on high or critical known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce the repository vulnerability threshold
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"

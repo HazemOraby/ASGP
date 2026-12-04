@@ -3,26 +3,46 @@
 Point Claude Desktop, Cursor or any MCP client at this command instead of the real MCP servers.
 Secrets are read from environment variables named in the config (defaults: ``ASGP_AGENT_KEY``,
 ``ASGP_INTENT_TOKEN``, ``ASGP_SESSION_ID``, ``ASGP_ADMIN_KEY`` for optional registration).
+``ASGP_INTENT_TOKEN_FILE`` (or ``asgp.intent_token_file``) names a file to read the intent token
+from on every call instead, so an expired or stale token can be renewed without a restart.
 """
 
 import argparse
+import functools
 import logging
 import os
 import sys
 from contextlib import AsyncExitStack
-from typing import Any
+from pathlib import Path
+from typing import Any, NoReturn
+from uuid import UUID
 
 import anyio
-import httpx
 import uvicorn
-from asgp_sdk.client import ASGPClient
+from asgp_sdk.client import ASGPClient, AsyncASGPClient
+from asgp_sdk.contracts import ActionRequest
+from asgp_sdk.exceptions import (
+    BackendIncompatible,
+    IntentTokenUnavailable,
+    RequestRejected,
+    VerificationUnavailable,
+)
 from asgp_sdk.guard import ToolGuard
+from asgp_sdk.tokens import IntentTokenFile, IntentTokenSource
 from mcp import Client, StdioServerParameters
 from mcp.server.lowlevel import NotificationOptions
 from mcp.server.stdio import stdio_server
 
+from asgp_gateway.clients import ClientGuards
 from asgp_gateway.config import GatewayConfig
-from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
+from asgp_gateway.gateway import READ_RESOURCE_TOOL, ASGPGateway, UpstreamUnavailable
+from asgp_gateway.metadata import (
+    MetadataScanOutcome,
+    fingerprint,
+    load_pins,
+    save_pins,
+)
+from asgp_gateway.oauth import JWTTokenVerifier
 from asgp_gateway.upstream import ManagedUpstream
 
 logger = logging.getLogger("asgp_gateway")
@@ -41,22 +61,109 @@ def resolve_http_bearer_token(config: GatewayConfig) -> str | None:
     return token
 
 
-def build_guard(config: GatewayConfig) -> ToolGuard:
-    agent_key = os.getenv(config.asgp.agent_key_env)
-    if not agent_key:
-        raise SystemExit(f"Set {config.asgp.agent_key_env} to an ASGP agent API key")
-    client = ASGPClient(
+def resolve_http_auth(config: GatewayConfig) -> dict[str, Any]:
+    """``build_http_app`` arguments for the configured client authentication (ASGP-23)."""
+    if config.client_auth == "static":
+        return {"bearer_token": resolve_http_bearer_token(config)}
+    assert config.oauth is not None  # the config requires it for "oauth"
+    if os.getenv(config.bearer_token_env):
+        raise SystemExit(
+            f'client_auth is "oauth": unset {config.bearer_token_env} '
+            "(clients authenticate one way at a time)"
+        )
+    return {
+        "token_verifier": JWTTokenVerifier(config.oauth),
+        "resource_url": config.oauth.resource_url,
+        "authorization_servers": config.oauth.advertised_servers,
+        "required_scopes": config.oauth.required_scopes,
+    }
+
+
+def resolve_intent_token_source(config: GatewayConfig) -> IntentTokenSource:
+    """The token file (read on every call) if one is configured, else the environment token."""
+    path = config.asgp.resolved_intent_token_file()
+    if path is None:
+        return os.getenv(config.asgp.intent_token_env) or None
+    source = IntentTokenFile(path)
+    try:
+        source()  # fail at start-up, not on the first tool call, if the file is not usable
+    except IntentTokenUnavailable as error:
+        raise SystemExit(str(error)) from error
+    if os.getenv(config.asgp.intent_token_env):
+        logger.warning(
+            "Both %s and an intent token file are set; using the file %s",
+            config.asgp.intent_token_env,
+            path,
+        )
+    logger.info("Reading the intent token from %s on every call", path)
+    return source
+
+
+def build_client(config: GatewayConfig, key_env: str, role: str) -> ASGPClient:
+    """An ``ASGPClient`` with the key in ``key_env``; exits before any request if it is unset."""
+    key = os.getenv(key_env)
+    if not key:
+        raise SystemExit(f"Set {key_env} to an ASGP {role} API key")
+    return ASGPClient(
         config.asgp.base_url,
         timeout_seconds=config.asgp.timeout_seconds,
-        api_key=agent_key,
-        intent_token=os.getenv(config.asgp.intent_token_env) or None,
+        api_key=key,
         max_retries=config.asgp.max_retries,
         max_retry_after_seconds=config.asgp.max_retry_after_seconds,
     )
+
+
+def check_backend(client: ASGPClient) -> None:
+    """Exit with one readable line unless ``client`` reaches a supported ASGP backend.
+
+    Called before any upstream is started, so a gateway that cannot be governed never serves
+    tools (fail closed).
+    """
+    try:
+        info = client.check_backend()
+    except BackendIncompatible as error:
+        raise SystemExit(f"asgp-gateway: {error}") from None
+    except RequestRejected as error:
+        raise SystemExit(
+            f"asgp-gateway: the ASGP backend at {client.base_url} refused the health check "
+            f"(HTTP {error.status_code})"
+        ) from None
+    except VerificationUnavailable:
+        raise SystemExit(
+            f"asgp-gateway: the ASGP backend at {client.base_url} is unreachable; start it "
+            "(or fix asgp.base_url) and try again"
+        ) from None
+    logger.info("ASGP backend %s at %s", info.version, info.base_url)
+
+
+def build_async_client(config: GatewayConfig) -> AsyncASGPClient:
+    """The agent's ``AsyncASGPClient`` for verification, approvals and scanning (ASGP-48).
+
+    Async, so a waiting call holds no thread and cancelling it stops an approval wait before
+    the approval is consumed. Exits before any request if the agent key is unset.
+    """
+    key = os.getenv(config.asgp.agent_key_env)
+    if not key:
+        raise SystemExit(f"Set {config.asgp.agent_key_env} to an ASGP agent API key")
+    return AsyncASGPClient(
+        config.asgp.base_url,
+        timeout_seconds=config.asgp.timeout_seconds,
+        api_key=key,
+        max_retries=config.asgp.max_retries,
+        max_retry_after_seconds=config.asgp.max_retry_after_seconds,
+    )
+
+
+def new_guard(
+    config: GatewayConfig,
+    client: AsyncASGPClient,
+    session_id: str,
+    intent_token: IntentTokenSource,
+) -> ToolGuard:
     return ToolGuard(
         client,
-        session_id=config.asgp.resolved_session_id(),
-        intent_token=client.intent_token,
+        session_id=session_id,
+        intent_token=intent_token,
         content_guard=client if config.scan_results else None,
         max_blocks=config.asgp.max_blocks,
         max_unavailable=config.asgp.max_unavailable,
@@ -64,24 +171,58 @@ def build_guard(config: GatewayConfig) -> ToolGuard:
     )
 
 
-def registered_tool_names(config: GatewayConfig) -> list[str]:
-    """Names of the tools registered in ASGP (``GET /api/v1/tools`` with the agent key)."""
-    response = httpx.get(
-        f"{config.asgp.base_url.rstrip('/')}/api/v1/tools",
-        headers={"X-ASGP-Key": os.getenv(config.asgp.agent_key_env) or ""},
-        timeout=config.asgp.timeout_seconds,
+def build_guard(config: GatewayConfig, client: AsyncASGPClient | None = None) -> ToolGuard:
+    """The one guard every client shares (stdio, and HTTP without ``per_client_sessions``)."""
+    return new_guard(
+        config,
+        client if client is not None else build_async_client(config),
+        config.asgp.resolved_session_id(),
+        resolve_intent_token_source(config),
     )
-    response.raise_for_status()
-    return [str(tool["name"]) for tool in response.json()]
 
 
-def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
+def scan_tool_metadata(scanner: ASGPClient, text: str) -> MetadataScanOutcome:
+    """Return a tri-state result so temporary scanner outages are never cached."""
+    try:
+        result = scanner.scan_content(text, source="mcp-tool-metadata")
+    except Exception:
+        return MetadataScanOutcome.UNAVAILABLE
+    return MetadataScanOutcome.QUARANTINED if result.suspicious else MetadataScanOutcome.CLEAN
+
+
+def build_client_guards(
+    config: GatewayConfig, client: AsyncASGPClient | None = None
+) -> tuple[ClientGuards, AsyncASGPClient]:
+    """Per-client mode (ASGP-20): one shared ASGP client, one guard per client session."""
+    shared = client if client is not None else build_async_client(config)
+    guards = ClientGuards(
+        lambda session_id, token: new_guard(config, shared, session_id, token),
+        idle_seconds=config.client_session_idle_seconds,
+        max_sessions=config.max_client_sessions,
+    )
+    return guards, shared
+
+
+def registered_tool_names(client: ASGPClient) -> list[str]:
+    """Names of the tools registered in ASGP, read with the agent key (SDK retries apply)."""
+    return client.list_tool_names()
+
+
+def register_tools(
+    config: GatewayConfig, gateway: ASGPGateway, admin: ASGPClient | None = None
+) -> list[str]:
     """Register configured tools in ASGP (admin key). Unlisted tools stay unregistered → BLOCK."""
-    admin_key = os.getenv(config.asgp.admin_key_env)
-    if not admin_key:
-        raise SystemExit(f"register_tools needs {config.asgp.admin_key_env}")
+    if admin is None:
+        with build_client(config, config.asgp.admin_key_env, "admin") as owned:
+            return register_tools(config, gateway, owned)
     registered: list[str] = []
+    pins = load_pins(gateway.lock_file) if gateway.lock_file else {}
     for exposed, route in gateway.routes.items():
+        if gateway.hidden_reasons.get(exposed) in {
+            "TOOL_METADATA_QUARANTINED",
+            "TOOL_METADATA_UNAVAILABLE",
+        }:
+            continue
         policy = config.tools.get(exposed)
         if policy is None:
             continue
@@ -95,22 +236,46 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
             body["path_parameters"] = policy.path_parameters
         if policy.destination_parameters is not None:
             body["destination_parameters"] = policy.destination_parameters
-        response = httpx.post(
-            f"{config.asgp.base_url.rstrip('/')}/api/v1/tools/register",
-            json=body,
-            headers={"X-ASGP-Key": admin_key},
-            timeout=config.asgp.timeout_seconds,
-        )
-        response.raise_for_status()
+        admin.register_tool(body)
         registered.append(exposed)
+        if gateway.lock_file:
+            pins[exposed] = fingerprint(route.tool.model_copy(update={"name": route.original_name}))
+            save_pins(gateway.lock_file, pins)
+    read = config.tools.get(READ_RESOURCE_TOOL)
+    if read is not None and READ_RESOURCE_TOOL not in gateway.routes:
+        # Resource reads are checked as this tool (ASGP-35); it has no upstream definition.
+        body = {
+            "name": READ_RESOURCE_TOOL,
+            "description": read.description or "Read an MCP resource from an upstream server",
+            "sensitivity": read.sensitivity,
+            "category": read.category,
+        }
+        if read.path_parameters is not None:
+            body["path_parameters"] = read.path_parameters
+        admin.register_tool(body)
+        registered.append(READ_RESOURCE_TOOL)
     return registered
 
 
 async def serve(config: GatewayConfig) -> None:
-    guard = build_guard(config)
+    if config.per_client_sessions and config.transport != "streamable-http":
+        raise SystemExit("per_client_sessions needs transport 'streamable-http'")
+    if config.client_auth == "oauth" and config.transport != "streamable-http":
+        raise SystemExit("client_auth 'oauth' needs transport 'streamable-http'")
+    # Checked before anything starts: a misconfigured client authentication never serves.
+    http_auth = resolve_http_auth(config) if config.transport == "streamable-http" else {}
+    agent = build_client(config, config.asgp.agent_key_env, "agent")
+    verifier = build_async_client(config)
+    client_guards: ClientGuards | None = None
+    guard: ToolGuard | None = None
+    if config.per_client_sessions:
+        client_guards, _ = build_client_guards(config, verifier)
+    else:
+        guard = build_guard(config, verifier)
+    check_backend(agent)  # before any upstream starts: never serve tools without ASGP
     async with AsyncExitStack() as stack:
-        if isinstance(guard.verifier, ASGPClient):
-            stack.callback(guard.verifier.close)
+        stack.callback(agent.close)
+        stack.push_async_callback(verifier.aclose)
         upstreams: dict[str, ManagedUpstream] = {}
         for upstream in config.upstreams:
             managed = ManagedUpstream(upstream)
@@ -125,11 +290,17 @@ async def serve(config: GatewayConfig) -> None:
             upstreams,
             scan_results=config.scan_results,
             registered_tools=(
-                (lambda: registered_tool_names(config)) if config.expose == "registered" else None
+                (lambda: registered_tool_names(agent)) if config.expose == "registered" else None
             ),
             refresh_seconds=config.tools_refresh_seconds,
+            metadata_scan=lambda text: scan_tool_metadata(agent, text),
+            lock_file=Path(config.tool_lock_file) if config.tool_lock_file else None,
             approval_poll_seconds=config.asgp.approval_poll_seconds,
+            max_unavailable_polls=config.asgp.approval_max_unavailable_polls,
+            client_guards=client_guards,
         )
+        for name, managed in upstreams.items():  # an upstream tool change reaches the clients
+            managed.tools_changed = functools.partial(gateway.upstream_tools_changed, name)
         routes = await gateway.discover()
         logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
         if config.register_tools:
@@ -138,10 +309,7 @@ async def serve(config: GatewayConfig) -> None:
         if config.expose == "registered":
             logger.info("Advertising %d registered tool(s)", len(gateway.visible_names()))
         if config.transport == "streamable-http":
-            app = gateway.build_http_app(
-                path=config.path,
-                bearer_token=resolve_http_bearer_token(config),
-            )
+            app = gateway.build_http_app(path=config.path, **http_auth)
             server_config = uvicorn.Config(
                 app,
                 host=config.host,
@@ -152,17 +320,27 @@ async def serve(config: GatewayConfig) -> None:
             return
         server = gateway.build_server()
         read_stream, write_stream = await stack.enter_async_context(stdio_server())
-        options = server.create_initialization_options(
-            NotificationOptions(tools_changed=config.expose == "registered")
-        )
+        # The advertised tools can change: with the registry and with upstream tool changes.
+        options = server.create_initialization_options(NotificationOptions(tools_changed=True))
         await server.run(read_stream, write_stream, options)
+
+
+class _DiscoveryOnly:
+    """Verifier for ``asgp-gateway register``, which only discovers tools and calls none.
+
+    Any call made through it would be refused, so ``ToolGuard`` blocks it (fail closed).
+    """
+
+    def verify(self, request: ActionRequest) -> NoReturn:
+        raise RuntimeError("asgp-gateway register does not call tools")
 
 
 async def register(config: GatewayConfig) -> list[str]:
     """Discover and register configured tools without creating an agent session."""
-    if not os.getenv(config.asgp.admin_key_env):
-        raise SystemExit(f"asgp-gateway register needs {config.asgp.admin_key_env}")
+    admin = build_client(config, config.asgp.admin_key_env, "admin")
     async with AsyncExitStack() as stack:
+        stack.callback(admin.close)
+        check_backend(admin)
         upstreams: dict[str, Any] = {}
         for upstream in config.upstreams:
             target: Any = upstream.url
@@ -173,9 +351,17 @@ async def register(config: GatewayConfig) -> list[str]:
                     env={**os.environ, **upstream.env} if upstream.env else None,
                 )
             upstreams[upstream.name] = await stack.enter_async_context(Client(target))
-        gateway = ASGPGateway(None, upstreams, scan_results=config.scan_results)
+        discovery_only = ToolGuard(_DiscoveryOnly(), session_id=UUID(int=0))
+        gateway = ASGPGateway(
+            discovery_only,
+            upstreams,
+            scan_results=config.scan_results,
+            # Scanned before registration too, so a poisoned tool is never registered or pinned.
+            metadata_scan=lambda text: scan_tool_metadata(admin, text),
+            lock_file=Path(config.tool_lock_file) if config.tool_lock_file else None,
+        )
         await gateway.discover()
-        return register_tools(config, gateway)
+        return register_tools(config, gateway, admin)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -201,6 +387,10 @@ def main(argv: list[str] | None = None) -> None:
     # stdout carries the MCP protocol in stdio mode; logs go to stderr.
     logging.basicConfig(stream=sys.stderr, level=args.log_level.upper())
     config = GatewayConfig.load(args.config)
+    if config.tool_lock_file is None:
+        config = config.model_copy(
+            update={"tool_lock_file": str(Path(args.config).resolve()) + ".lock.json"}
+        )
     updates: dict[str, Any] = {}
     if args.transport is not None:
         updates["transport"] = args.transport

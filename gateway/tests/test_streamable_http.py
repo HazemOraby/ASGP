@@ -138,7 +138,8 @@ def test_streamable_http_streams_progress_while_waiting_for_approval(tmp_path: P
         guard = ToolGuard(
             InProcessClient(backend_client),
             session_id=setup_mail_session(backend_client),
-            approval_timeout_seconds=0.5,
+            # Long enough for several 0.05 s polls even on a slow CI runner (0.5 s gave 2).
+            approval_timeout_seconds=2.0,
         )
         progress: list[float] = []
 
@@ -243,6 +244,10 @@ def test_streamable_http_cli_end_to_end(tmp_path: Path) -> None:
                     "upstreams": [
                         {"name": "mail", "command": sys.executable, "args": [str(upstream)]}
                     ],
+                    "tools": {
+                        "read_email": {"category": "read", "sensitivity": "low"},
+                        "delete_email": {"category": "delete", "sensitivity": "high"},
+                    },
                 }
             )
         )
@@ -256,9 +261,19 @@ def test_streamable_http_cli_end_to_end(tmp_path: Path) -> None:
             json={"name": "delete_email", "sensitivity": "high", "category": "delete"},
             headers=h(ADMIN),
         ).raise_for_status()
+        registration = subprocess.run(
+            [sys.executable, "-m", "asgp_gateway", "register", "--config", str(config)],
+            env={**os.environ, "ASGP_ADMIN_KEY": ADMIN},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert registration.returncode == 0, registration.stderr
+        assert "Registered 2 tool(s)" in registration.stdout
+        assert Path(f"{config.resolve()}.lock.json").exists()
         draft = httpx.post(
             f"{base}/api/v1/intents/drafts",
-            json={"intent": "Read my latest emails"},
+            json={"owner": "alice", "intent": "Read my latest emails"},
             headers=h(AGENT),
         ).json()
         confirmed = httpx.post(

@@ -1,0 +1,31 @@
+# One grouped pull request per ecosystem per week (at most 3 a week), instead of one per package.
+# Security updates still arrive as soon as an advisory is published.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: ["/", "/backend", "/sdk", "/gateway"]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Cairo
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Cairo
+    groups:
+      frontend:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Cairo
+    groups:
+      github-actions:
+        patterns: ["*"]

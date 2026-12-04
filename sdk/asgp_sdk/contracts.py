@@ -93,6 +93,21 @@ class ContentIngressResult(BaseModel):
     findings: tuple["SecurityFindingResult", ...] = ()
 
 
+class ContentScanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    content: str = Field(min_length=1, max_length=100_000)
+    source: str = Field(default="unknown", max_length=120)
+
+
+class ContentScanResult(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    suspicious: bool
+    max_confidence: float = Field(ge=0, le=1)
+    findings: tuple["SecurityFindingResult", ...] = ()
+
+
 class SecurityFindingResult(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
@@ -106,6 +121,7 @@ class SecurityFindingResult(BaseModel):
 
 VerificationResult.model_rebuild()
 ContentIngressResult.model_rebuild()
+ContentScanResult.model_rebuild()
 
 
 class ApprovalResult(BaseModel):

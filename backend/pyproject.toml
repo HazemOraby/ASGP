@@ -9,13 +9,16 @@ description = "ASGP security gateway backend"
 requires-python = ">=3.11"
 dependencies = [
     "alembic>=1.14,<2",
-    "cryptography>=44,<47",
+    "cryptography>=44,<51",
     "fastapi>=0.115,<1",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.10,<3",
     "sqlalchemy>=2.0,<3",
     "uvicorn[standard]>=0.34,<1",
 ]
+
+[project.optional-dependencies]
+redis = ["redis>=5,<9"]
 
 [tool.setuptools.packages.find]
 where = ["."]

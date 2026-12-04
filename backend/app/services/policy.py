@@ -44,22 +44,38 @@ def _inside_roots(requested: str, roots: Iterable[str]) -> bool:
     return False
 
 
-def _destination_allowed(value: str, allowed: Iterable[str]) -> bool:
-    folded = value.strip().casefold()
-    entries = {item.strip().casefold() for item in allowed if item.strip()}
+# One destination value never holds several destinations: these characters end a match.
+_DESTINATION_SEPARATORS = re.compile(r"[\s,;<>]")
+_DESTINATION_SPLIT = re.compile(r"[\s,;<>]+")
+
+
+def _single_destination_allowed(value: str, entries: set[str]) -> bool:
+    folded = value.casefold()
     if folded in entries:
         return True
     if "://" in folded:
+        if folded.count("://") != 1:
+            return False
         host = (urlsplit(folded).hostname or "").casefold()
         return bool(host) and host in entries
-    if "@" in folded and not folded.startswith("@"):
-        domain = folded.rsplit("@", 1)[1]
-        return f"@{domain}" in entries
+    if folded.count("@") == 1 and not folded.startswith("@"):
+        local, domain = folded.split("@")
+        return bool(local) and f"@{domain}" in entries
     return False
 
 
-# One destination value never holds several destinations: these characters end a match.
-_DESTINATION_SEPARATORS = re.compile(r"[\s,;<>]")
+def _destination_allowed(value: str, allowed: Iterable[str]) -> bool:
+    """Every destination inside one value must be allowed; anything malformed fails closed."""
+    entries = {item.strip().casefold() for item in allowed if item.strip()}
+    if not entries:
+        return False
+    stripped = value.strip()
+    if not stripped:
+        return False
+    parts = _DESTINATION_SPLIT.split(stripped)
+    if any(not part for part in parts):
+        return False
+    return all(_single_destination_allowed(part, entries) for part in parts)
 
 
 def _pattern_matches(pattern: str, value: str) -> bool:

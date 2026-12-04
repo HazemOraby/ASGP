@@ -158,6 +158,43 @@ def test_invalid_preapprovals_are_refused_with_422(client: TestClient, overrides
     assert client.get(f"{API}/policies", headers=h(ALICE)).json() == []
 
 
+def test_preapproval_max_lifetime_is_configurable_and_enforced(tmp_path: Path) -> None:
+    with make_client(tmp_path, preapproval_ttl_seconds=120) as limited:
+        # The existing client contract still requires an explicit expiration.
+        within = create_policy(
+            limited,
+            ALICE,
+            preapproval(expires_at=(datetime.now(UTC) + timedelta(seconds=120)).isoformat()),
+        )
+        assert within.status_code == 201, within.text
+        too_long = create_policy(
+            limited,
+            ALICE,
+            preapproval(
+                "ALICE_TOO_LONG",
+                expires_at=(datetime.now(UTC) + timedelta(seconds=121)).isoformat(),
+            ),
+        )
+        assert too_long.status_code == 422
+        assert "maximum pre-approval lifetime" in too_long.text
+        assert len(limited.get(f"{API}/policies", headers=h(ALICE)).json()) == 1
+
+
+def test_preapproval_can_be_disabled_and_deleted_by_owner_only(client: TestClient) -> None:
+    created = create_policy(client, ALICE, preapproval())
+    policy_id = created.json()["policy_id"]
+    path = f"{API}/policies/{policy_id}"
+    session_id = new_session(client, ALICE)
+    assert verify(client, session_id)["outcome"] == "ALLOW"
+    assert client.put(f"{path}/disable", headers=h(BOB)).status_code == 404
+    assert client.delete(path, headers=h(BOB)).status_code == 404
+    disabled = client.put(f"{path}/disable", headers=h(ALICE))
+    assert disabled.status_code == 200 and disabled.json()["enabled"] is False
+    assert_asks_the_human(verify(client, session_id))
+    assert client.delete(path, headers=h(ALICE)).status_code == 204
+    assert client.get(f"{API}/policies", headers=h(ALICE)).json() == []
+
+
 def test_preapprovals_are_never_global_and_never_created_by_agents(client: TestClient) -> None:
     assert create_policy(client, ADMIN, preapproval(), scope="global").status_code == 422
     assert create_policy(client, AGENT, preapproval()).status_code == 403
@@ -283,12 +320,26 @@ def test_only_the_session_owners_preapproval_counts(client: TestClient) -> None:
     assert verify(client, new_session(client, BOB))["outcome"] == "ALLOW"
 
 
-def test_clearing_the_tool_flag_switches_existing_preapprovals_off(client: TestClient) -> None:
+def test_tool_reregistration_preserves_preapproval_until_admin_explicitly_clears_it(
+    client: TestClient,
+) -> None:
     assert create_policy(client, ALICE, preapproval()).is_success
     session_id = new_session(client, ALICE)
     assert verify(client, session_id)["outcome"] == "ALLOW"
-    cleared = {"name": "post_update", "category": "external"}
-    assert client.post(f"{API}/tools/register", json=cleared, headers=h(ADMIN)).is_success
+    refreshed = client.post(
+        f"{API}/tools/register",
+        json={"name": "post_update", "category": "external"},
+        headers=h(ADMIN),
+    )
+    assert refreshed.status_code == 201 and refreshed.json()["preapprovable"] is True
+    assert verify(client, session_id)["outcome"] == "ALLOW"
+
+    cleared = client.post(
+        f"{API}/tools/register",
+        json={"name": "post_update", "category": "external", "preapprovable": False},
+        headers=h(ADMIN),
+    )
+    assert cleared.status_code == 201 and cleared.json()["preapprovable"] is False
     assert_asks_the_human(verify(client, session_id))
 
 
