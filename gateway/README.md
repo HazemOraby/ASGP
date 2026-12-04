@@ -152,12 +152,12 @@ The configs used. They are the same for every host that reads `mcpServers`: Insp
 ```bash
 # MCP Inspector, stdio
 npx -y @modelcontextprotocol/inspector@1.0.7 --cli --config mcp.json --server governed-filesystem --method tools/list
-npx -y @modelcontextprotocol/inspector@1.0.7 --cli --config mcp.json --server governed-filesystem     --method tools/call --tool-name read_text_file --tool-arg path=C:/path/to/demo/notes.txt
+npx -y @modelcontextprotocol/inspector@1.0.7 --cli --config mcp.json --server governed-filesystem --method tools/call --tool-name read_text_file --tool-arg path=C:/path/to/demo/notes.txt
 # MCP Inspector, Streamable-HTTP (gateway started with ASGP_GATEWAY_BEARER_TOKEN set)
 asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp
-npx -y @modelcontextprotocol/inspector@1.0.7 --cli http://127.0.0.1:8090/mcp --transport http     --header "Authorization: Bearer <token>" --method tools/list
+npx -y @modelcontextprotocol/inspector@1.0.7 --cli http://127.0.0.1:8090/mcp --transport http --header "Authorization: Bearer <token>" --method tools/list
 # Claude Code, headless
-claude -p "<task>" --mcp-config mcp.json --strict-mcp-config     --allowedTools "mcp__governed-filesystem__read_text_file,mcp__governed-filesystem__create_directory"
+claude -p "<task>" --mcp-config mcp.json --strict-mcp-config --allowedTools "mcp__governed-filesystem__read_text_file,mcp__governed-filesystem__create_directory"
 ```
 
 What we learned:
