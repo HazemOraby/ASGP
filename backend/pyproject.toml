@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-redis = ["redis>=5,<8"]
+redis = ["redis>=5,<9"]
 
 [tool.setuptools.packages.find]
 where = ["."]
