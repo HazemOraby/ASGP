@@ -23,3 +23,6 @@ On **ESCALATE**, `GuardedToolbox` waits up to the guard's timeout and runs the t
 ASGP consumes approval. It is synchronous and protects calls routed through this dispatcher.
 Provider-hosted tools, other execution paths and Responses API items are not handled by
 these format helpers.
+
+With result scanning enabled and a configured content guard, the toolbox returns the scan
+result for the first 100,000 characters of each text or serialized tool result.

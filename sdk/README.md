@@ -57,10 +57,10 @@ unreadable token provider, has a dedicated recovery path and does not increment 
 policy block count.
 
 **Result scanning** is a separate control. Configure `content_guard=client` and enable
-`scan_results` in the adapter when supported. Pass external text through `guard_content` when
-using your own result handling. The SDK withholds flagged text or raises
-`ContentQuarantined`, depending on the entry point. Do not forward the original result if
-scanning fails. See the adapter guide for non-text output and size limits.
+`scan_results` in the adapter when supported. Without a content guard, the general guard's
+scanning methods pass text through. The Claude hook rejects that configuration when scanning
+is enabled. Use `guard_content` for external text in your own result handling. Do not forward
+the original result if scanning fails. Check the adapter guide for handling of large results.
 
 For async integrations use `AsyncASGPClient` and the guard's async methods. Use
 `IntentTokenFile` or another token provider for long-running processes. It reads the current

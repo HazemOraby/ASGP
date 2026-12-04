@@ -19,5 +19,6 @@ a real LangGraph `ToolNode` and the local ASGP backend.
 - For asynchronous calls, use an `AsyncASGPClient` with the async middleware path.
 
 `check_coverage(graph)` can find unwrapped tools and report custom graph nodes as unchecked.
-It cannot see calls made directly inside custom nodes. With result scanning enabled, the
-adapter scans text results and withholds non-text tool output.
+It cannot see calls made directly inside custom nodes. With result scanning enabled and a
+configured content guard, the adapter returns the scan result for the first 100,000 characters
+of a text tool message. It withholds non-text tool output.
