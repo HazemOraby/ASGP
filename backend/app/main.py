@@ -20,7 +20,7 @@ from app.api.tools import router as tools_router
 from app.core.auth import API_KEY_HEADER, AuthConfig, AuthMode
 from app.core.config import get_settings
 from app.core.logging import configure_logging
-from app.core.ratelimit import RateLimiter, RateLimitMiddleware
+from app.core.ratelimit import LimiterBackend, RateLimiter, RateLimitMiddleware, RedisRateLimiter
 from app.services.ai import AIProvider
 from app.services.container import PipelineOptions, build_container
 from app.services.intent import ScopeDrafter
@@ -51,7 +51,7 @@ def create_app(
     rate_limit_verify_requests: int | None = None,
     rate_limit_auth_requests: int | None = None,
     rate_limit_window_seconds: int | None = None,
-    rate_limiter: RateLimiter | None = None,
+    rate_limiter: LimiterBackend | None = None,
 ) -> FastAPI:
     settings = get_settings()
     auth = AuthConfig.from_spec(
@@ -118,7 +118,11 @@ def create_app(
         if rate_limit_window_seconds is None
         else rate_limit_window_seconds
     )
-    limiter = rate_limiter or RateLimiter()
+    limiter = rate_limiter or (
+        RedisRateLimiter(settings.rate_limit_redis_url)
+        if rl_enabled and settings.rate_limit_backend == "redis"
+        else RateLimiter()
+    )
     application.state.rate_limiter = limiter
 
     if rl_enabled:

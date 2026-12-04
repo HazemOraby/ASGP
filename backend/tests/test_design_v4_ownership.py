@@ -47,7 +47,9 @@ def test_direct_creation_records_the_creating_user_as_owner(client: TestClient) 
 
 def test_draft_confirmation_records_the_confirming_user_as_owner(client: TestClient) -> None:
     draft = client.post(
-        f"{API}/intents/drafts", json={"intent": "Read the quarterly report"}, headers=h(AGENT)
+        f"{API}/intents/drafts",
+        json={"owner": "bob", "intent": "Read the quarterly report"},
+        headers=h(AGENT),
     )
     assert draft.status_code == 201, draft.text
     confirmed = client.post(
@@ -217,4 +219,19 @@ def test_pipeline_metrics_stay_aggregate_for_every_human_key(client: TestClient)
         assert metrics.status_code == 200
         body = metrics.json()
         assert body["decision_count"] == 1  # counted for everyone, with no session detail
-        assert set(body) == {"decision_count", "average_total_latency_ms", "stage_averages_ms"}
+        assert set(body) == {
+            "decision_count",
+            "average_total_latency_ms",
+            "stage_averages_ms",
+            "approval_wait_ms",
+        }
+        # Approval waits are counts and percentiles only: no session, tool or person.
+        assert set(body["approval_wait_ms"]) == {
+            "resolved_count",
+            "pending_count",
+            "expired_count",
+            "median",
+            "p95",
+            "max",
+        }
+        assert body["approval_wait_ms"]["pending_count"] == 1

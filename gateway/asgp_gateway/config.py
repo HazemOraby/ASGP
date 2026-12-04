@@ -79,10 +79,19 @@ class ASGPConnection(BaseModel):
     agent_key_env: str = "ASGP_AGENT_KEY"
     admin_key_env: str = "ASGP_ADMIN_KEY"
     intent_token_env: str = "ASGP_INTENT_TOKEN"
+    intent_token_file: str | None = None
+    """A file holding the intent token, read again on every call, so the session owner can renew
+    an expired or stale token by replacing the file, without restarting the MCP host. Takes
+    precedence over ``intent_token_env``."""
+    intent_token_file_env: str = "ASGP_INTENT_TOKEN_FILE"
+    """Environment variable naming the token file; overrides ``intent_token_file``."""
     session_id_env: str = "ASGP_SESSION_ID"
     approval_timeout_seconds: float = Field(default=120, gt=0, le=3600)
     approval_poll_seconds: float = Field(default=2, gt=0, le=60)
     """How often the gateway checks a pending approval (and sends a progress notification)."""
+    approval_max_unavailable_polls: int = Field(default=5, ge=1, le=100)
+    """Approval checks in a row that may fail because ASGP is unreachable before the wait ends
+    with ``ASGP_UNAVAILABLE``; the wait also ends at ``approval_timeout_seconds``."""
     max_blocks: int = Field(default=5, ge=1)
     max_unavailable: int = Field(default=10, ge=1)
     """Consecutive calls ASGP could not verify (outage, rate limit) before the run is stopped."""
@@ -91,6 +100,9 @@ class ASGPConnection(BaseModel):
     """Retries for connection errors, ``5xx`` and ``429`` before a call fails closed."""
     max_retry_after_seconds: float = Field(default=10, ge=0, le=120)
     """Longest ``Retry-After`` the gateway waits for; a longer one fails the call at once."""
+
+    def resolved_intent_token_file(self) -> str | None:
+        return os.getenv(self.intent_token_file_env) or self.intent_token_file
 
     def resolved_session_id(self) -> str:
         session_id = os.getenv(self.session_id_env) or self.session_id
@@ -110,11 +122,20 @@ class GatewayConfig(BaseModel):
     """``registered``: advertise only tools registered in ASGP. ``all``: every upstream tool."""
     tools_refresh_seconds: float = Field(default=30, gt=0, le=3600)
     scan_results: bool = True
+    tool_lock_file: str | None = None
     transport: Literal["stdio", "streamable-http"] = "stdio"
     host: str = "127.0.0.1"
     port: int = Field(default=8090, ge=1, le=65535)
     path: str = Field(default="/mcp", pattern=r"^/[a-zA-Z0-9/_-]*$")
     bearer_token_env: str = "ASGP_GATEWAY_BEARER_TOKEN"
+    per_client_sessions: bool = False
+    """Streamable-HTTP only (ASGP-20): each client names its own ASGP session and intent token in
+    the ``X-ASGP-Session`` / ``X-ASGP-Intent-Token`` headers and gets its own guard, instead of
+    every client sharing ``asgp.session_id``. Calls without usable headers are blocked."""
+    client_session_idle_seconds: float = Field(default=1800, gt=0, le=86_400)
+    """A client's guard is released after this long without a tool call."""
+    max_client_sessions: int = Field(default=1000, ge=1, le=100_000)
+    """Most client guards kept at once; beyond it the least recently used one is released."""
 
     @model_validator(mode="after")
     def unique_upstreams(self) -> "GatewayConfig":

@@ -22,6 +22,14 @@ class RequestRejected(VerificationUnavailable):
         super().__init__(message)
 
 
+class BackendIncompatible(ASGPError):
+    """The server is not an ASGP backend, or its version is outside the supported range."""
+
+
+class IntentTokenUnavailable(ASGPError):
+    """The intent token could not be read (for example, its file is missing or empty)."""
+
+
 class ActionBlocked(ASGPError):
     def __init__(self, reason_codes: tuple[str, ...]) -> None:
         self.reason_codes = reason_codes

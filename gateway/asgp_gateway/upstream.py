@@ -1,22 +1,93 @@
-"""Reconnectable MCP upstream with environment-backed HTTP authorization."""
+"""Reconnectable MCP upstream with environment-backed HTTP authorization.
+
+Requests an upstream sends back to the client are refused (ASGP-42):
+
+- **sampling** (ask the host's LLM), **elicitation** (ask the user) and **roots** (which folders
+  the client exposes) would let an upstream reach the model or the user without going through
+  ASGP, and a sampling answer is untrusted content. The gateway sets no handler for them, so it
+  advertises none of these capabilities and answers each request with ``INVALID_REQUEST``,
+  whether it arrives as its own request (protocol 2025-11-25 and older) or inside an
+  ``InputRequiredResult`` (2026-07-28). A connection that would advertise any of them is refused.
+- **log messages** go to the gateway log (``asgp_gateway.upstream``), never to the model.
+"""
 
 import asyncio
+import json
 import logging
 import os
 import time
 from contextlib import AsyncExitStack
-from typing import Any
+from typing import Any, cast
 
 import anyio
 import httpx2
 import mcp_types as types
 from mcp import Client, MCPError, StdioServerParameters
+from mcp.client.session import ProgressFnT
 from mcp.client.streamable_http import streamable_http_client
 
 from asgp_gateway.config import UpstreamServer
-from asgp_gateway.gateway import UpstreamUnavailable
+from asgp_gateway.gateway import ReportProgress, UpstreamUnavailable
 
 logger = logging.getLogger(__name__)
+
+REFUSED_CLIENT_CAPABILITIES = ("sampling", "elicitation", "roots")
+"""Client capabilities the gateway never offers to an upstream."""
+
+UPSTREAM_LOG_LEVEL: types.LoggingLevel = "info"
+"""Lowest upstream log level asked for (2026-07-28 servers only send what the client asks for)."""
+
+_LOG_LEVELS = {
+    "debug": logging.DEBUG,
+    "info": logging.INFO,
+    "notice": logging.INFO,
+    "warning": logging.WARNING,
+    "error": logging.ERROR,
+    "critical": logging.CRITICAL,
+    "alert": logging.CRITICAL,
+    "emergency": logging.CRITICAL,
+}
+_MAX_LOG_CHARS = 2_000
+_REFUSAL_MESSAGES = {
+    "Sampling not supported": "sampling",
+    "Elicitation not supported": "elicitation",
+    "List roots not supported": "roots",
+}
+
+
+def upstream_client_options(name: str) -> dict[str, Any]:
+    """Keyword arguments for the ``mcp.Client`` connected to upstream ``name``.
+
+    There is deliberately no ``sampling_callback``, ``elicitation_callback`` or
+    ``list_roots_callback``: mcp then advertises none of these capabilities and refuses every
+    such request. Passing a handler, even one that refuses, would advertise the capability.
+    """
+
+    async def log_upstream(params: types.LoggingMessageNotificationParams) -> None:
+        data = params.data if isinstance(params.data, str) else json.dumps(params.data, default=str)
+        if len(data) > _MAX_LOG_CHARS:
+            data = data[:_MAX_LOG_CHARS] + "..."
+        source = f"{name}/{params.logger}" if params.logger else name
+        logger.log(_LOG_LEVELS.get(params.level, logging.INFO), "Upstream %s: %s", source, data)
+
+    return {"logging_callback": log_upstream, "log_level": UPSTREAM_LOG_LEVEL}
+
+
+def check_refused_capabilities(client: Client, name: str) -> None:
+    """Refuse a connection that would offer sampling, elicitation or roots to the upstream.
+
+    mcp has no public view of what the client advertises, so this reads its private
+    ``_build_capabilities``. If a future mcp drops it, the check is skipped with a warning; the
+    gateway tests (which look from the upstream's side) still pin the behaviour.
+    """
+    build = getattr(client.session, "_build_capabilities", None)
+    if build is None:
+        logger.warning("Cannot check which capabilities upstream %s is offered", name)
+        return
+    advertised = build(client.protocol_version)
+    offered = [cap for cap in REFUSED_CLIENT_CAPABILITIES if getattr(advertised, cap, None)]
+    if offered:
+        raise RuntimeError(f"Upstream {name} would be offered {', '.join(offered)}; refusing")
 
 
 def _transport_failed(error: Exception) -> bool:
@@ -28,8 +99,15 @@ def _transport_failed(error: Exception) -> bool:
         return error.code == -32000 and error.message == "Connection closed"
     return isinstance(
         error,
-        (anyio.BrokenResourceError, anyio.ClosedResourceError, anyio.EndOfStream,
-         httpx2.TransportError, ConnectionError, OSError, EOFError),
+        (
+            anyio.BrokenResourceError,
+            anyio.ClosedResourceError,
+            anyio.EndOfStream,
+            httpx2.TransportError,
+            ConnectionError,
+            OSError,
+            EOFError,
+        ),
     )
 
 
@@ -63,13 +141,16 @@ class ManagedUpstream:
                 target = streamable_http_client(self.config.url or "", http_client=http)
             client = await asyncio.wait_for(
                 stack.enter_async_context(
-                    Client(target, read_timeout_seconds=self.config.timeout_seconds)
+                    Client(
+                        target,
+                        read_timeout_seconds=self.config.timeout_seconds,
+                        **upstream_client_options(self.config.name),
+                    )
                 ),
                 timeout=self.config.timeout_seconds,
             )
-            tools = await asyncio.wait_for(
-                client.list_tools(), timeout=self.config.timeout_seconds
-            )
+            check_refused_capabilities(client, self.config.name)
+            tools = await asyncio.wait_for(client.list_tools(), timeout=self.config.timeout_seconds)
         except BaseException:
             await stack.aclose()
             raise
@@ -132,18 +213,27 @@ class ManagedUpstream:
         return self._tools
 
     async def call_tool(
-        self, name: str, arguments: dict[str, Any] | None = None
+        self,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        progress_callback: ReportProgress | None = None,
     ) -> types.CallToolResult:
         if self._client is None:
             await self._recover(None)
         client = self._client
         assert client is not None
         if self._tools is None or name not in {tool.name for tool in self._tools.tools}:
-            raise UpstreamUnavailable(f"Tool {name} is no longer advertised by {self.config.name}")
+            logger.warning("Tool %s is no longer advertised by %s", name, self.config.name)
+            raise UpstreamUnavailable()
         try:
             return await asyncio.wait_for(
                 client.call_tool(
-                    name, arguments, read_timeout_seconds=self.config.call_timeout_seconds
+                    name,
+                    arguments,
+                    read_timeout_seconds=self.config.call_timeout_seconds,
+                    # Same signature; mcp types it as a Protocol with an async __call__.
+                    progress_callback=cast("ProgressFnT | None", progress_callback),
                 ),
                 timeout=self.config.call_timeout_seconds,
             )
@@ -152,7 +242,21 @@ class ManagedUpstream:
             logger.warning("Upstream %s call timed out", self.config.name)
             raise UpstreamUnavailable(outcome_unknown=True) from error
         except Exception as error:
-            logger.warning("Upstream %s failed: %s", self.config.name, type(error).__name__)
+            refused = (
+                _REFUSAL_MESSAGES.get(error.error.message)
+                if isinstance(error, MCPError) and error.code == types.INVALID_REQUEST
+                else None
+            )
+            if refused is not None:
+                logger.warning(
+                    "Upstream %s asked for %s during %s; refused (the gateway never passes "
+                    "sampling, elicitation or roots requests on)",
+                    self.config.name,
+                    refused,
+                    name,
+                )
+            else:
+                logger.warning("Upstream %s failed: %s", self.config.name, type(error).__name__)
             if _transport_failed(error):
                 try:
                     await self._recover(client)

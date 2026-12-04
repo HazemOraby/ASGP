@@ -52,3 +52,11 @@ include = ["asgp_gateway*"]
 
 [tool.setuptools.package-data]
 asgp_gateway = ["py.typed"]
+
+[tool.mypy]
+# The package ships py.typed: CI type-checks it (see CLAUDE.md for the command).
+python_version = "3.11"
+mypy_path = "$MYPY_CONFIG_FILE_DIR/../sdk"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true

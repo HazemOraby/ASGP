@@ -205,6 +205,48 @@ def test_content_ingress_and_approval_lookups_retry_too() -> None:
     assert len(approval.requests) == 2
 
 
+def test_stateless_content_scan_retries_and_parses_findings() -> None:
+    calls: list[httpx.Request] = []
+
+    def scan(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if len(calls) == 1:
+            return httpx.Response(503)
+        return httpx.Response(
+            200,
+            json={
+                "suspicious": True,
+                "max_confidence": 0.9,
+                "findings": [
+                    {
+                        "code": "PROMPT_INJECTION",
+                        "kind": "prompt_injection",
+                        "severity": "high",
+                        "confidence": 0.9,
+                        "evidence": "instruction-like metadata",
+                        "risk_delta": 20,
+                    }
+                ],
+            },
+        )
+
+    client = ASGPClient(
+        "http://asgp.test",
+        api_key="admin-key-for-content-scan",
+        http_client=httpx.Client(transport=httpx.MockTransport(scan)),
+        sleep=lambda _: None,
+    )
+    result = client.scan_content("untrusted tool metadata", source="mcp-tool-metadata")
+    assert result.suspicious and result.findings[0].code == "PROMPT_INJECTION"
+    assert [request.url.path for request in calls] == ["/api/v1/content/scan"] * 2
+    assert calls[-1].headers["X-ASGP-Key"] == "admin-key-for-content-scan"
+    assert json.loads(calls[-1].content) == {
+        "content": "untrusted tool metadata",
+        "source": "mcp-tool-metadata",
+    }
+    client.close()
+
+
 # --- connection reuse and lifecycle -------------------------------------------------------
 
 
