@@ -1,6 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import ValidationError
 
 from app.api.dependencies import get_container
 from app.core.auth import AdminOnly, AgentOrUser
@@ -15,7 +16,13 @@ Services = Annotated[ServiceContainer, Depends(get_container)]
 async def register_tool(
     tool: ToolDefinition, services: Services, _: AdminOnly
 ) -> ToolDefinition:
-    return services.store.register_tool(tool)
+    try:
+        return services.store.register_tool(tool)
+    except ValidationError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=error.errors(include_context=False, include_input=False),
+        ) from error
 
 
 @router.get("", response_model=list[ToolDefinition])
