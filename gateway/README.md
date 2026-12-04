@@ -108,6 +108,64 @@ Claude Desktop (`claude_desktop_config.json`):
 
 Remove the direct entry for the upstream server so the agent has no ungoverned path to it.
 
+## Tested hosts
+
+Checked on 2026-12-04 with the gateway installed from the 0.1.0 wheels into a clean virtual environment outside the checkout. No GitHub release existed yet, so the wheels were built with `python scripts/packaging.py build`, the same build the release workflow runs. Other versions: Windows 11, Python 3.13.2, `mcp` 2.3.0, Node 22.14.0. The backend ran natively (uvicorn, SQLite, the development keys from `compose.yaml`). The upstream was `@modelcontextprotocol/server-filesystem` 1.0.0, which reports protocol 2025-11-25. Its 14 tools were registered with `asgp-gateway register`, and the intent was drafted with the agent key and confirmed with the user key, as in steps 1 and 2.
+
+The session allowed `read_text_file`, `list_directory`, `list_allowed_directories`, `get_file_info` and `create_directory` inside one folder, and forbade `write_file`, `edit_file` and `move_file`.
+
+| Host | Version | Transport | Tools listed | Allowed call | Blocked call | Escalation, approved, then ran |
+|---|---|---|---|---|---|---|
+| MCP Inspector (CLI) | 1.0.7 | stdio | 14 | `read_text_file` in the folder | outside the folder: `Blocked by ASGP: PATH_OUTSIDE_BOUNDARY`; `write_file`: `Blocked by ASGP: TOOL_EXPLICITLY_FORBIDDEN` | `create_directory` |
+| MCP Inspector (CLI) | 1.0.7 | `streamable-http`, bearer token | 14 (without the token: refused) | `read_text_file` | `PATH_OUTSIDE_BOUNDARY` | `create_directory` |
+| Claude Code (`claude -p`) | 2.1.101 | stdio | 14 | `read_text_file` | `PATH_OUTSIDE_BOUNDARY` | `create_directory` |
+
+The escalations were approved through the API the dashboard uses: `POST /api/v1/approvals/{id}/resolve` with the session owner's key. The dashboard button itself was not clicked. The backend audit for the Claude Code run records the three calls as ALLOW, ESCALATE and BLOCK.
+
+**Not tested yet:** Claude Desktop, Cursor, the MCP Inspector web UI, MCP Inspector 2.x (it needs Node 22.23.4 or newer), approving from the dashboard UI, and screenshots. Checklist for each:
+
+1. Add the server with the config below, and remove any direct entry for the upstream.
+2. The governed tools are listed.
+3. `read_text_file` on a file inside the allowed folder returns its text.
+4. `read_text_file` outside the folder shows `Blocked by ASGP: PATH_OUTSIDE_BOUNDARY`.
+5. `create_directory` waits; approve it in the dashboard (Approvals, with the owner's user key), and the folder is created.
+6. Note the host's version, and save a screenshot of each step.
+
+The configs used. They are the same for every host that reads `mcpServers`: Inspector `--config`, Claude Code `--mcp-config`, and Claude Desktop.
+
+```json
+{
+  "mcpServers": {
+    "governed-filesystem": {
+      "command": "C:/path/to/venv/Scripts/asgp-gateway.exe",
+      "args": ["--config", "C:/path/to/gateway.json"],
+      "env": {
+        "ASGP_AGENT_KEY": "…",
+        "ASGP_SESSION_ID": "…",
+        "ASGP_INTENT_TOKEN": "…"
+      }
+    }
+  }
+}
+```
+
+```bash
+# MCP Inspector, stdio
+npx -y @modelcontextprotocol/inspector@1.0.7 --cli --config mcp.json --server governed-filesystem --method tools/list
+npx -y @modelcontextprotocol/inspector@1.0.7 --cli --config mcp.json --server governed-filesystem     --method tools/call --tool-name read_text_file --tool-arg path=C:/path/to/demo/notes.txt
+# MCP Inspector, Streamable-HTTP (gateway started with ASGP_GATEWAY_BEARER_TOKEN set)
+asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp
+npx -y @modelcontextprotocol/inspector@1.0.7 --cli http://127.0.0.1:8090/mcp --transport http     --header "Authorization: Bearer <token>" --method tools/list
+# Claude Code, headless
+claude -p "<task>" --mcp-config mcp.json --strict-mcp-config     --allowedTools "mcp__governed-filesystem__read_text_file,mcp__governed-filesystem__create_directory"
+```
+
+What we learned:
+
+- **Start-up time.** With the upstream started through `npx` (as in `example.gateway.json`), the gateway needed 5.3–5.9 s to answer `initialize`. Headless Claude Code waits 5 s for MCP servers, so it started without the governed tools. Installing the upstream once (`npm install --prefix <dir> @modelcontextprotocol/server-filesystem`) and starting it with `"command": "node", "args": ["<dir>/node_modules/@modelcontextprotocol/server-filesystem/dist/index.js", "<root>"]` brought this down to 3.1 s, and the tools were there. Making the gateway itself start faster is tracked in ASGP-60.
+- **Git Bash on Windows** rewrites `--path /mcp` into a Windows path (`C:/Program Files/Git/mcp`), and the gateway then answers 404. Set `MSYS_NO_PATHCONV=1`, or start the gateway from PowerShell or cmd.
+- **Escalation demo.** `example.gateway.json` marks `move_file` as high sensitivity and `delete`. Even when the session allows it, its risk score reaches the block threshold, so ASGP blocks it (`RISK_THRESHOLD_BLOCK`) rather than escalating. A medium-sensitivity tool such as `create_directory` shows the approval flow.
+
 ## Behaviour notes
 
 - Start-up check: before any upstream server is started, the gateway (and `asgp-gateway register`) reads `GET /api/v1/health` with the SDK client and logs `ASGP backend <version> at <url>`. It refuses to start, with one error line on stderr and nothing served, when the API key is missing (reported before any request is sent), when the backend is unreachable after the SDK's usual retries, when the key is refused, or when the backend is not ASGP or its version is outside the range this SDK supports (`>=0.1.0, <1.0.0`). Registry reads (`expose: "registered"`) and tool registration go through `ASGPClient.list_tool_names` / `register_tool`, so they get the same retries and errors as every other ASGP call.
