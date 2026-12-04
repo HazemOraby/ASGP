@@ -201,6 +201,19 @@ class DatabaseStore:
             db.commit()
             return self._to_draft(record)
 
+    def list_drafts(self, owner: str) -> list[IntentDraft]:
+        with self.database.session() as db:
+            records = db.scalars(
+                select(IntentDraftRecord)
+                .where(IntentDraftRecord.owner == owner)
+                .order_by(IntentDraftRecord.created_at.desc(), IntentDraftRecord.id)
+            ).all()
+            drafts = []
+            for record in records:
+                self._refresh_draft(record)
+                drafts.append(self._to_draft(record))
+            return drafts
+
     def resolve_draft(
         self,
         draft_id: UUID,
@@ -256,6 +269,11 @@ class DatabaseStore:
     @staticmethod
     def _to_draft(record: IntentDraftRecord) -> IntentDraft:
         proposal = record.proposal
+
+        def utc(value: datetime) -> datetime:
+            # SQLite stores these UTC timestamps without their offset.
+            return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
         return IntentDraft(
             draft_id=UUID(record.id),
             intent=record.intent,
@@ -270,11 +288,11 @@ class DatabaseStore:
             drafted_by=record.drafted_by,
             created_by=record.created_by,
             owner=record.owner,
-            created_at=record.created_at,
-            expires_at=record.expires_at,
+            created_at=utc(record.created_at),
+            expires_at=utc(record.expires_at),
             session_id=UUID(record.session_id) if record.session_id else None,
             resolved_by=record.resolved_by,
-            resolved_at=record.resolved_at,
+            resolved_at=utc(record.resolved_at) if record.resolved_at is not None else None,
         )
 
     def register_tool(self, tool: ToolDefinition) -> ToolDefinition:

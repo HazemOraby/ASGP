@@ -1,0 +1,22 @@
+.governance-page { display: grid; gap: 1rem; max-width: 70rem; }
+.governance-card { min-width: 0; padding: clamp(1rem, 3vw, 1.5rem); overflow-wrap: anywhere; }
+.governance-card h2, .governance-card h3 { margin: 0; }
+.governance-card p { margin: .7rem 0; }
+.governance-heading, .governance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.governance-heading { justify-content: space-between; }
+.governance-actions { margin-top: 1rem; }
+.governance-fields { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.governance-card label { display: grid; gap: .35rem; margin: .65rem 0; min-width: 0; }
+.governance-card fieldset { min-width: 0; margin: .75rem 0; border: 1px solid var(--line); border-radius: .5rem; }
+.governance-card :is(input, select, textarea, button) { font: inherit; padding: .55rem .7rem; color: inherit; background: var(--panel); border: 1px solid var(--muted); border-radius: .35rem; }
+.governance-card :is(select, textarea, input) { width: 100%; }
+.governance-card textarea { resize: vertical; }
+.governance-card button:not(:disabled), .governance-card summary { cursor: pointer; }
+.governance-card :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.governance-card a { color: var(--cyan); }
+.governance-card .governance-primary { color: var(--cyan); border-color: var(--cyan); }
+.governance-card button:disabled { opacity: .55; }
+.governance-card [role="alert"] { color: var(--red); }
+.governance-card dd { margin-inline-start: 0; color: var(--muted); }
+.governance-list { padding: 0; list-style: none; }
+.governance-list > li { border-top: 1px solid var(--line); padding: .85rem 0; }
