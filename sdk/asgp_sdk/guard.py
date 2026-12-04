@@ -90,9 +90,11 @@ APPROVAL_EXPIRED = "APPROVAL_EXPIRED"
 class ApprovalOutcome:
     """How the human approval of an escalated call ended (or that it is still pending)."""
 
-    status: Literal["approved", "pending", "denied", "unavailable"]
+    status: Literal["approved", "granted", "pending", "denied", "unavailable"]
     """``unavailable``: ASGP could not be asked (outage); the approval may still be granted, so a
-    caller may look again. It never lets the call run on its own."""
+    caller may look again. It never lets the call run on its own. ``granted``: a human approved,
+    but the approval is not consumed yet (``check_approval(..., consume=False)``); only
+    ``approved`` (granted and consumed) lets the call run."""
     reason_code: str | None = None
     """Why it was denied: ``APPROVAL_TIMEOUT``, ``APPROVAL_REJECTED``, ``APPROVAL_EXPIRED``,
     ``APPROVAL_CONSUMED``, ``APPROVAL_ACTION_MISMATCH`` or ``ASGP_UNAVAILABLE``."""
@@ -511,13 +513,18 @@ class ToolGuard:
         """Block until a human resolves the approval. True only if approved and consumed."""
         return self.resolve_approval(decision).approved
 
-    def check_approval(self, decision: GuardDecision) -> ApprovalOutcome:
+    def check_approval(self, decision: GuardDecision, *, consume: bool = True) -> ApprovalOutcome:
         """One non-blocking look at the approval; consumes it if approved.
 
         A lookup that failed because ASGP could not be reached returns ``unavailable``: the
         approval may still be granted, so the caller may look again (within its own limits).
         A refused lookup, a failed consumption or a binding mismatch is a final ``denied``: an
         approval is never consumed twice and never for another action.
+
+        With ``consume=False`` a granted approval is only reported (``granted``, which is not
+        ``approved``); call ``consume_approval`` when the call is about to run. A caller that
+        may give up between the two (the MCP gateway, when its client cancels) then leaves the
+        approval unused.
         """
         getter = getattr(self.verifier, "get_approval", None)
         consumer = getattr(self.verifier, "consume_approval", None)
@@ -541,6 +548,15 @@ class ToolGuard:
             return ApprovalOutcome("pending")
         if approval.status is not ApprovalState.APPROVED:
             return self.approval_denied(f"APPROVAL_{approval.status.value.upper()}")
+        if not consume:
+            return ApprovalOutcome("granted")
+        return self.consume_approval(decision)
+
+    def consume_approval(self, decision: GuardDecision) -> ApprovalOutcome:
+        """Use up a granted approval for this exact action: ``approved``, or a final ``denied``."""
+        consumer = getattr(self.verifier, "consume_approval", None)
+        if decision.approval_id is None or consumer is None:
+            return self.approval_denied("ASGP_UNAVAILABLE")
         try:
             consumer(decision.approval_id, decision.action_id)
         except Exception:
@@ -554,7 +570,7 @@ class ToolGuard:
         may still be granted). Use ``check_approval`` for the reason.
         """
         outcome = self.check_approval(decision)
-        if outcome.status == "unavailable":
+        if outcome.status in ("unavailable", "granted"):  # "granted" cannot occur here
             return "pending"
         return "rejected" if outcome.status == "denied" else outcome.status
 

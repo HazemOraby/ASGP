@@ -173,6 +173,20 @@ The SDK adapters that wait (raw loop, LangChain `approval_mode="wait"`, Claude A
 - **Cursor** (from a [Cursor forum thread](https://forum.cursor.com/t/agent-acp-mcp-tools-call-times-out-at-60s-with-no-way-to-configure-it/163925); not tested by us): Cursor staff confirmed that the `agent` CLI / ACP path stops `tools/call` after a fixed 60 s, and progress notifications do not extend it. Use `"approval_timeout_seconds": 45` there. The same reply gives the IDE about 60 minutes, so the default 120 s fits the IDE.
 - **Claude Desktop** (not tested by us): a [user report](https://github.com/anthropics/claude-code/issues/63379), now closed, said Desktop cancelled stdio tool calls at about 60 s. Until this host is tested (ASGP-34), use `"approval_timeout_seconds": 45` with it.
 
+### Progress and cancellation
+
+- **Upstream progress.** When the client sends a `progressToken` with a call, progress that the upstream tool reports for an allowed call is relayed to the client, so a host whose timeout is reset by progress does not give up on a slow tool. Only the numbers are relayed. The upstream's message text is untrusted, so the gateway replaces it with its own (`Upstream tool <name> is running`). After an approval wait, the upstream's values count on from where the wait's progress stopped, because MCP requires every value to be larger than the last.
+- **Client cancellation** (`notifications/cancelled`, or a dropped Streamable-HTTP request):
+
+  | When the client cancels | What happens |
+  |---|---|
+  | during verification | the call is never sent upstream |
+  | while waiting for a human approval | polling stops; the approval is not consumed, and the call is never sent upstream, even if the human approves later |
+  | just as the approval is being consumed | the call is never sent upstream; the approval may already be used up |
+  | during the upstream call | the gateway cancels the upstream request too; the tool may already have taken effect |
+
+  Each case is logged as a warning that names the tool or the approval. Tested over stdio and Streamable-HTTP.
+
 ### Measuring the gateway's overhead
 
 With `--log-level INFO` the gateway logs one line per tool call: how long the governance step held it, split into the ASGP round trip, the backend pipeline and (for ESCALATE) the approval wait, for example `Governance for read_email: ALLOW in 9.8 ms (ASGP round trip 9.1 ms, backend pipeline 5.0 ms)`. `python -m demo.bench_overhead` measures the same tool directly against the upstream and through the gateway and writes `evaluation/latest/OVERHEAD.md` (median, P95, P99, with the machine it ran on).

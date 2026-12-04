@@ -17,12 +17,19 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
   again, `resolve_asgp_approvals` leaves the item pending, and `ToolGuard.check_approval`
   returns status `unavailable`. `ASGPClient.wait_for_approval` tolerates
   `max_unavailable_polls` (default 5) failed lookups in a row.
+- `ToolGuard.check_approval(..., consume=False)` reports a granted approval as `granted`
+  without using it up, and `ToolGuard.consume_approval` uses it up.
 
 ### asgp-gateway
 
 - The approval wait survives brief ASGP outages: up to `asgp.approval_max_unavailable_polls`
   (default 5) failed checks in a row, reported in the progress message, before it ends with
   `ASGP_UNAVAILABLE`.
+- Progress that the upstream reports for an allowed call is relayed to the client (numbers only,
+  with the gateway's own message), continuing from the approval wait's progress.
+- A cancelled call (`notifications/cancelled`) stops the approval wait without consuming the
+  approval and is never sent upstream afterwards; a cancel during the upstream call cancels the
+  upstream request. Every case is logged.
 - Sampling, elicitation and roots requests from an upstream are refused by design, as their own
   requests and inside `InputRequiredResult`. The gateway offers none of these capabilities and
   refuses to connect if it would. Upstream log messages go to the gateway log, never to the

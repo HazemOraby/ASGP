@@ -26,7 +26,7 @@ from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.streamable_http import streamable_http_client
 
 from asgp_gateway.config import UpstreamServer
-from asgp_gateway.gateway import UpstreamUnavailable
+from asgp_gateway.gateway import ReportProgress, UpstreamUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -207,7 +207,11 @@ class ManagedUpstream:
         return self._tools
 
     async def call_tool(
-        self, name: str, arguments: dict[str, Any] | None = None
+        self,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        progress_callback: ReportProgress | None = None,
     ) -> types.CallToolResult:
         if self._client is None:
             await self._recover(None)
@@ -218,7 +222,10 @@ class ManagedUpstream:
         try:
             return await asyncio.wait_for(
                 client.call_tool(
-                    name, arguments, read_timeout_seconds=self.config.call_timeout_seconds
+                    name,
+                    arguments,
+                    read_timeout_seconds=self.config.call_timeout_seconds,
+                    progress_callback=progress_callback,
                 ),
                 timeout=self.config.call_timeout_seconds,
             )
