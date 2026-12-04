@@ -22,6 +22,8 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
   version is outside the supported range (`>=0.1.0, <1.0.0`).
 - `ASGPClient.list_tool_names()` and `ASGPClient.register_tool()` read and write the tool
   registry with the client's retries and error types.
+- `ToolGuard.check_approval(..., consume=False)` reports a granted approval as `granted`
+  without using it up, and `ToolGuard.consume_approval` uses it up.
 
 ### asgp-gateway
 
@@ -33,6 +35,15 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 - The approval wait survives brief ASGP outages: up to `asgp.approval_max_unavailable_polls`
   (default 5) failed checks in a row, reported in the progress message, before it ends with
   `ASGP_UNAVAILABLE`.
+- Progress that the upstream reports for an allowed call is relayed to the client (numbers only,
+  with the gateway's own message), continuing from the approval wait's progress.
+- A cancelled call (`notifications/cancelled`) stops the approval wait without consuming the
+  approval and is never sent upstream afterwards; a cancel during the upstream call cancels the
+  upstream request. Every case is logged.
+- Sampling, elicitation and roots requests from an upstream are refused by design, as their own
+  requests and inside `InputRequiredResult`. The gateway offers none of these capabilities and
+  refuses to connect if it would. Upstream log messages go to the gateway log, never to the
+  model.
 
 ## [0.1.0] - not yet released
 

@@ -111,6 +111,8 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 - With `scan_results` (default on), text results pass through content ingress; quarantined output is replaced and non-text output is withheld.
 - `structuredContent` is scanned too: every object key and string value is extracted (document order, joined so a payload split across fields is still seen) and scanned in overlapping 100,000-character chunks. Clean structured output and the tool's `outputSchema` pass through unchanged. If any part is quarantined, a text block of the same result is quarantined, the scanner fails, or the output is past the bounds (depth 32, 10,000 strings, 1,000,000 characters) or not plain JSON, `structuredContent` is withheld, `[ASGP quarantined this structured tool output]` is appended and the result is marked `isError`, so clients do not expect output matching the schema.
 - Upstream exceptions become `isError` results and never leak stack traces.
+- **Requests from an upstream back to the client are refused.** Sampling (asking the host's LLM), elicitation (asking the user) and roots (asking which folders the client exposes) would let an upstream reach the model or the user without going through ASGP, and a sampling answer is untrusted content. The gateway offers none of these capabilities to an upstream, and refuses each request with `INVALID_REQUEST`, whether it comes as its own request (protocol 2025-11-25 and older) or inside an `InputRequiredResult` (2026-07-28). A tool call that needs one fails closed and is logged (`Upstream <name> asked for sampling during <tool>; refused`). Passing any of these through would need its own design.
+- Upstream log messages go to the gateway log (`asgp_gateway.upstream`, from level `info`, truncated to 2,000 characters), never to the model.
 - Transport: `stdio` (default) or `streamable-http` (`asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp`).
 - For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.
 - All MCP clients of one gateway process share its single ASGP session, intent token and block counter, so repeated blocks from any client end the run for all of them. Run one gateway per governed agent session; per-client sessions are future work.
@@ -171,6 +173,20 @@ The SDK adapters that wait (raw loop, LangChain `approval_mode="wait"`, Claude A
 - **Claude Code** (documented in [Claude Code MCP docs](https://code.claude.com/docs/en/mcp)): `MCP_TOOL_TIMEOUT` (milliseconds, default about 28 hours), or a per-server `"timeout"` in `.mcp.json`, is a hard limit that progress notifications do not extend. A separate idle timeout (`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, default 5 minutes for HTTP servers and 30 minutes for stdio) aborts a call that sends no response and no progress. The gateway's progress notifications every 2 s keep that idle timer from firing. The default 120 s works. If you raise it, set the server's `"timeout"` above it.
 - **Cursor** (from a [Cursor forum thread](https://forum.cursor.com/t/agent-acp-mcp-tools-call-times-out-at-60s-with-no-way-to-configure-it/163925); not tested by us): Cursor staff confirmed that the `agent` CLI / ACP path stops `tools/call` after a fixed 60 s, and progress notifications do not extend it. Use `"approval_timeout_seconds": 45` there. The same reply gives the IDE about 60 minutes, so the default 120 s fits the IDE.
 - **Claude Desktop** (not tested by us): a [user report](https://github.com/anthropics/claude-code/issues/63379), now closed, said Desktop cancelled stdio tool calls at about 60 s. Until this host is tested (ASGP-34), use `"approval_timeout_seconds": 45` with it.
+
+### Progress and cancellation
+
+- **Upstream progress.** When the client sends a `progressToken` with a call, progress that the upstream tool reports for an allowed call is relayed to the client, so a host whose timeout is reset by progress does not give up on a slow tool. Only the numbers are relayed. The upstream's message text is untrusted, so the gateway replaces it with its own (`Upstream tool <name> is running`). After an approval wait, the upstream's values count on from where the wait's progress stopped, because MCP requires every value to be larger than the last.
+- **Client cancellation** (`notifications/cancelled`, or a dropped Streamable-HTTP request):
+
+  | When the client cancels | What happens |
+  |---|---|
+  | during verification | the call is never sent upstream |
+  | while waiting for a human approval | polling stops; the approval is not consumed, and the call is never sent upstream, even if the human approves later |
+  | just as the approval is being consumed | the call is never sent upstream; the approval may already be used up |
+  | during the upstream call | the gateway cancels the upstream request too; the tool may already have taken effect |
+
+  Each case is logged as a warning that names the tool or the approval. Tested over stdio and Streamable-HTTP.
 
 ### Measuring the gateway's overhead
 
