@@ -188,16 +188,20 @@ def test_config_defaults_and_registry_lookup_uses_the_agent_key(
 
     with gateway(tmp_path) as client:
         _register(client, {"name": "read_email", "category": "read"})
-        seen: dict[str, Any] = {}
+        seen: list[str | None] = []
+        original = client.request
 
-        def fake_get(url, headers, timeout):
-            seen["headers"] = headers
-            return client.get(url.replace("http://asgp.test", ""), headers=headers)
+        def recording(method, url, **kwargs):
+            seen.append(kwargs.get("headers", {}).get("X-ASGP-Key"))
+            return original(method, url, **kwargs)
 
-        monkeypatch.setattr(httpx, "get", fake_get)
+        monkeypatch.setattr(client, "request", recording)
         monkeypatch.setenv("ASGP_AGENT_KEY", AGENT)
-        assert cli.registered_tool_names(config) == ["read_email"]
-    assert seen["headers"] == {"X-ASGP-Key": AGENT}
+        monkeypatch.setenv("ASGP_SESSION_ID", "00000000-0000-0000-0000-000000000004")
+        agent = cli.build_client(config, config.asgp.agent_key_env, "agent")
+        agent._http = client  # the in-process backend
+        assert cli.registered_tool_names(agent) == ["read_email"]
+    assert seen == [AGENT]
 
 
 def test_older_protocol_clients_get_the_notification_in_session(tmp_path: Path) -> None:

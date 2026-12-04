@@ -1,4 +1,4 @@
-from asgp_sdk.client import ASGPClient, ContentGuard, Verifier
+from asgp_sdk.client import ASGPClient, BackendInfo, ContentGuard, Verifier
 from asgp_sdk.contracts import (
     ActionRequest,
     ApprovalResult,
@@ -14,6 +14,7 @@ from asgp_sdk.coverage import CoverageReport
 from asgp_sdk.exceptions import (
     ActionBlocked,
     ApprovalRequired,
+    BackendIncompatible,
     ContentQuarantined,
     IntentTokenUnavailable,
     RateLimited,
@@ -27,12 +28,14 @@ from asgp_sdk.tools import guard_content, protect_tool
 
 __all__ = [
     "ASGPClient",
+    "BackendInfo",
     "ActionSigner",
     "ActionBlocked",
     "ActionRequest",
     "ApprovalResult",
     "ApprovalState",
     "ApprovalRequired",
+    "BackendIncompatible",
     "ContentDisposition",
     "ContentGuard",
     "ContentIngressRequest",
