@@ -369,7 +369,7 @@ def test_config_passes_retry_and_outage_limits_to_the_guard(monkeypatch) -> None
     guard = build_guard(config)
     assert guard.max_unavailable == 4
     assert guard.verifier.max_retries == 1 and guard.verifier.max_retry_after_seconds == 3
-    guard.verifier.close()
+    anyio.run(guard.verifier.aclose)
     defaults = GatewayConfig.model_validate({"upstreams": [{"name": "m", "url": "http://u"}]})
     assert defaults.asgp.max_unavailable == 10 and defaults.asgp.max_retries == 2
     assert defaults.asgp.approval_max_unavailable_polls == 5

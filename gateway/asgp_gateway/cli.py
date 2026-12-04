@@ -17,7 +17,7 @@ from typing import Any
 import anyio
 import httpx
 import uvicorn
-from asgp_sdk.client import ASGPClient
+from asgp_sdk.client import AsyncASGPClient
 from asgp_sdk.exceptions import IntentTokenUnavailable
 from asgp_sdk.guard import ToolGuard
 from asgp_sdk.tokens import IntentTokenFile, IntentTokenSource
@@ -69,7 +69,7 @@ def build_guard(config: GatewayConfig) -> ToolGuard:
     agent_key = os.getenv(config.asgp.agent_key_env)
     if not agent_key:
         raise SystemExit(f"Set {config.asgp.agent_key_env} to an ASGP agent API key")
-    client = ASGPClient(
+    client = AsyncASGPClient(  # async: a waiting call holds no thread and can be cancelled
         config.asgp.base_url,
         timeout_seconds=config.asgp.timeout_seconds,
         api_key=agent_key,
@@ -132,8 +132,8 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
 async def serve(config: GatewayConfig) -> None:
     guard = build_guard(config)
     async with AsyncExitStack() as stack:
-        if isinstance(guard.verifier, ASGPClient):
-            stack.callback(guard.verifier.close)
+        if isinstance(guard.verifier, AsyncASGPClient):
+            stack.push_async_callback(guard.verifier.aclose)
         upstreams: dict[str, ManagedUpstream] = {}
         for upstream in config.upstreams:
             managed = ManagedUpstream(upstream)

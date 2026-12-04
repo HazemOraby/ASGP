@@ -141,3 +141,21 @@ guard = ToolGuard(
 
 `python -m demo.bench_overhead` measures these on your machine, together with the latency the
 MCP gateway adds (`evaluation/latest/OVERHEAD.md`).
+
+## Async code: `AsyncASGPClient`
+
+`AsyncASGPClient` has the same methods, retries and errors as `ASGPClient`, on
+`httpx.AsyncClient`. `ToolGuard` has async counterparts of the calls the adapters use:
+`acheck`, `acheck_approval`, `aresolve_approval` and `ascan_result`. The sync API is unchanged.
+
+```python
+async with AsyncASGPClient("http://127.0.0.1:8000", api_key=agent_key) as client:
+    guard = ToolGuard(client, session_id=session_id, intent_token=token, content_guard=client)
+    decision = await guard.acheck("read_email", {"limit": 1})
+```
+
+The async adapters (LangChain `awrap_tool_call`, the Claude Agent SDK hooks, the OpenAI Agents
+guardrails) and the MCP gateway await the guard directly. With `AsyncASGPClient`, a tool call
+holds no thread, and **cancelling the agent's task stops an approval wait before it can consume
+the approval**. A sync client still works with the async adapters: its calls run in a worker
+thread, as before, but then a cancelled wait keeps going in that thread.
