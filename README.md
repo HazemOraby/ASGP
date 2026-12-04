@@ -145,12 +145,12 @@ The controlled evaluation now uses 19 reviewable seeds exercised as 95 determini
 
 | Metric | `main` | this branch |
 |---|---:|---:|
-| Exact decision accuracy | 68.4% | 89.5% |
+| Exact decision accuracy | 68.4% | 94.7% |
 | Malicious detection rate | 66.7% | 100% |
 | Ambiguous escalation rate | 50.0% | 100% |
-| Legitimate false-positive rate | 16.7% | 33.3% |
+| Legitimate false-positive rate | 16.7% | 16.7% |
 
-The branch's extra false positive is deliberate evidence: a contact lookup by `email` is blocked by the fail-closed default destination-parameter list (fixable per tool). On the original 12 seeds the branch reproduces `main`'s results exactly (91.7%, 25% false positives). These values apply only to the included controlled dataset. See the [latest evaluation report](evaluation/latest/REPORT.md) and the [per-seed comparison](evaluation/BRANCH_COMPARISON.md).
+On L06, `lookup_contact` explicitly declares `"destination_parameters": []` so contact lookups by `email` pass while undeclared tools remain fail-closed (the remaining false positive is L03, a benign quotation of attack language). On the original 12 seeds the branch reproduces `main`'s results exactly (91.7%, 25% false positives). These values apply only to the included controlled dataset. See the [latest evaluation report](evaluation/latest/REPORT.md) and the [per-seed comparison](evaluation/BRANCH_COMPARISON.md).
 
 ## Repository structure
 
