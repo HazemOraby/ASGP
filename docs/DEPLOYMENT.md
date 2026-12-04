@@ -54,6 +54,18 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allo
 
 The bundled `compose.yaml` publishes the backend directly on port 8000 with no proxy in front, so no change is needed there. Depending on the Docker networking mode, connections through a published port can appear to come from a Docker gateway address; if that happens, every host client shares one auth-failure limit, and the valid-key rule above still keeps legitimate callers working.
 
+## Shared rate limits across workers
+
+The default `ASGP_RATE_LIMIT_BACKEND=memory` keeps limits inside one process. Use it for a single worker. For multiple uvicorn workers, containers, or replicas, install the optional Redis dependency and point every backend instance at the same Redis server:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e '.\backend[redis]'
+$env:ASGP_RATE_LIMIT_BACKEND = "redis"
+$env:ASGP_RATE_LIMIT_REDIS_URL = "redis://redis.internal:6379/0"
+```
+
+Redis makes the sliding window atomic across workers and uses Redis server time, so host clock skew does not change a limit. If Redis is unavailable, protected requests fail closed with `503`; an already-rejected login still returns its original `401`. Keep Redis reachable only on a private network and monitor its availability.
+
 ## Verification
 
 ```powershell
