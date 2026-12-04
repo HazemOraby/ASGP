@@ -30,6 +30,10 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 - A cancelled call (`notifications/cancelled`) stops the approval wait without consuming the
   approval and is never sent upstream afterwards; a cancel during the upstream call cancels the
   upstream request. Every case is logged.
+- Sampling, elicitation and roots requests from an upstream are refused by design, as their own
+  requests and inside `InputRequiredResult`. The gateway offers none of these capabilities and
+  refuses to connect if it would. Upstream log messages go to the gateway log, never to the
+  model.
 
 ## [0.1.0] - not yet released
 

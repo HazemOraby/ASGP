@@ -17,6 +17,9 @@ dependencies = [
     "uvicorn[standard]>=0.34,<1",
 ]
 
+[project.optional-dependencies]
+redis = ["redis>=5,<8"]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["app*"]
