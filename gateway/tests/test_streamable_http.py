@@ -138,7 +138,8 @@ def test_streamable_http_streams_progress_while_waiting_for_approval(tmp_path: P
         guard = ToolGuard(
             InProcessClient(backend_client),
             session_id=setup_mail_session(backend_client),
-            approval_timeout_seconds=0.5,
+            # Long enough for several 0.05 s polls even on a slow CI runner (0.5 s gave 2).
+            approval_timeout_seconds=2.0,
         )
         progress: list[float] = []
 
