@@ -256,6 +256,15 @@ def test_cancelling_an_allowed_call_cancels_the_upstream_request(
 # --- the race between a cancel and the approval ---------------------------------------------
 
 
+def _returning(decision):
+    """An async stand-in for ``ToolGuard.acheck`` that returns ``decision``."""
+
+    async def acheck(*_args, **_kwargs):
+        return decision
+
+    return acheck
+
+
 def test_a_cancel_seen_when_the_approval_is_granted_leaves_it_unused(tmp_path: Path, caplog):
     """The client cancelled, but the task was not interrupted yet (or the server only signals
     cancellation): the granted approval is not consumed and the call is not sent upstream."""
@@ -265,7 +274,7 @@ def test_a_cancel_seen_when_the_approval_is_granted_leaves_it_unused(tmp_path: P
         guard = ToolGuard(api, session_id=setup_mail_session(client))
         pending = guard.check("send_email", {"to": "reviewer@example.test", "body": "hi"})
         resolve(client, pending.approval_id, "approved")
-        guard.check = lambda *_args, **_kwargs: pending  # the call that is being retried
+        guard.acheck = _returning(pending)  # the call that is being retried
 
         async def run():
             upstream = Upstream()
@@ -304,7 +313,7 @@ def test_a_cancel_while_the_approval_is_consumed_never_sends_the_call(tmp_path: 
         guard = ToolGuard(api, session_id=setup_mail_session(client))
         pending = guard.check("send_email", {"to": "reviewer@example.test", "body": "hi"})
         resolve(client, pending.approval_id, "approved")
-        guard.check = lambda *_args, **_kwargs: pending
+        guard.acheck = _returning(pending)
 
         async def run():
             upstream = Upstream()

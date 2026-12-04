@@ -371,14 +371,12 @@ class ASGPGateway:
         consuming = False
         try:
             while True:
-                outcome = await asyncio.to_thread(
-                    self.guard.check_approval, decision, consume=False
-                )
+                outcome = await self.guard.acheck_approval(decision, consume=False)
                 if outcome.status == "granted":
                     if cancelled is not None and cancelled():
                         raise ClientCancelled
                     consuming = True
-                    outcome = await asyncio.to_thread(self.guard.consume_approval, decision)
+                    outcome = await self.guard.aconsume_approval(decision)
                     consuming = False
                 if outcome.status == "unavailable":
                     failed_checks += 1
@@ -454,7 +452,7 @@ class ASGPGateway:
             # it is unregistered. Nothing here can let a call skip verification.
             started = time.perf_counter()
             try:
-                decision = await asyncio.to_thread(self.guard.check, name, arguments or {})
+                decision = await self.guard.acheck(name, arguments or {})
             except RunTerminated as error:
                 return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
             approval: ApprovalOutcome | None = None
@@ -509,15 +507,15 @@ class ASGPGateway:
             return _error(f"Upstream tool error: {type(error).__name__}")
         if not self.scan_results:
             return result
-        return await asyncio.to_thread(self._scan, name, result)
+        return await self._scan(name, result)
 
-    def _scan(self, name: str, result: types.CallToolResult) -> types.CallToolResult:
+    async def _scan(self, name: str, result: types.CallToolResult) -> types.CallToolResult:
         source = f"mcp:{name}"
         content: list[Any] = []
         quarantined = False
         for block in result.content:
             if isinstance(block, types.TextContent):
-                scanned = self.guard.scan_result(block.text, source=source)
+                scanned = await self.guard.ascan_result(block.text, source=source)
                 # Clean ingress returns the scanned text unchanged; anything else is a notice.
                 quarantined = quarantined or scanned != block.text[:_SCAN_CHUNK_SIZE]
                 content.append(block.model_copy(update={"text": scanned}))
@@ -530,7 +528,7 @@ class ASGPGateway:
                 )
         update: dict[str, Any] = {"content": content}
         if result.structured_content is not None and (
-            quarantined or not self._structured_clean(result.structured_content, source)
+            quarantined or not await self._structured_clean(result.structured_content, source)
         ):
             # Fail closed: the agent never sees structured output that did not scan clean. The
             # result becomes an error so clients do not expect output matching the tool's schema.
@@ -538,7 +536,7 @@ class ASGPGateway:
             update.update(structured_content=None, is_error=True)
         return result.model_copy(update=update)
 
-    def _structured_clean(self, value: Any, source: str) -> bool:
+    async def _structured_clean(self, value: Any, source: str) -> bool:
         """True only if every key and string in ``value`` was scanned and found clean."""
         try:
             strings = _structured_strings(value)
@@ -548,7 +546,7 @@ class ASGPGateway:
             step = _SCAN_CHUNK_SIZE - _SCAN_OVERLAP
             for start in range(0, len(text), step):
                 chunk = text[start : start + _SCAN_CHUNK_SIZE]
-                if self.guard.scan_result(chunk, source=source) != chunk:
+                if await self.guard.ascan_result(chunk, source=source) != chunk:
                     return False
                 if start + _SCAN_CHUNK_SIZE >= len(text):
                     break

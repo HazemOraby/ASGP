@@ -1,4 +1,4 @@
-from asgp_sdk.client import ASGPClient, BackendInfo, ContentGuard, Verifier
+from asgp_sdk.client import ASGPClient, AsyncASGPClient, BackendInfo, ContentGuard, Verifier
 from asgp_sdk.contracts import (
     ActionRequest,
     ApprovalResult,
@@ -28,6 +28,7 @@ from asgp_sdk.tools import guard_content, protect_tool
 
 __all__ = [
     "ASGPClient",
+    "AsyncASGPClient",
     "BackendInfo",
     "ActionSigner",
     "ActionBlocked",

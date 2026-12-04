@@ -16,7 +16,7 @@ from typing import Any
 
 import anyio
 import uvicorn
-from asgp_sdk.client import ASGPClient
+from asgp_sdk.client import ASGPClient, AsyncASGPClient
 from asgp_sdk.exceptions import (
     BackendIncompatible,
     IntentTokenUnavailable,
@@ -106,9 +106,27 @@ def check_backend(client: ASGPClient) -> None:
     logger.info("ASGP backend %s at %s", info.version, info.base_url)
 
 
-def build_guard(config: GatewayConfig, client: ASGPClient | None = None) -> ToolGuard:
+def build_async_client(config: GatewayConfig) -> AsyncASGPClient:
+    """The agent's ``AsyncASGPClient`` for verification, approvals and scanning (ASGP-48).
+
+    Async, so a waiting call holds no thread and cancelling it stops an approval wait before
+    the approval is consumed. Exits before any request if the agent key is unset.
+    """
+    key = os.getenv(config.asgp.agent_key_env)
+    if not key:
+        raise SystemExit(f"Set {config.asgp.agent_key_env} to an ASGP agent API key")
+    return AsyncASGPClient(
+        config.asgp.base_url,
+        timeout_seconds=config.asgp.timeout_seconds,
+        api_key=key,
+        max_retries=config.asgp.max_retries,
+        max_retry_after_seconds=config.asgp.max_retry_after_seconds,
+    )
+
+
+def build_guard(config: GatewayConfig, client: AsyncASGPClient | None = None) -> ToolGuard:
     if client is None:
-        client = build_client(config, config.asgp.agent_key_env, "agent")
+        client = build_async_client(config)
     return ToolGuard(
         client,
         session_id=config.asgp.resolved_session_id(),
@@ -154,10 +172,12 @@ def register_tools(
 
 async def serve(config: GatewayConfig) -> None:
     agent = build_client(config, config.asgp.agent_key_env, "agent")
-    guard = build_guard(config, agent)
+    verifier = build_async_client(config)
+    guard = build_guard(config, verifier)
     check_backend(agent)  # before any upstream starts: never serve tools without ASGP
     async with AsyncExitStack() as stack:
         stack.callback(agent.close)
+        stack.push_async_callback(verifier.aclose)
         upstreams: dict[str, ManagedUpstream] = {}
         for upstream in config.upstreams:
             managed = ManagedUpstream(upstream)

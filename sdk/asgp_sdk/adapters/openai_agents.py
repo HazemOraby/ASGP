@@ -40,7 +40,6 @@ Tool guardrails apply to ``FunctionTool`` only (openai-agents >= 0.3.3). Hosted 
 MCP servers attached directly to the agent bypass them; route MCP through ``asgp-gateway``.
 """
 
-import asyncio
 import inspect
 import json
 import threading
@@ -135,9 +134,7 @@ def asgp_tool_input_guardrail(
                 output_info={"tool": tool_name, "reason_codes": ["INVALID_ARGUMENTS"]},
             )
         try:
-            decision: GuardDecision = await asyncio.to_thread(
-                guard.check, tool_name, arguments, call_id=call_id
-            )
+            decision: GuardDecision = await guard.acheck(tool_name, arguments, call_id=call_id)
         except RunTerminated as error:
             info = {"tool": tool_name, "reason_codes": [error.reason_code], "error": str(error)}
             if raise_on_terminate:
@@ -154,12 +151,12 @@ def asgp_tool_input_guardrail(
                 # consume it exactly once (already consumed by resolve_asgp_approvals, or now).
                 approved = _take_approved_call(guard, call_id)
                 if not approved:
-                    approval = await asyncio.to_thread(guard.check_approval, decision)
+                    approval = await guard.acheck_approval(decision)
                     approved = approval.approved
                     if approval.status in ("denied", "unavailable"):
                         message, reason_codes = approval.message, [str(approval.reason_code)]
             else:
-                approval = await asyncio.to_thread(guard.resolve_approval, decision)
+                approval = await guard.aresolve_approval(decision)
                 approved = approval.approved
                 if not approved:
                     message, reason_codes = approval.message, [str(approval.reason_code)]
@@ -203,7 +200,7 @@ def asgp_tool_output_guardrail(
         raw_output = data.output
         text = raw_output if isinstance(raw_output, str) else json.dumps(raw_output, default=str)
         try:
-            scanned = await asyncio.to_thread(guard.scan_result, text, source=f"tool:{tool_name}")
+            scanned = await guard.ascan_result(text, source=f"tool:{tool_name}")
         except ContentQuarantined as error:
             return ToolGuardrailFunctionOutput.reject_content(
                 f"{BLOCK_PREFIX}: {error.code}",
@@ -229,8 +226,8 @@ def asgp_needs_approval(guard: ToolGuard, tool_name: str) -> NeedsApproval:
 
     async def needs_approval(_context: Any, arguments: dict[str, Any], call_id: str) -> bool:
         try:
-            decision = await asyncio.to_thread(
-                guard.check, tool_name, dict(arguments or {}), call_id=call_id or None
+            decision = await guard.acheck(
+                tool_name, dict(arguments or {}), call_id=call_id or None
             )
         except RunTerminated:
             return False
@@ -358,9 +355,7 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
             rejected.append(label)
             continue
         try:
-            decision = await asyncio.to_thread(
-                guard.check, item.tool_name, arguments, call_id=call_id
-            )
+            decision = await guard.acheck(item.tool_name, arguments, call_id=call_id)
         except RunTerminated as error:
             _reject(state, item, f"{BLOCK_PREFIX}: {error.reason_code}")
             rejected.append(label)
@@ -373,7 +368,7 @@ async def resolve_asgp_approvals(state: Any, guard: ToolGuard) -> ApprovalResolu
             _reject(state, item, decision.message)
             rejected.append(label)
             continue
-        outcome = await asyncio.to_thread(guard.check_approval, decision)
+        outcome = await guard.acheck_approval(decision)
         if outcome.approved:
             _remember(_APPROVED_CALLS, guard, call_id)
             state.approve(item)
