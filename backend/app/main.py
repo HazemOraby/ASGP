@@ -39,6 +39,7 @@ def create_app(
     database_url: str | None = None,
     initialize_schema: bool = False,
     approval_ttl_seconds: int = 300,
+    preapproval_ttl_seconds: int | None = None,
     ai_provider: AIProvider | None = None,
     auth_mode: AuthMode | None = None,
     api_keys: str | None = None,
@@ -78,6 +79,11 @@ def create_app(
         database_url or settings.database_url,
         initialize_schema=initialize_schema,
         approval_ttl_seconds=approval_ttl_seconds,
+        preapproval_ttl_seconds=(
+            settings.preapproval_ttl_seconds
+            if preapproval_ttl_seconds is None
+            else preapproval_ttl_seconds
+        ),
         ai_provider=ai_provider,
         max_blocks_per_session=max_blocks_per_session or settings.max_blocks_per_session,
         options=pipeline
@@ -134,7 +140,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT"],
+        allow_methods=["DELETE", "GET", "POST", "PUT"],
         allow_headers=["Content-Type", "Authorization", API_KEY_HEADER],
     )
     application.include_router(health_router, prefix=settings.api_prefix)

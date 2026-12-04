@@ -40,8 +40,11 @@ def test_flag_defaults_to_false_and_an_admin_can_set_and_clear_it(client: TestCl
     assert marked.json()["preapprovable"] is True
     listed = client.get(f"{API}/tools", headers=h(AGENT)).json()
     assert [tool["preapprovable"] for tool in listed] == [True]
-    # Registering again without the flag clears it: the safe value is the default.
-    cleared = register(client, name="post_update", category="external")
+    # Metadata refreshes preserve the admin's pre-approval setting when omitted.
+    preserved = register(client, name="post_update", category="external")
+    assert preserved.json()["preapprovable"] is True
+    # An explicit false still clears it.
+    cleared = register(client, name="post_update", category="external", preapprovable=False)
     assert cleared.json()["preapprovable"] is False
 
 
@@ -67,6 +70,16 @@ def test_payment_delete_admin_and_critical_tools_are_refused(client: TestClient,
 def test_a_refused_change_leaves_the_registered_tool_untouched(client: TestClient) -> None:
     assert register(client, name="post_update", category="external", preapprovable=True).is_success
     refused = register(client, name="post_update", category="payment", preapprovable=True)
+    assert refused.status_code == 422
+    [tool] = client.get(f"{API}/tools", headers=h(AGENT)).json()
+    assert (tool["category"], tool["preapprovable"]) == ("external", True)
+
+
+def test_re_registration_cannot_carry_preapprovable_into_a_forbidden_category(
+    client: TestClient,
+) -> None:
+    assert register(client, name="post_update", category="external", preapprovable=True).is_success
+    refused = register(client, name="post_update", category="payment")
     assert refused.status_code == 422
     [tool] = client.get(f"{API}/tools", headers=h(AGENT)).json()
     assert (tool["category"], tool["preapprovable"]) == ("external", True)
