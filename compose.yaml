@@ -24,7 +24,8 @@ services:
       ASGP_API_KEYS: ${ASGP_API_KEYS:-admin:ops:dev-admin-key-change-me,user:reviewer:dev-user-key-change-me,agent:demo-agent:dev-agent-key-change-me}
       ASGP_ALIGNMENT_PROVIDER: ${ASGP_ALIGNMENT_PROVIDER:-lexical}
       ASGP_JUDGE: ${ASGP_JUDGE:-none}
-      ASGP_OLLAMA_URL: ${ASGP_OLLAMA_URL:-http://ollama:11434}
+      # Inside Compose the model runs in the ollama service; .env.example's 127.0.0.1 URL is for native runs.
+      ASGP_OLLAMA_URL: http://ollama:11434
       ASGP_JUDGE_MODEL: ${ASGP_JUDGE_MODEL:-qwen2.5:3b}
     ports:
       - "8000:8000"
@@ -47,11 +48,13 @@ services:
     depends_on:
       - backend
     environment:
-      ASGP_DEMO_ADMIN_KEY: dev-admin-key-change-me
-      ASGP_DEMO_USER_KEY: dev-user-key-change-me
-      ASGP_DEMO_AGENT_KEY: dev-agent-key-change-me
+      # Must match ASGP_API_KEYS above; override all four together for shared environments.
+      ASGP_DEMO_ADMIN_KEY: ${ASGP_DEMO_ADMIN_KEY:-dev-admin-key-change-me}
+      ASGP_DEMO_USER_KEY: ${ASGP_DEMO_USER_KEY:-dev-user-key-change-me}
+      ASGP_DEMO_AGENT_KEY: ${ASGP_DEMO_AGENT_KEY:-dev-agent-key-change-me}
       ASGP_DEMO_BASE_URL: http://backend:8000
-      ASGP_OLLAMA_URL: ${ASGP_OLLAMA_URL:-http://ollama:11434}
+      ASGP_DEMO_LLM: ${ASGP_DEMO_LLM:-scripted}
+      ASGP_OLLAMA_URL: http://ollama:11434
       ASGP_DEMO_MODEL: ${ASGP_DEMO_MODEL:-qwen2.5:3b}
     # Design v4 demo (ASGP-15). ASGP_DEMO_LLM=ollama drives it with a local model from the
     # judge profile; the default scripted run needs no model. The older demo: demo.run_agent.
