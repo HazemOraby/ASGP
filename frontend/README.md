@@ -18,7 +18,7 @@ Start the ASGP backend on port 8000 and enter a human user API key in the sideba
 - `/events/<event-id>` opens an event's detail drawer.
 - `/approvals` and `/approvals/<approval-id>` show pending approvals; an Approve button stays disabled when the matching audit event, safe arguments and escalation reasons cannot be loaded.
 - `/intent-drafts` lists drafts owned by the current user. Review the proposed scope, edit the permissions, then confirm or reject. Confirmation creates a session and shows its intent token on request.
-- `/policies` lists global and personal policies. Create personal deny rules or pre-approvals with a registered eligible tool, destination pattern and expiry.
+- `/policies` lists global and personal policies. Create personal deny rules or pre-approvals with a registered eligible tool, destination pattern and expiry. Your own rules can be disabled, or deleted after a second click (ASGP-10); global rules are changed by an administrator through the API.
 - `/research` shows the locally generated evaluation report.
 
 Each view has an empty state and shows loading and API errors. Drafts and policies have their own refresh controls. Session and audit data refresh every 30 seconds and on tab return. The light and dark palettes follow the system preference. No remote font request is needed.

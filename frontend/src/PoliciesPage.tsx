@@ -53,12 +53,47 @@ export function PoliciesPage() {
         {policy.rules.length > 0 && <ul>{policy.rules.map((rule, index) =>
           <li key={index}><code>{rule.field}</code> {operators[rule.operator]} <code>{JSON.stringify(rule.value)}</code></li>,
         )}</ul>}
+        {policy.owner !== null && <PolicyActions policy={policy}
+          onChanged={updated => setPolicies(items => items.map(item => item.policy_id === updated.policy_id ? updated : item))}
+          onDeleted={() => setPolicies(items => items.filter(item => item.policy_id !== policy.policy_id))} />}
       </li>)}</ul>
     </section>
     {toolError && <p role="alert">Could not load registered tools: {toolError}</p>}
     <PolicyForm tools={tools} onCreated={policy => setPolicies(items => [
       policy, ...items.filter(item => item.policy_id !== policy.policy_id),
     ])} />
+  </div>
+}
+
+/** Disable or delete one of the caller's own rules (ASGP-10). Global rules are an admin's. */
+function PolicyActions({ policy, onChanged, onDeleted }: {
+  policy: Policy
+  onChanged: (policy: Policy) => void
+  onDeleted: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState('')
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try { await action() } catch (err) {
+      setError(err instanceof Error ? err.message : 'The change was not saved.')
+    } finally { setBusy(false) }
+  }
+  return <div className="governance-actions">
+    {policy.enabled && <button type="button" disabled={busy}
+      onClick={() => void run(async () => onChanged(await api.disablePolicy(policy.policy_id)))}>
+      Disable {policy.name}</button>}
+    {confirming
+      ? <>
+        <button type="button" disabled={busy}
+          onClick={() => void run(async () => { await api.deletePolicy(policy.policy_id); onDeleted() })}>
+          Confirm delete {policy.name}</button>
+        <button type="button" disabled={busy} onClick={() => setConfirming(false)}>Keep it</button>
+      </>
+      : <button type="button" disabled={busy} onClick={() => setConfirming(true)}>Delete {policy.name}</button>}
+    {error && <p role="alert">{error}</p>}
   </div>
 }
 

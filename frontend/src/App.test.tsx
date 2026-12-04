@@ -25,6 +25,7 @@ function mockApi(override?: Handler) {
     }
     calls.push(call)
     const answer = override?.(call) ?? defaultAnswer(call)
+    if (answer.status === 204) return new Response(null, { status: 204 })
     return new Response(JSON.stringify(answer.body), {
       status: answer.status,
       headers: { 'Content-Type': 'application/json' },
@@ -156,6 +157,38 @@ describe('dashboard governance pages', () => {
         name: 'APPROVE_EMAIL', effect: 'preapprove', tool_name: 'send_email', destination_pattern: '*@example.org',
         expires_at: new Date(localExpiry).toISOString(),
       } },
+    ])
+  })
+
+  it('disables and deletes only the caller\'s own rules, deleting after a second click', async () => {
+    const own = {
+      policy_id: 'own-1', owner: 'alice', name: 'MY_RULE', effect: 'deny',
+      tool_name: null, enabled: true, rules: [], expires_at: null, destination_pattern: null,
+    }
+    const globalRule = { ...own, policy_id: 'global', owner: null, name: 'GLOBAL_RULE' }
+    const calls = mockApi(call => {
+      if (call.path === '/policies') return { status: 200, body: [globalRule, own] }
+      if (call.path === '/tools') return { status: 200, body: [] }
+      if (call.path === '/policies/own-1/disable') return { status: 200, body: { ...own, enabled: false } }
+      if (call.path === '/policies/own-1' && call.method === 'DELETE') return { status: 204, body: null }
+    })
+    localStorage.setItem('asgp.apiKey', KEY)
+    window.history.pushState({}, '', '/policies')
+    render(<App />)
+    const user = userEvent.setup()
+    expect(await screen.findByText('MY_RULE')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Disable GLOBAL_RULE' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete GLOBAL_RULE' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Disable MY_RULE' }))
+    expect(await screen.findByText('Disabled')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Disable MY_RULE' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete MY_RULE' }))
+    expect(calls.some(call => call.method === 'DELETE')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Confirm delete MY_RULE' }))
+    await waitFor(() => expect(screen.queryByText('MY_RULE')).not.toBeInTheDocument())
+    expect(calls.filter(call => call.method !== 'GET' && call.path.startsWith('/policies/')).map(call => [call.method, call.path, call.key])).toEqual([
+      ['PUT', '/policies/own-1/disable', KEY],
+      ['DELETE', '/policies/own-1', KEY],
     ])
   })
 })

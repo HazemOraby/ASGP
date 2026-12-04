@@ -25,6 +25,7 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
     } catch { /* response was not JSON */ }
     throw new Error(message)
   }
+  if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
 
@@ -46,4 +47,6 @@ export const api={
   policies: () => request<Policy[]>('/policies'),
   tools: () => request<RegisteredTool[]>('/tools'),
   createPolicy: (input: PolicyInput) => request<Policy>('/policies?scope=own', { method: 'POST', body: JSON.stringify(input) }),
+  disablePolicy: (id: string) => request<Policy>(`/policies/${encodeURIComponent(id)}/disable`, { method: 'PUT' }),
+  deletePolicy: (id: string) => request<void>(`/policies/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }
