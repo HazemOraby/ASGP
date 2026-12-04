@@ -2,13 +2,17 @@
 
 import hashlib
 import json
+import logging
 import math
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from functools import partial
+from typing import Any, Protocol
+
+import anyio
 
 # Idle subjects are dropped every this many limiter operations, bounding memory.
 _SWEEP_INTERVAL = 1024
@@ -20,6 +24,20 @@ class RateLimitDecision:
     limit: int
     remaining: int
     retry_after_seconds: int
+
+
+class RateLimitStoreUnavailable(Exception):
+    """A shared limiter cannot be consulted; callers must fail closed."""
+
+
+class LimiterBackend(Protocol):
+    def peek(
+        self, bucket: str, subject: str, *, limit: int, window_seconds: int
+    ) -> RateLimitDecision: ...
+    def consume(
+        self, bucket: str, subject: str, *, limit: int, window_seconds: int
+    ) -> RateLimitDecision: ...
+    def record(self, bucket: str, subject: str, *, window_seconds: int) -> None: ...
 
 
 class RateLimiter:
@@ -104,6 +122,81 @@ class RateLimiter:
             entries.append(now)
 
 
+# Redis runs the entire sliding-window operation atomically on its server. Use a
+# counter for unique members even when two workers arrive in the same millisecond.
+_REDIS_WINDOW_SCRIPT = """
+local key, seq = KEYS[1], KEYS[2]
+local time = redis.call('TIME')
+local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
+local window = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
+local action = ARGV[3]
+redis.call('ZREMRANGEBYSCORE', key, '-inf', now - window)
+local used = redis.call('ZCARD', key)
+local allowed = (used < limit) and 1 or 0
+if action == 'record' or (action == 'consume' and allowed == 1) then
+  local id = redis.call('INCR', seq)
+  redis.call('ZADD', key, now, tostring(now) .. ':' .. tostring(id))
+  used = used + 1
+  redis.call('EXPIRE', key, math.ceil(window / 1000) + 1)
+  redis.call('EXPIRE', seq, math.ceil(window / 1000) + 1)
+end
+local first = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+local retry = 0
+if allowed == 0 and #first > 0 then
+  retry = math.max(1, math.ceil((tonumber(first[2]) + window - now) / 1000))
+end
+return {allowed, used, retry}
+"""
+
+
+class RedisRateLimiter:
+    """Shared sliding-window limiter. Redis time avoids skew between workers."""
+
+    def __init__(self, url: str) -> None:
+        try:
+            import redis
+        except ImportError as error:
+            raise RuntimeError("Install asgp-backend[redis] for Redis rate limiting") from error
+        self._client = redis.Redis.from_url(url, socket_connect_timeout=2, socket_timeout=2)
+
+    def _evaluate(
+        self, bucket: str, subject: str, *, limit: int, window_seconds: int, action: str
+    ) -> RateLimitDecision:
+        # Both script keys must share a Redis Cluster hash slot.
+        key = f"asgp:ratelimit:{{{subject_digest(bucket + ':' + subject)}}}"
+        try:
+            allowed, used, retry = self._client.eval(
+                _REDIS_WINDOW_SCRIPT,
+                2,
+                key,
+                f"{key}:seq",
+                window_seconds * 1000,
+                limit,
+                action,
+            )
+        except Exception as error:
+            raise RateLimitStoreUnavailable("rate limit store unavailable") from error
+        return RateLimitDecision(bool(allowed), limit, max(0, limit - used), retry)
+
+    def peek(
+        self, bucket: str, subject: str, *, limit: int, window_seconds: int
+    ) -> RateLimitDecision:
+        return self._evaluate(
+            bucket, subject, limit=limit, window_seconds=window_seconds, action="peek"
+        )
+
+    def consume(
+        self, bucket: str, subject: str, *, limit: int, window_seconds: int
+    ) -> RateLimitDecision:
+        return self._evaluate(
+            bucket, subject, limit=limit, window_seconds=window_seconds, action="consume"
+        )
+
+    def record(self, bucket: str, subject: str, *, window_seconds: int) -> None:
+        self._evaluate(bucket, subject, limit=2**31, window_seconds=window_seconds, action="record")
+
+
 def subject_digest(value: str) -> str:
     """Return a short non-reversible identifier for rate-limit bucketing."""
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
@@ -161,7 +254,7 @@ class RateLimitMiddleware:
         self,
         app: Any,
         *,
-        limiter: RateLimiter,
+        limiter: LimiterBackend,
         api_prefix: str,
         verify_limit: int,
         auth_limit: int,
@@ -184,6 +277,11 @@ class RateLimitMiddleware:
         except Exception:  # fail closed: an auth error never lifts the lockout
             return False
 
+    async def _limit_call(self, method: str, *args: Any, **kwargs: Any) -> Any:
+        """Keep synchronous in-memory and Redis clients off the ASGI event loop."""
+        operation = getattr(self.limiter, method)
+        return await anyio.to_thread.run_sync(partial(operation, *args, **kwargs))
+
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
@@ -196,7 +294,16 @@ class RateLimitMiddleware:
 
         client = scope.get("client")
         client_ip = client[0] if client else "unknown"
-        auth_check = self.limiter.peek(
+        try:
+            await self._check(scope, receive, send, client_ip, path)
+        except RateLimitStoreUnavailable:
+            await self._send_503(send)
+
+    async def _check(
+        self, scope: dict[str, Any], receive: Any, send: Any, client_ip: str, path: str
+    ) -> None:
+        auth_check = await self._limit_call(
+            "peek",
             "auth_fail",
             client_ip,
             limit=self.auth_limit,
@@ -210,7 +317,8 @@ class RateLimitMiddleware:
         verify_decision: RateLimitDecision | None = None
         if _is_rate_limited_action_path(path, self.api_prefix):
             subject = f"key:{subject_digest(presented)}" if presented else f"ip:{client_ip}"
-            verify_decision = self.limiter.consume(
+            verify_decision = await self._limit_call(
+                "consume",
                 "verify",
                 subject,
                 limit=self.verify_limit,
@@ -223,7 +331,16 @@ class RateLimitMiddleware:
         async def send_wrapper(message: dict[str, Any]) -> None:
             if message["type"] == "http.response.start":
                 if message.get("status") == 401:
-                    self.limiter.record("auth_fail", client_ip, window_seconds=self.window_seconds)
+                    try:
+                        await self._limit_call(
+                            "record", "auth_fail", client_ip, window_seconds=self.window_seconds
+                        )
+                    except RateLimitStoreUnavailable:
+                        # The application has already rejected this request. Preserve its 401
+                        # rather than replacing it with a broken response or second status line.
+                        logging.getLogger(__name__).warning(
+                            "Could not record failed authentication for rate limiting"
+                        )
                 if verify_decision is not None:
                     headers = list(message.get("headers", []))
                     headers.extend(_rate_limit_headers(verify_decision))
@@ -231,6 +348,21 @@ class RateLimitMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_wrapper)
+
+    @staticmethod
+    async def _send_503(send: Any) -> None:
+        body = b'{"detail":"Rate limit store unavailable"}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 503,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
 
     @staticmethod
     async def _send_429(send: Any, detail: str, decision: RateLimitDecision) -> None:

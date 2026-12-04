@@ -83,6 +83,27 @@ callback failures do not silently pass the result through.
 
 As with all adapters, only tools routed through this integration are protected.
 
+## Checking the backend before a run
+
+`ASGPClient.check_backend()` reads `/api/v1/health` (with the usual retries) and returns the
+backend's version. Call it at start-up to fail early with a clear message instead of on the
+first tool call:
+
+```python
+from asgp_sdk import ASGPClient, BackendIncompatible, VerificationUnavailable
+
+client = ASGPClient("http://127.0.0.1:8000", api_key=agent_key)
+try:
+    info = client.check_backend()  # BackendInfo(version="0.1.0", base_url=...)
+except BackendIncompatible as error:  # not ASGP, or a version this SDK does not support
+    raise SystemExit(str(error))
+except VerificationUnavailable:  # unreachable after the retries
+    raise SystemExit("ASGP is not running")
+```
+
+`list_tool_names()` and `register_tool(definition)` read and write the tool registry with the
+same retries and errors as the other calls (the gateway uses them).
+
 ## Checking for bypass and for a usable intent before a run
 
 An adapter protects only the calls that pass through it. Two advisory checks help you notice

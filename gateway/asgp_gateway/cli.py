@@ -15,10 +15,14 @@ from contextlib import AsyncExitStack
 from typing import Any
 
 import anyio
-import httpx
 import uvicorn
-from asgp_sdk.client import AsyncASGPClient
-from asgp_sdk.exceptions import IntentTokenUnavailable
+from asgp_sdk.client import ASGPClient, AsyncASGPClient
+from asgp_sdk.exceptions import (
+    BackendIncompatible,
+    IntentTokenUnavailable,
+    RequestRejected,
+    VerificationUnavailable,
+)
 from asgp_sdk.guard import ToolGuard
 from asgp_sdk.tokens import IntentTokenFile, IntentTokenSource
 from mcp import Client, StdioServerParameters
@@ -65,17 +69,64 @@ def resolve_intent_token_source(config: GatewayConfig) -> IntentTokenSource:
     return source
 
 
-def build_guard(config: GatewayConfig) -> ToolGuard:
-    agent_key = os.getenv(config.asgp.agent_key_env)
-    if not agent_key:
-        raise SystemExit(f"Set {config.asgp.agent_key_env} to an ASGP agent API key")
-    client = AsyncASGPClient(  # async: a waiting call holds no thread and can be cancelled
+def build_client(config: GatewayConfig, key_env: str, role: str) -> ASGPClient:
+    """An ``ASGPClient`` with the key in ``key_env``; exits before any request if it is unset."""
+    key = os.getenv(key_env)
+    if not key:
+        raise SystemExit(f"Set {key_env} to an ASGP {role} API key")
+    return ASGPClient(
         config.asgp.base_url,
         timeout_seconds=config.asgp.timeout_seconds,
-        api_key=agent_key,
+        api_key=key,
         max_retries=config.asgp.max_retries,
         max_retry_after_seconds=config.asgp.max_retry_after_seconds,
     )
+
+
+def check_backend(client: ASGPClient) -> None:
+    """Exit with one readable line unless ``client`` reaches a supported ASGP backend.
+
+    Called before any upstream is started, so a gateway that cannot be governed never serves
+    tools (fail closed).
+    """
+    try:
+        info = client.check_backend()
+    except BackendIncompatible as error:
+        raise SystemExit(f"asgp-gateway: {error}") from None
+    except RequestRejected as error:
+        raise SystemExit(
+            f"asgp-gateway: the ASGP backend at {client.base_url} refused the health check "
+            f"(HTTP {error.status_code})"
+        ) from None
+    except VerificationUnavailable:
+        raise SystemExit(
+            f"asgp-gateway: the ASGP backend at {client.base_url} is unreachable; start it "
+            "(or fix asgp.base_url) and try again"
+        ) from None
+    logger.info("ASGP backend %s at %s", info.version, info.base_url)
+
+
+def build_async_client(config: GatewayConfig) -> AsyncASGPClient:
+    """The agent's ``AsyncASGPClient`` for verification, approvals and scanning (ASGP-48).
+
+    Async, so a waiting call holds no thread and cancelling it stops an approval wait before
+    the approval is consumed. Exits before any request if the agent key is unset.
+    """
+    key = os.getenv(config.asgp.agent_key_env)
+    if not key:
+        raise SystemExit(f"Set {config.asgp.agent_key_env} to an ASGP agent API key")
+    return AsyncASGPClient(
+        config.asgp.base_url,
+        timeout_seconds=config.asgp.timeout_seconds,
+        api_key=key,
+        max_retries=config.asgp.max_retries,
+        max_retry_after_seconds=config.asgp.max_retry_after_seconds,
+    )
+
+
+def build_guard(config: GatewayConfig, client: AsyncASGPClient | None = None) -> ToolGuard:
+    if client is None:
+        client = build_async_client(config)
     return ToolGuard(
         client,
         session_id=config.asgp.resolved_session_id(),
@@ -87,22 +138,18 @@ def build_guard(config: GatewayConfig) -> ToolGuard:
     )
 
 
-def registered_tool_names(config: GatewayConfig) -> list[str]:
-    """Names of the tools registered in ASGP (``GET /api/v1/tools`` with the agent key)."""
-    response = httpx.get(
-        f"{config.asgp.base_url.rstrip('/')}/api/v1/tools",
-        headers={"X-ASGP-Key": os.getenv(config.asgp.agent_key_env) or ""},
-        timeout=config.asgp.timeout_seconds,
-    )
-    response.raise_for_status()
-    return [str(tool["name"]) for tool in response.json()]
+def registered_tool_names(client: ASGPClient) -> list[str]:
+    """Names of the tools registered in ASGP, read with the agent key (SDK retries apply)."""
+    return client.list_tool_names()
 
 
-def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
+def register_tools(
+    config: GatewayConfig, gateway: ASGPGateway, admin: ASGPClient | None = None
+) -> list[str]:
     """Register configured tools in ASGP (admin key). Unlisted tools stay unregistered → BLOCK."""
-    admin_key = os.getenv(config.asgp.admin_key_env)
-    if not admin_key:
-        raise SystemExit(f"register_tools needs {config.asgp.admin_key_env}")
+    if admin is None:
+        with build_client(config, config.asgp.admin_key_env, "admin") as owned:
+            return register_tools(config, gateway, owned)
     registered: list[str] = []
     for exposed, route in gateway.routes.items():
         policy = config.tools.get(exposed)
@@ -118,22 +165,19 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
             body["path_parameters"] = policy.path_parameters
         if policy.destination_parameters is not None:
             body["destination_parameters"] = policy.destination_parameters
-        response = httpx.post(
-            f"{config.asgp.base_url.rstrip('/')}/api/v1/tools/register",
-            json=body,
-            headers={"X-ASGP-Key": admin_key},
-            timeout=config.asgp.timeout_seconds,
-        )
-        response.raise_for_status()
+        admin.register_tool(body)
         registered.append(exposed)
     return registered
 
 
 async def serve(config: GatewayConfig) -> None:
-    guard = build_guard(config)
+    agent = build_client(config, config.asgp.agent_key_env, "agent")
+    verifier = build_async_client(config)
+    guard = build_guard(config, verifier)
+    check_backend(agent)  # before any upstream starts: never serve tools without ASGP
     async with AsyncExitStack() as stack:
-        if isinstance(guard.verifier, AsyncASGPClient):
-            stack.push_async_callback(guard.verifier.aclose)
+        stack.callback(agent.close)
+        stack.push_async_callback(verifier.aclose)
         upstreams: dict[str, ManagedUpstream] = {}
         for upstream in config.upstreams:
             managed = ManagedUpstream(upstream)
@@ -148,7 +192,7 @@ async def serve(config: GatewayConfig) -> None:
             upstreams,
             scan_results=config.scan_results,
             registered_tools=(
-                (lambda: registered_tool_names(config)) if config.expose == "registered" else None
+                (lambda: registered_tool_names(agent)) if config.expose == "registered" else None
             ),
             refresh_seconds=config.tools_refresh_seconds,
             approval_poll_seconds=config.asgp.approval_poll_seconds,
@@ -184,9 +228,10 @@ async def serve(config: GatewayConfig) -> None:
 
 async def register(config: GatewayConfig) -> list[str]:
     """Discover and register configured tools without creating an agent session."""
-    if not os.getenv(config.asgp.admin_key_env):
-        raise SystemExit(f"asgp-gateway register needs {config.asgp.admin_key_env}")
+    admin = build_client(config, config.asgp.admin_key_env, "admin")
     async with AsyncExitStack() as stack:
+        stack.callback(admin.close)
+        check_backend(admin)
         upstreams: dict[str, Any] = {}
         for upstream in config.upstreams:
             target: Any = upstream.url
@@ -199,7 +244,7 @@ async def register(config: GatewayConfig) -> list[str]:
             upstreams[upstream.name] = await stack.enter_async_context(Client(target))
         gateway = ASGPGateway(None, upstreams, scan_results=config.scan_results)
         await gateway.discover()
-        return register_tools(config, gateway)
+        return register_tools(config, gateway, admin)
 
 
 def main(argv: list[str] | None = None) -> None:

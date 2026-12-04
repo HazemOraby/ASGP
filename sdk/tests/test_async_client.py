@@ -316,7 +316,7 @@ def test_async_adapters_never_send_guard_calls_to_a_thread(tmp_path: Path, monke
             tool = types.Tool(name="read_email", input_schema={"type": "object"})
             return types.ListToolsResult(tools=[tool])
 
-        async def call_tool(self, name, arguments):
+        async def call_tool(self, name, arguments, **_):
             return types.CallToolResult(content=[types.TextContent(type="text", text="2 emails")])
 
     with gateway(tmp_path) as client:

@@ -14,6 +14,12 @@ tools and routes every ``tools/call`` through ASGP before forwarding:
   rejection is returned as ``APPROVAL_TIMEOUT`` / ``APPROVAL_REJECTED``, not as a policy block.
 - Unknown tools, gateway errors and upstream errors never fall through to execution.
 
+Progress the upstream reports for an allowed call is relayed to the client (numbers only; the
+upstream's message text is untrusted and is replaced by the gateway's own). When the client
+cancels a call (``notifications/cancelled``), a pending approval wait stops without consuming
+the approval, the upstream is never called afterwards, an upstream call in flight is cancelled
+upstream too, and the gateway logs what happened.
+
 With a ``registered_tools`` source (the CLI's default ``expose: "registered"``), ``tools/list``
 only advertises tools registered in ASGP, so the model is not offered tools that would always
 be blocked. The list is refreshed at most every ``refresh_seconds`` on ``tools/list`` and
@@ -91,7 +97,11 @@ class UpstreamClient:
     async def list_tools(self) -> types.ListToolsResult: ...  # pragma: no cover
 
     async def call_tool(
-        self, name: str, arguments: dict[str, Any] | None = None
+        self,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        progress_callback: "ReportProgress | None" = None,
     ) -> types.CallToolResult: ...  # pragma: no cover
 
 
@@ -107,6 +117,49 @@ RegisteredTools = Callable[[], Iterable[str]]
 
 ReportProgress = Callable[[float, float | None, str | None], Awaitable[None]]
 """Sends one MCP progress notification for the current request (a no-op without a token)."""
+
+CancelRequested = Callable[[], bool]
+"""True once the client has cancelled the current request."""
+
+
+class ClientCancelled(Exception):
+    """The client cancelled the call; nothing more is done for it."""
+
+
+class _ProgressRelay:
+    """The progress notifications of one client request, best effort.
+
+    MCP requires every value to be larger than the last, so the upstream's progress counts on
+    from where the approval wait stopped, and a value that would go backwards is dropped.
+    """
+
+    def __init__(self, report: ReportProgress | None) -> None:
+        self._report = report
+        self.last: float | None = None
+
+    async def send(self, progress: float, total: float | None, message: str) -> None:
+        if self._report is None or not math.isfinite(progress):
+            return
+        if self.last is not None and progress <= self.last:
+            return
+        self.last = progress
+        try:
+            await self._report(progress, total, message)
+        except Exception as error:  # best effort: never changes the decision
+            logger.debug("progress notification not sent: %s", error)
+
+    def upstream(self, tool: str) -> ReportProgress:
+        """A ``progress_callback`` for the upstream call of ``tool``."""
+        offset = self.last or 0.0
+        message = f"Upstream tool {tool} is running"
+
+        async def relay(progress: float, total: float | None, _message: str | None) -> None:
+            # The upstream's message is untrusted text: only its numbers are passed on.
+            if total is not None and not (math.isfinite(total) and total >= progress):
+                total = None
+            await self.send(offset + progress, None if total is None else offset + total, message)
+
+        return relay
 
 
 STRUCTURED_QUARANTINE_NOTICE = "[ASGP quarantined this structured tool output]"
@@ -282,7 +335,10 @@ class ASGPGateway:
         )
 
     async def wait_for_approval(
-        self, decision: GuardDecision, report_progress: ReportProgress | None = None
+        self,
+        decision: GuardDecision,
+        report_progress: ReportProgress | None = None,
+        cancelled: CancelRequested | None = None,
     ) -> ApprovalOutcome:
         """Poll ASGP until the human decides or ``guard.approval_timeout_seconds`` runs out.
 
@@ -291,7 +347,16 @@ class ASGPGateway:
         is unreachable does not end the wait: up to ``max_unavailable_polls`` such checks in a
         row are tolerated, then the wait ends with ``ASGP_UNAVAILABLE``. Fails closed: only an
         approval that is granted and consumed for this exact action lets the call through.
+
+        Each poll only looks the approval up. It is consumed once it is granted and the client
+        has not cancelled, so a cancelled wait leaves the approval unused. When the client gives
+        up, this raises ``ClientCancelled`` (or the task's cancellation) after logging it.
         """
+        relay = (
+            report_progress
+            if isinstance(report_progress, _ProgressRelay)
+            else _ProgressRelay(report_progress)
+        )
         timeout = self.guard.approval_timeout_seconds
         started = time.monotonic()
         measured_from = time.perf_counter()
@@ -302,75 +367,132 @@ class ASGPGateway:
             decision.approval_id,
             decision.action_id,
         )
-        last_progress = -1.0
         failed_checks = 0
-        while True:
-            outcome = await self.guard.acheck_approval(decision)
-            if outcome.status == "unavailable":
-                failed_checks += 1
-                logger.warning(
-                    "Approval %s: ASGP unreachable (%d of %d checks in a row)",
-                    decision.approval_id,
-                    failed_checks,
-                    self.max_unavailable_polls,
-                )
-                if failed_checks >= self.max_unavailable_polls:  # fail closed: ASGP_UNAVAILABLE
+        consuming = False
+        try:
+            while True:
+                outcome = await self.guard.acheck_approval(decision, consume=False)
+                if outcome.status == "granted":
+                    if cancelled is not None and cancelled():
+                        raise ClientCancelled
+                    consuming = True
+                    outcome = await self.guard.aconsume_approval(decision)
+                    consuming = False
+                if outcome.status == "unavailable":
+                    failed_checks += 1
+                    logger.warning(
+                        "Approval %s: ASGP unreachable (%d of %d checks in a row)",
+                        decision.approval_id,
+                        failed_checks,
+                        self.max_unavailable_polls,
+                    )
+                    if failed_checks >= self.max_unavailable_polls:  # fail closed
+                        return self.guard.record_approval(decision, outcome, measured_from)
+                elif outcome.status != "pending":
+                    logger.info(
+                        "Approval %s ended: %s",
+                        decision.approval_id,
+                        outcome.reason_code or "APPROVED",
+                    )
                     return self.guard.record_approval(decision, outcome, measured_from)
-            elif outcome.status != "pending":
-                logger.info(
-                    "Approval %s ended: %s", decision.approval_id, outcome.reason_code or "APPROVED"
-                )
-                return self.guard.record_approval(decision, outcome, measured_from)
-            else:
-                failed_checks = 0
-            elapsed = time.monotonic() - started
-            remaining = timeout - elapsed
-            if remaining <= 0:
-                logger.info("Approval %s timed out after %g s", decision.approval_id, timeout)
-                return self.guard.record_approval(
-                    decision, self.guard.approval_denied(APPROVAL_TIMEOUT), measured_from
-                )
-            if report_progress is not None:
+                else:
+                    failed_checks = 0
+                elapsed = time.monotonic() - started
+                remaining = timeout - elapsed
+                if remaining <= 0:
+                    logger.info("Approval %s timed out after %g s", decision.approval_id, timeout)
+                    return self.guard.record_approval(
+                        decision, self.guard.approval_denied(APPROVAL_TIMEOUT), measured_from
+                    )
                 # Progress must increase with every notification.
-                last_progress = max(round(elapsed, 1), last_progress + 0.1)
+                floor = relay.last if relay.last is not None else -1.0
                 note = " (ASGP is unreachable right now, still waiting)" if failed_checks else ""
-                message = (
+                await relay.send(
+                    max(round(elapsed, 1), floor + 0.1),
+                    timeout,
                     f"Waiting for human approval in the ASGP dashboard{note} "
-                    f"({math.ceil(remaining)} s left, approval {decision.approval_id})"
+                    f"({math.ceil(remaining)} s left, approval {decision.approval_id})",
                 )
-                try:
-                    await report_progress(last_progress, timeout, message)
-                except Exception as error:  # best effort: never changes the decision
-                    logger.debug("progress notification not sent: %s", error)
-            await asyncio.sleep(min(self.approval_poll_seconds, remaining))
+                await asyncio.sleep(min(self.approval_poll_seconds, remaining))
+        except (asyncio.CancelledError, ClientCancelled):
+            if consuming:
+                logger.warning(
+                    "Approval %s: the client cancelled while the approval was being consumed; "
+                    "it may be used up. The call was not sent upstream.",
+                    decision.approval_id,
+                )
+            else:
+                logger.warning(
+                    "Approval %s: the client cancelled the wait; the approval was not used and "
+                    "the call was not sent upstream.",
+                    decision.approval_id,
+                )
+            raise
 
     async def call_tool(
         self,
         name: str,
         arguments: dict[str, Any] | None,
         report_progress: ReportProgress | None = None,
+        cancelled: CancelRequested | None = None,
     ) -> types.CallToolResult:
+        """Verify the call, wait for a human approval if needed, forward it, scan the result.
+
+        ``report_progress`` sends progress to the client (the approval wait, then the upstream's
+        own progress). When the client cancels (the task is cancelled, or ``cancelled()``
+        turns true), nothing more is done for the call and it is never sent upstream later.
+        """
         route = self.routes.get(name)
         if route is None:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
-        # A tool hidden from tools/list still goes through ASGP below, which blocks it while it
-        # is unregistered. Nothing here can let a call skip verification.
-        started = time.perf_counter()
+        relay = _ProgressRelay(report_progress)
+        stage = "verification"
         try:
-            decision = await self.guard.acheck(name, arguments or {})
-        except RunTerminated as error:
-            return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
-        approval: ApprovalOutcome | None = None
-        if decision.outcome is DecisionOutcome.ESCALATE:
-            approval = await self.wait_for_approval(decision, report_progress)
-        _log_governance(name, decision, approval, started)
-        if approval is not None and not approval.approved:
-            return _error(approval.message)
-        if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
-            return _error(decision.message)
+            # A tool hidden from tools/list still goes through ASGP below, which blocks it while
+            # it is unregistered. Nothing here can let a call skip verification.
+            started = time.perf_counter()
+            try:
+                decision = await self.guard.acheck(name, arguments or {})
+            except RunTerminated as error:
+                return _error(f"{BLOCK_PREFIX}: {error.reason_code}")
+            approval: ApprovalOutcome | None = None
+            if decision.outcome is DecisionOutcome.ESCALATE:
+                stage = "approval"
+                approval = await self.wait_for_approval(decision, relay, cancelled)
+            _log_governance(name, decision, approval, started)
+            if approval is not None and not approval.approved:
+                return _error(approval.message)
+            if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
+                return _error(decision.message)
+            if cancelled is not None and cancelled():
+                stage = "before the upstream call"
+                raise ClientCancelled
+            stage = "upstream"
+            return await self._forward(route, name, arguments, relay)
+        except (asyncio.CancelledError, ClientCancelled) as error:
+            if stage == "upstream":
+                logger.warning(
+                    "Tool call %s cancelled by the client during the upstream call; the "
+                    "cancellation was passed to upstream %s (the call may have taken effect)",
+                    name,
+                    route.upstream,
+                )
+            elif stage != "approval":  # the approval wait logs its own cancellation
+                logger.warning(
+                    "Tool call %s cancelled by the client (%s); it was not sent upstream",
+                    name,
+                    stage,
+                )
+            if isinstance(error, ClientCancelled):
+                return _error("Cancelled by the client; the call was not sent upstream")
+            raise
+
+    async def _forward(
+        self, route: Route, name: str, arguments: dict[str, Any] | None, relay: _ProgressRelay
+    ) -> types.CallToolResult:
         try:
             result = await self.upstreams[route.upstream].call_tool(
-                route.original_name, arguments or {}
+                route.original_name, arguments or {}, progress_callback=relay.upstream(name)
             )
         except UpstreamUnavailable as error:
             await self.discover()  # publish the re-discovered catalog if reconnect succeeded
@@ -442,8 +564,12 @@ class ASGPGateway:
         ) -> types.CallToolResult:
             if await self.refresh_registered():
                 await _notify_tools_changed(ctx, self._events)
+            cancel_requested = getattr(ctx, "cancel_requested", None)
             return await self.call_tool(
-                params.name, params.arguments, report_progress=ctx.session.report_progress
+                params.name,
+                params.arguments,
+                report_progress=ctx.session.report_progress,
+                cancelled=cancel_requested.is_set if cancel_requested is not None else None,
             )
 
         extra: dict[str, Any] = {}

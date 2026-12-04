@@ -20,13 +20,18 @@ One ``httpx.Client`` is reused for all requests, so connections are kept alive. 
 ``AsyncASGPClient`` (ASGP-48) has the same methods, retries and errors on ``httpx.AsyncClient``.
 Async adapters and the MCP gateway use it so a tool call holds no thread, and cancelling the
 agent's task stops an approval wait before it can consume the approval.
+
+``check_backend()`` reads ``/health`` and refuses a server that is not an ASGP backend or whose
+version is outside ``SUPPORTED_BACKEND_VERSIONS``; the MCP gateway calls it before it starts.
 """
 
 import asyncio
 import math
 import random
+import re
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any, Protocol
@@ -46,6 +51,7 @@ from asgp_sdk.contracts import (
 from asgp_sdk.exceptions import (
     ActionBlocked,
     ApprovalTimeout,
+    BackendIncompatible,
     RateLimited,
     RequestRejected,
     VerificationUnavailable,
@@ -54,6 +60,25 @@ from asgp_sdk.signing import ActionSigner
 from asgp_sdk.tokens import IntentTokenSource, resolve_intent_token
 
 Body = dict[str, Any] | Callable[[], dict[str, Any]] | None
+
+SUPPORTED_BACKEND_VERSIONS = ((0, 1, 0), (1, 0, 0))
+"""Backend versions this SDK works with: at least the first, below the second."""
+
+
+@dataclass(frozen=True)
+class BackendInfo:
+    """What ``check_backend()`` found."""
+
+    version: str
+    base_url: str
+
+
+def _version_tuple(version: str) -> tuple[int, int, int] | None:
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:[-+.].*)?", version)
+    if match is None:
+        return None
+    major, minor, patch = (int(part) for part in match.groups())
+    return major, minor, patch
 
 
 class Verifier(Protocol):
@@ -242,7 +267,7 @@ class ASGPClient(_ClientPolicy):
                 step: httpx.Response | _Retry = self._after_transport_error(error, attempt, what)
             else:
                 step = self._after_response(response, attempt, what)
-            if isinstance(step, httpx.Response):
+            if not isinstance(step, _Retry):  # any response object, whatever httpx build
                 return step
             self._sleep(step.delay)
             attempt += 1
@@ -270,6 +295,45 @@ class ASGPClient(_ClientPolicy):
             return ContentIngressResult.model_validate(response.json())
         except (httpx.HTTPError, ValidationError, ValueError) as error:
             raise VerificationUnavailable("ASGP content ingress failed closed") from error
+
+    def check_backend(self) -> BackendInfo:
+        """Check that ``base_url`` is a reachable ASGP backend of a supported version.
+
+        Raises ``VerificationUnavailable`` (or ``RateLimited``) when it cannot be reached after
+        the usual retries, ``RequestRejected`` on a ``4xx``, and ``BackendIncompatible`` when
+        the answer is not ASGP's or the version is outside ``SUPPORTED_BACKEND_VERSIONS``.
+        """
+        response = self._send("GET", "/api/v1/health", "ASGP health check")
+        try:
+            body = response.json()
+        except ValueError as error:
+            raise BackendIncompatible(
+                f"{self.base_url} did not answer like an ASGP backend"
+            ) from error
+        if not isinstance(body, dict) or body.get("service") != "asgp-backend":
+            raise BackendIncompatible(f"{self.base_url} is not an ASGP backend")
+        version = str(body.get("version", ""))
+        parsed = _version_tuple(version)
+        low, high = SUPPORTED_BACKEND_VERSIONS
+        if parsed is None or not low <= parsed < high:
+            supported = f">={'.'.join(map(str, low))}, <{'.'.join(map(str, high))}"
+            raise BackendIncompatible(
+                f"ASGP backend version {version or '(none)'} at {self.base_url} is not supported "
+                f"(this SDK needs {supported})"
+            )
+        return BackendInfo(version=version, base_url=self.base_url)
+
+    def list_tool_names(self) -> list[str]:
+        """Names of the tools registered in ASGP (``GET /api/v1/tools``)."""
+        response = self._send("GET", "/api/v1/tools", "ASGP tool registry")
+        try:
+            return [str(tool["name"]) for tool in response.json()]
+        except (ValueError, TypeError, KeyError) as error:
+            raise VerificationUnavailable("ASGP tool registry answer was not readable") from error
+
+    def register_tool(self, definition: dict[str, Any]) -> None:
+        """Register (or replace) one tool definition. Needs an admin key."""
+        self._send("POST", "/api/v1/tools/register", "ASGP tool registration", body=definition)
 
     def get_approval(self, approval_id: UUID) -> ApprovalResult:
         try:
@@ -381,7 +445,7 @@ class AsyncASGPClient(_ClientPolicy):
                 step: httpx.Response | _Retry = self._after_transport_error(error, attempt, what)
             else:
                 step = self._after_response(response, attempt, what)
-            if isinstance(step, httpx.Response):
+            if not isinstance(step, _Retry):  # any response object, whatever httpx build
                 return step
             await self._sleep(step.delay)
             attempt += 1

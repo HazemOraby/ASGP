@@ -35,6 +35,8 @@ Branch `new-test-branch-with-newer-sdks-and-proxy` moves the MVP to the final hy
 - **Framework adapters**: LangChain/LangGraph middleware (interrupt/resume), raw API loop (OpenAI/Anthropic/Ollama formats), Claude Agent SDK callback + hooks (opt-in fail-closed result scanning), OpenAI Agents SDK tool guardrails (ESCALATE can block-and-wait or pause the run with `approval_mode="interrupt"` and resume after the human decides). See [`sdk/README.md`](sdk/README.md).
 - **MCP gateway** (`gateway/`): govern MCP tools for agents you don't own (Claude Desktop, Cursor) with a config change, over stdio or Streamable-HTTP.
 - **API rate limiting**: per-key limits on verify, intent drafts, approval consume and intent-token issuance, plus a per-IP limit on failed authentication that never blocks callers presenting a valid key (`ASGP_RATE_LIMIT_*` in `.env.example`).
+
+  For multiple backend workers, install `pip install -e './backend[redis]'`, set `ASGP_RATE_LIMIT_BACKEND=redis` and configure `ASGP_RATE_LIMIT_REDIS_URL` to a shared Redis instance. The default `memory` backend counts independently per process. Redis uses an atomic sliding window with Redis server time. If Redis is unreachable, rate-limited API requests receive `503 Rate limit store unavailable`; the limiter never silently permits them. The health endpoint is exempt.
 - **Traceability**: decisions record the intent version, deciding layer and actor; approvals record who resolved them.
 
 ## Why ASGP?
