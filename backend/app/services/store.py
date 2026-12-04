@@ -201,6 +201,19 @@ class DatabaseStore:
             db.commit()
             return self._to_draft(record)
 
+    def list_drafts(self, owner: str) -> list[IntentDraft]:
+        with self.database.session() as db:
+            records = db.scalars(
+                select(IntentDraftRecord)
+                .where(IntentDraftRecord.owner == owner)
+                .order_by(IntentDraftRecord.created_at.desc(), IntentDraftRecord.id)
+            ).all()
+            drafts = []
+            for record in records:
+                self._refresh_draft(record)
+                drafts.append(self._to_draft(record))
+            return drafts
+
     def resolve_draft(
         self,
         draft_id: UUID,

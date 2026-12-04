@@ -64,6 +64,102 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('dashboard governance pages', () => {
+  const draft = {
+    draft_id: 'demo-draft', intent: 'Review quarterly report', summary: 'Read report data',
+    status: 'pending', expires_at: '2030-01-01T00:00:00Z', session_id: null,
+    allowed_tools: ['read_file'], forbidden_tools: ['write_file'],
+    allowed_paths: ['/reports'], allowed_destinations: [], items: [],
+  }
+
+  it('submits edited permissions to the selected draft and clears the displayed token', async () => {
+    const calls = mockApi(call => {
+      if (call.path === '/intents/drafts') return { status: 200, body: [draft] }
+      if (call.path === '/intents/drafts/demo-draft/confirm') {
+        return { status: 201, body: { session, intent_token: { token: 'test-intent-token', expires_at: draft.expires_at } } }
+      }
+    })
+    localStorage.setItem('asgp.apiKey', KEY)
+    render(<App />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Intent Drafts' }))
+    const allowed = await screen.findByLabelText('Allowed paths')
+    await user.clear(allowed)
+    await user.type(allowed, '/reports/quarterly')
+    await user.click(screen.getByRole('button', { name: 'Confirm draft' }))
+    expect(await screen.findByText('Draft confirmed. Session created.')).toBeInTheDocument()
+    expect(calls).toContainEqual({
+      path: '/intents/drafts/demo-draft/confirm', method: 'POST', key: KEY,
+      body: { allowed_tools: ['read_file'], forbidden_tools: ['write_file'], allowed_paths: ['/reports/quarterly'], allowed_destinations: [] },
+    })
+    await user.click(screen.getByText('Show intent token'))
+    expect(screen.getByLabelText('Intent token')).toHaveValue('test-intent-token')
+    await user.click(screen.getByRole('button', { name: 'Hide and clear token' }))
+    expect(screen.queryByDisplayValue('test-intent-token')).not.toBeInTheDocument()
+    expect(Object.values(localStorage)).not.toContain('test-intent-token')
+  })
+
+  it('rejects a draft without sending edits', async () => {
+    const calls = mockApi(call => {
+      if (call.path === '/intents/drafts') return { status: 200, body: [draft] }
+      if (call.path === '/intents/drafts/demo-draft/reject') return { status: 200, body: { ...draft, status: 'rejected' } }
+    })
+    localStorage.setItem('asgp.apiKey', KEY)
+    window.history.pushState({}, '', '/intent-drafts')
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Reject draft' }))
+    expect(await screen.findByText('Draft rejected.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm draft' })).not.toBeInTheDocument()
+    expect(calls).toContainEqual({ path: '/intents/drafts/demo-draft/reject', method: 'POST', key: KEY, body: undefined })
+  })
+
+  it('lists global rules and submits a deny rule and a pre-approval with personal scope', async () => {
+    const globalRule = {
+      policy_id: 'global', owner: null, name: 'GLOBAL_RULE', effect: 'deny',
+      tool_name: null, enabled: true, rules: [], expires_at: null, destination_pattern: null,
+    }
+    const calls = mockApi(call => {
+      if (call.path === '/policies') return { status: 200, body: [globalRule] }
+      if (call.path === '/tools') return { status: 200, body: [
+        { name: 'send_email', preapprovable: true }, { name: 'delete_file', preapprovable: false },
+      ] }
+      if (call.path === '/policies?scope=own' && call.method === 'POST') {
+        const input = call.body as Record<string, unknown>
+        return { status: 201, body: { ...globalRule, ...input, policy_id: input.name, owner: 'alice' } }
+      }
+    })
+    localStorage.setItem('asgp.apiKey', KEY)
+    window.history.pushState({}, '', '/policies')
+    render(<App />)
+    const user = userEvent.setup()
+    expect(await screen.findByText('GLOBAL_RULE')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Rule name'), 'DENY_EXTERNAL')
+    await user.type(screen.getByLabelText('Field'), 'destination')
+    await user.type(screen.getByLabelText('Value'), '"external"')
+    await user.click(screen.getByRole('button', { name: 'Create deny policy' }))
+    expect(await screen.findByText('Created DENY_EXTERNAL.')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Rule type'), 'preapprove')
+    expect(screen.queryByRole('option', { name: 'delete_file' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Rule name'), 'APPROVE_EMAIL')
+    await user.selectOptions(screen.getByLabelText('Pre-approvable tool'), 'send_email')
+    await user.type(screen.getByLabelText('Destination pattern'), '*@example.org')
+    const expiry = new Date(Date.now() + 3600_000)
+    const localExpiry = new Date(+expiry - expiry.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    await user.type(screen.getByLabelText('Expires (local time)'), localExpiry)
+    await user.click(screen.getByRole('button', { name: 'Create pre-approval' }))
+    expect(await screen.findByText('Created APPROVE_EMAIL.')).toBeInTheDocument()
+    expect(calls.filter(call => call.method === 'POST' && call.path.startsWith('/policies'))).toEqual([
+      { path: '/policies?scope=own', method: 'POST', key: KEY, body: {
+        name: 'DENY_EXTERNAL', effect: 'deny', tool_name: null, rules: [{ field: 'destination', operator: 'equals', value: 'external' }],
+      } },
+      { path: '/policies?scope=own', method: 'POST', key: KEY, body: {
+        name: 'APPROVE_EMAIL', effect: 'preapprove', tool_name: 'send_email', destination_pattern: '*@example.org',
+        expires_at: new Date(localExpiry).toISOString(),
+      } },
+    ])
+  })
+})
+
 describe('API key and unauthorized answers', () => {
   it('shows the unauthorized answer and fails closed without a key', async () => {
     const calls = mockApi()
