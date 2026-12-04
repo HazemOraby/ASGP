@@ -41,6 +41,7 @@ from asgp_gateway.metadata import (
     load_pins,
     save_pins,
 )
+from asgp_gateway.oauth import JWTTokenVerifier
 from asgp_gateway.upstream import ManagedUpstream
 
 logger = logging.getLogger("asgp_gateway")
@@ -57,6 +58,24 @@ def resolve_http_bearer_token(config: GatewayConfig) -> str | None:
             f"set {config.bearer_token_env} or bind to 127.0.0.1"
         )
     return token
+
+
+def resolve_http_auth(config: GatewayConfig) -> dict[str, Any]:
+    """``build_http_app`` arguments for the configured client authentication (ASGP-23)."""
+    if config.client_auth == "static":
+        return {"bearer_token": resolve_http_bearer_token(config)}
+    assert config.oauth is not None  # the config requires it for "oauth"
+    if os.getenv(config.bearer_token_env):
+        raise SystemExit(
+            f'client_auth is "oauth": unset {config.bearer_token_env} '
+            "(clients authenticate one way at a time)"
+        )
+    return {
+        "token_verifier": JWTTokenVerifier(config.oauth),
+        "resource_url": config.oauth.resource_url,
+        "authorization_servers": config.oauth.advertised_servers,
+        "required_scopes": config.oauth.required_scopes,
+    }
 
 
 def resolve_intent_token_source(config: GatewayConfig) -> IntentTokenSource:
@@ -227,6 +246,10 @@ def register_tools(
 async def serve(config: GatewayConfig) -> None:
     if config.per_client_sessions and config.transport != "streamable-http":
         raise SystemExit("per_client_sessions needs transport 'streamable-http'")
+    if config.client_auth == "oauth" and config.transport != "streamable-http":
+        raise SystemExit("client_auth 'oauth' needs transport 'streamable-http'")
+    # Checked before anything starts: a misconfigured client authentication never serves.
+    http_auth = resolve_http_auth(config) if config.transport == "streamable-http" else {}
     agent = build_client(config, config.asgp.agent_key_env, "agent")
     verifier = build_async_client(config)
     client_guards: ClientGuards | None = None
@@ -270,10 +293,7 @@ async def serve(config: GatewayConfig) -> None:
         if config.expose == "registered":
             logger.info("Advertising %d registered tool(s)", len(gateway.visible_names()))
         if config.transport == "streamable-http":
-            app = gateway.build_http_app(
-                path=config.path,
-                bearer_token=resolve_http_bearer_token(config),
-            )
+            app = gateway.build_http_app(path=config.path, **http_auth)
             server_config = uvicorn.Config(
                 app,
                 host=config.host,

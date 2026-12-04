@@ -118,8 +118,49 @@ Remove the direct entry for the upstream server so the agent has no ungoverned p
 - **Requests from an upstream back to the client are refused.** Sampling (asking the host's LLM), elicitation (asking the user) and roots (asking which folders the client exposes) would let an upstream reach the model or the user without going through ASGP, and a sampling answer is untrusted content. The gateway offers none of these capabilities to an upstream, and refuses each request with `INVALID_REQUEST`, whether it comes as its own request (protocol 2025-11-25 and older) or inside an `InputRequiredResult` (2026-07-28). A tool call that needs one fails closed and is logged (`Upstream <name> asked for sampling during <tool>; refused`). Passing any of these through would need its own design.
 - Upstream log messages go to the gateway log (`asgp_gateway.upstream`, from level `info`, truncated to 2,000 characters), never to the model.
 - Transport: `stdio` (default) or `streamable-http` (`asgp-gateway --config gateway.json --transport streamable-http --host 127.0.0.1 --port 8090 --path /mcp`).
-- For Streamable-HTTP deployments reachable beyond a trusted local network, set `ASGP_GATEWAY_BEARER_TOKEN`; the gateway then requires that bearer token on every MCP request. The gateway refuses to bind to a non-loopback host without it.
+- Streamable-HTTP clients authenticate in one of two ways (`client_auth`); see [Client authentication](#client-authentication-streamable-http).
 - By default all MCP clients of one gateway process share its single ASGP session, intent token and block counter, so repeated blocks from any client end the run for all of them. Over Streamable-HTTP, `per_client_sessions` gives each client its own session (next section).
+
+### Client authentication (Streamable-HTTP)
+
+| `client_auth` | Clients send | Checked |
+|---|---|---|
+| `"static"` (default) | `Authorization: Bearer <ASGP_GATEWAY_BEARER_TOKEN>` | the one shared secret, when it is set. The gateway refuses to bind to a non-loopback host without it. |
+| `"oauth"` | `Authorization: Bearer <access token>` from your OAuth / OpenID Connect authorization server | a JWT access token checked locally on every request: signature against the server's published keys, issuer, audience (this gateway), expiry and required scopes |
+
+**Static token.** Every client shares one secret, so the gateway cannot tell clients apart, and access can't be expired or revoked for one client. Fine on a trusted network.
+
+**OAuth.** The gateway is an OAuth 2.1 resource server, as the MCP authorization specification describes. Tokens come from any authorization server that issues JWT access tokens (Keycloak, Microsoft Entra ID, Auth0, Okta …). The gateway never issues tokens. The design and its trade-offs are in [docs/design/GATEWAY_OAUTH.md](../docs/design/GATEWAY_OAUTH.md).
+
+```json
+{
+  "transport": "streamable-http",
+  "host": "0.0.0.0",
+  "client_auth": "oauth",
+  "oauth": {
+    "issuer": "https://auth.example.com/realms/asgp",
+    "jwks_url": "https://auth.example.com/realms/asgp/protocol/openid-connect/certs",
+    "resource_url": "https://gateway.example.com/mcp",
+    "required_scopes": ["mcp:tools"]
+  }
+}
+```
+
+- **Configure the token's audience.** `resource_url` is the gateway's public MCP URL. The authorization server must put it in the token's `aud` claim (the RFC 8707 `resource` parameter, or an audience mapper), so a token issued for another service is refused.
+- **Optional settings:**
+  - `algorithms` (default `RS256`, `ES256`; asymmetric only, never `none` or HMAC);
+  - `leeway_seconds` (30), the clock skew allowed;
+  - `jwks_cache_seconds` (300);
+  - `authorization_servers` (default `[issuer]`).
+  - `jwks_url` must be `https`, except on a loopback host.
+- **What clients get.** A missing, invalid, expired or wrong-audience token gets `401`, and a token without a required scope gets `403`. Both carry `WWW-Authenticate: Bearer … resource_metadata="…"`. That URL is the protected resource metadata (RFC 9728), served at `/.well-known/oauth-protected-resource<path>`; MCP clients use it to find the authorization server.
+- **Keys and expiry.**
+  - The keys are cached. A token signed with a new key makes the gateway fetch them again, at most every 30 s, so key rotation needs no restart.
+  - If the keys cannot be fetched, every token is refused (fail closed).
+  - Expiry is checked on every request.
+  - To cut off one client, revoke it at the authorization server and keep token lifetimes short. Ending the ASGP session stops it at once either way.
+- **A token is not an ASGP permission.** It only says who the client is. What the client may do is still decided by ASGP: through the gateway's agent key, and against the human-confirmed session (shared, or per client with `per_client_sessions`). Each MCP session is bound to the token's principal, so another user's token cannot take over that session.
+- **Choose one mode.** With `"oauth"`, leave `ASGP_GATEWAY_BEARER_TOKEN` unset: the gateway refuses to start with both. OAuth only applies to `streamable-http`; with stdio, the host that starts the process is the client.
 
 ### One gateway, several clients (`per_client_sessions`)
 
@@ -256,4 +297,4 @@ not credentials or response bodies.
 
 ## Tests
 
-`gateway/tests/test_gateway.py` runs real in-memory MCP servers against the real ASGP pipeline; `test_expose_registered.py` covers `expose` (registered-only listing, hidden tools still blocked, refresh and `tools/list_changed` on both protocol eras, an unreadable registry); `test_end_to_end_stdio.py` runs the CLI as a subprocess against an HTTP backend and a stdio upstream; `test_streamable_http.py` drives the Streamable-HTTP app with a real MCP client (bearer auth, ALLOW and BLOCK).
+`gateway/tests/test_gateway.py` runs real in-memory MCP servers against the real ASGP pipeline; `test_expose_registered.py` covers `expose` (registered-only listing, hidden tools still blocked, refresh and `tools/list_changed` on both protocol eras, an unreadable registry); `test_end_to_end_stdio.py` runs the CLI as a subprocess against an HTTP backend and a stdio upstream; `test_streamable_http.py` drives the Streamable-HTTP app with a real MCP client (bearer auth, ALLOW and BLOCK); `test_oauth.py` covers OAuth mode (valid, expired, not-yet-valid, wrong-audience, wrong-issuer, forged, `alg: none`, HMAC and garbage tokens; key rotation; unreachable keys; the 401/403 answers and metadata; a session reused by another principal; and a real MCP client end to end).
