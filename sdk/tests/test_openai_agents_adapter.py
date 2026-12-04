@@ -367,7 +367,7 @@ def test_output_guardrail_reports_quarantine_codes_from_a_raising_scanner() -> N
     from asgp_sdk.exceptions import ContentQuarantined
 
     class Raising(ToolGuard):
-        def scan_result(self, text: str, *, source: str) -> str:
+        async def ascan_result(self, text: str, *, source: str) -> str:
             raise ContentQuarantined(("PROMPT_INJECTION", "EXFILTRATION"))
 
     guardrail = asgp_tool_output_guardrail(Raising(object(), session_id=uuid4()))

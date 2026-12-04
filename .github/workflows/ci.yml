@@ -18,6 +18,13 @@ jobs:
   backend:
     name: Backend tests and lint (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    env:
+      ASGP_TEST_REDIS_URL: redis://127.0.0.1:6379/15
     strategy:
       fail-fast: false
       matrix:
@@ -34,7 +41,7 @@ jobs:
           cache-dependency-path: requirements-dev.txt
 
       - name: Install Python dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install -r requirements-dev.txt -e './backend[redis]'
 
       - name: Run Python tests
         run: python -m pytest -q backend/tests sdk/tests gateway/tests
@@ -82,7 +89,7 @@ jobs:
           cache-dependency-path: requirements-dev.txt
 
       - name: Install Python dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install -r requirements-dev.txt -e './backend[redis]'
 
       - name: Create the migration database
         run: PGPASSWORD=asgp psql -h localhost -U asgp -d asgp_test -c "CREATE DATABASE asgp_migrate"

@@ -32,7 +32,6 @@ advisory checks narrow that gap (ASGP-47); they reduce the risk, they don't remo
   session (``RunTerminated`` with an ``INTENT_TOKEN_*`` reason code).
 """
 
-import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any, Literal
 
@@ -100,19 +99,21 @@ class ASGPMiddleware(AgentMiddleware):
     async def awrap_tool_call(
         self, request: ToolCallRequest, handler: AsyncHandler
     ) -> ToolMessage | Command:
+        """The async path holds no thread (ASGP-48): the guard is awaited throughout."""
         call = request.tool_call
-        decision = await asyncio.to_thread(
-            self.guard.check, call["name"], call.get("args") or {}, call_id=call.get("id")
+        decision = await self.guard.acheck(
+            call["name"], call.get("args") or {}, call_id=call.get("id")
         )
         if decision.outcome is DecisionOutcome.ALLOW:
-            return await asyncio.to_thread(self._scan, await handler(request), call)
+            return await self._ascan(await handler(request), call)
         if decision.outcome is DecisionOutcome.ESCALATE:
             if self.approval_mode == "wait":
-                denied = await asyncio.to_thread(self._wait, decision)
+                approval = await self.guard.aresolve_approval(decision)
+                denied = None if approval.approved else approval.message
             else:
-                denied = self._pause(decision)
+                denied = await self._apause(decision)
             if denied is None:
-                return await asyncio.to_thread(self._scan, await handler(request), call)
+                return await self._ascan(await handler(request), call)
             return self._blocked(call, denied)
         return self._blocked(call, decision.message)
 
@@ -129,16 +130,7 @@ class ASGPMiddleware(AgentMiddleware):
             # On first execution this pauses the graph. When the graph is resumed, LangGraph
             # re-runs this function from the top: the guard's call-ID cache returns the same
             # decision and interrupt() returns the resume value instead of pausing again.
-            interrupt(
-                {
-                    "type": "asgp_approval",
-                    "approval_id": str(decision.approval_id),
-                    "action_id": str(decision.action_id),
-                    "tool": decision.tool_name,
-                    "reason_codes": list(decision.reason_codes),
-                    "message": "Approve or reject this action in ASGP, then resume the run.",
-                }
-            )
+            interrupt(self._interrupt_payload(decision))
             outcome = self.guard.check_approval(decision)
             if outcome.status in ("pending", "unavailable"):
                 # Resumed before a human decided, or ASGP could not be asked: pause again (the
@@ -148,6 +140,26 @@ class ASGPMiddleware(AgentMiddleware):
             # original escalation reason.
             return None if outcome.approved else outcome.message
 
+    async def _apause(self, decision: GuardDecision) -> str | None:
+        """``_pause`` for the async path: the approval check is awaited."""
+        while True:
+            interrupt(self._interrupt_payload(decision))
+            outcome = await self.guard.acheck_approval(decision)
+            if outcome.status in ("pending", "unavailable"):
+                continue
+            return None if outcome.approved else outcome.message
+
+    @staticmethod
+    def _interrupt_payload(decision: GuardDecision) -> dict[str, Any]:
+        return {
+            "type": "asgp_approval",
+            "approval_id": str(decision.approval_id),
+            "action_id": str(decision.action_id),
+            "tool": decision.tool_name,
+            "reason_codes": list(decision.reason_codes),
+            "message": "Approve or reject this action in ASGP, then resume the run.",
+        }
+
     def _scan(self, result: ToolMessage | Command, call: ToolCall) -> ToolMessage | Command:
         if not self.scan_results or not isinstance(result, ToolMessage):
             return result
@@ -156,6 +168,16 @@ class ASGPMiddleware(AgentMiddleware):
                 update={"content": "[ASGP withheld non-text tool output from scanning]"}
             )
         scanned = self.guard.scan_result(result.content, source=f"tool:{call['name']}")
+        return result.model_copy(update={"content": scanned})
+
+    async def _ascan(self, result: ToolMessage | Command, call: ToolCall) -> ToolMessage | Command:
+        if not self.scan_results or not isinstance(result, ToolMessage):
+            return result
+        if not isinstance(result.content, str):
+            return result.model_copy(
+                update={"content": "[ASGP withheld non-text tool output from scanning]"}
+            )
+        scanned = await self.guard.ascan_result(result.content, source=f"tool:{call['name']}")
         return result.model_copy(update={"content": scanned})
 
     @staticmethod
