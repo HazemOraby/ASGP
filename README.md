@@ -281,7 +281,7 @@ CI runs the tests on Python 3.11–3.13 and on PostgreSQL, type-checks the SDK a
 
 ## Security boundary
 
-ASGP is an integration-boundary control, not a sandbox. A valid signature proves who sent a request and that it wasn't changed, not that the action is safe. The injection and behavioral detectors are explainable prototype signals, and the audit chain is tamper-evident, not externally immutable. Read [LIMITATIONS.md](docs/LIMITATIONS.md) before making security claims about ASGP.
+ASGP is an integration-boundary control, not a sandbox. A valid signature proves who sent a request and that it wasn't changed, not that the action is safe. The injection and behavioral detectors are explainable prototype signals, and the audit chain is tamper-evident, not externally immutable. Read [LIMITATIONS.md](docs/LIMITATIONS.md) before making security claims about ASGP. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 

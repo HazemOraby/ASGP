@@ -1,0 +1,38 @@
+name: Bug report
+description: Something in ASGP does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Found a security vulnerability?** Do not open an issue. Report it privately from the Security tab (see SECURITY.md).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options: [Backend / pipeline, Python SDK or an adapter, MCP gateway, Dashboard, Docker / deployment, Docs]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands, configuration and the tool call or decision involved. Remove real keys and personal data.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "v0.1.0, or the commit SHA"
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "OS, Python version, Docker version, agent framework and version"

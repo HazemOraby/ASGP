@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement or a new integration.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you propose?
+  - type: textarea
+    id: security
+    attributes:
+      label: Security impact
+      description: Could this let a call through that is blocked or escalated today? ASGP must fail closed.
