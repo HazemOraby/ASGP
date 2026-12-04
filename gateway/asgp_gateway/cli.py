@@ -107,25 +107,17 @@ def registered_tool_names(config: GatewayConfig) -> list[str]:
     return [str(tool["name"]) for tool in response.json()]
 
 
-def scan_tool_metadata(
-    scanner: ToolGuard | ASGPClient, text: str
-) -> MetadataScanOutcome:
+def scan_tool_metadata(scanner: ASGPClient, text: str) -> MetadataScanOutcome:
     """Return a tri-state result so temporary scanner outages are never cached."""
     try:
-        if isinstance(scanner, ASGPClient):
-            return (
-                MetadataScanOutcome.QUARANTINED
-                if scanner.scan_content(text, source="mcp-tool-metadata").suspicious
-                else MetadataScanOutcome.CLEAN
-            )
-        scanned = scanner.scan_result(text, source="mcp-tool-metadata")
+        result = scanner.scan_content(text, source="mcp-tool-metadata")
     except Exception:
         return MetadataScanOutcome.UNAVAILABLE
-    if scanned.startswith("[ASGP withheld this tool output:"):
-        return MetadataScanOutcome.UNAVAILABLE
-    if scanned.startswith("[ASGP quarantined this tool output:"):
-        return MetadataScanOutcome.QUARANTINED
-    return MetadataScanOutcome.CLEAN
+    return (
+        MetadataScanOutcome.QUARANTINED
+        if result.suspicious
+        else MetadataScanOutcome.CLEAN
+    )
 
 
 def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
@@ -170,6 +162,9 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
 
 async def serve(config: GatewayConfig) -> None:
     guard = build_guard(config)
+    scanner = guard.verifier
+    if not isinstance(scanner, ASGPClient):
+        raise TypeError("Gateway metadata scanning requires the ASGP client")
     async with AsyncExitStack() as stack:
         if isinstance(guard.verifier, ASGPClient):
             stack.callback(guard.verifier.close)
@@ -190,7 +185,7 @@ async def serve(config: GatewayConfig) -> None:
                 (lambda: registered_tool_names(config)) if config.expose == "registered" else None
             ),
             refresh_seconds=config.tools_refresh_seconds,
-            metadata_scan=lambda text: scan_tool_metadata(guard, text),
+            metadata_scan=lambda text: scan_tool_metadata(scanner, text),
             lock_file=Path(config.tool_lock_file) if config.tool_lock_file else None,
             approval_poll_seconds=config.asgp.approval_poll_seconds,
             max_unavailable_polls=config.asgp.approval_max_unavailable_polls,

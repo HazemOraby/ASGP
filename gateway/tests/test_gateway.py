@@ -13,6 +13,7 @@ import pytest
 from asgp_gateway.cli import build_guard, register, register_tools
 from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway
+from asgp_gateway.metadata import MetadataScanOutcome
 from asgp_sdk import ASGPClient, ToolGuard
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
@@ -450,7 +451,9 @@ def test_register_without_agent_session(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("ASGP_SESSION_ID", raising=False)
     monkeypatch.delenv("ASGP_INTENT_TOKEN", raising=False)
     monkeypatch.setenv("ASGP_ADMIN_KEY", ADMIN)
-    monkeypatch.setattr("asgp_gateway.cli.scan_tool_metadata", lambda *_: "clean")
+    monkeypatch.setattr(
+        "asgp_gateway.cli.scan_tool_metadata", lambda *_: MetadataScanOutcome.CLEAN
+    )
     with gateway(tmp_path) as client:
         monkeypatch.setattr(
             httpx,

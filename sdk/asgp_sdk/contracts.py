@@ -121,6 +121,7 @@ class SecurityFindingResult(BaseModel):
 
 VerificationResult.model_rebuild()
 ContentIngressResult.model_rebuild()
+ContentScanResult.model_rebuild()
 
 
 class ApprovalResult(BaseModel):

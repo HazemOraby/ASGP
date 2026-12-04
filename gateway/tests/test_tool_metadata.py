@@ -5,11 +5,17 @@ from types import SimpleNamespace
 
 import anyio
 import mcp_types as types
-from asgp_gateway.cli import register_tools
+from asgp_gateway.cli import register_tools, scan_tool_metadata
 from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway
-from asgp_gateway.metadata import fingerprint, load_pins, save_pins
-from asgp_sdk.contracts import DecisionOutcome
+from asgp_gateway.metadata import (
+    MetadataScanOutcome,
+    fingerprint,
+    load_pins,
+    save_pins,
+)
+from asgp_sdk import ASGPClient
+from asgp_sdk.contracts import ContentScanResult, DecisionOutcome
 
 
 class Upstream:
@@ -36,6 +42,32 @@ def tool(description: str):
         description=description,
         input_schema={"type": "object", "properties": {"path": {"type": "string"}}},
     )
+
+
+def test_scan_tool_metadata_uses_client_and_distinguishes_outage(monkeypatch):
+    with ASGPClient("http://asgp.test", api_key="admin-key-for-metadata-scan") as scanner:
+        calls: list[tuple[str, str]] = []
+
+        def clean(text: str, *, source: str) -> ContentScanResult:
+            calls.append((text, source))
+            return ContentScanResult(suspicious=False, max_confidence=0)
+
+        monkeypatch.setattr(scanner, "scan_content", clean)
+        assert scan_tool_metadata(scanner, "metadata") is MetadataScanOutcome.CLEAN
+        assert calls == [("metadata", "mcp-tool-metadata")]
+
+        monkeypatch.setattr(
+            scanner,
+            "scan_content",
+            lambda *_args, **_kwargs: ContentScanResult(suspicious=True, max_confidence=1),
+        )
+        assert scan_tool_metadata(scanner, "poisoned") is MetadataScanOutcome.QUARANTINED
+
+        def unavailable(*_args, **_kwargs):
+            raise RuntimeError("scanner unavailable")
+
+        monkeypatch.setattr(scanner, "scan_content", unavailable)
+        assert scan_tool_metadata(scanner, "unknown") is MetadataScanOutcome.UNAVAILABLE
 
 
 def test_poisoned_description_is_hidden_and_uncallable(tmp_path: Path):
