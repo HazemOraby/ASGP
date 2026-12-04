@@ -41,6 +41,7 @@ import math
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 import mcp_types as types
@@ -64,6 +65,12 @@ from starlette.routing import BaseRoute, Match
 from starlette.types import Receive, Scope, Send
 
 from asgp_gateway.clients import ClientGuards
+from asgp_gateway.metadata import (
+    MetadataScanOutcome,
+    fingerprint,
+    load_pins,
+    scan_metadata,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -268,6 +275,8 @@ class ASGPGateway:
         registered_tools: RegisteredTools | None = None,
         refresh_seconds: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
+        metadata_scan: Callable[[str], bool | MetadataScanOutcome] | None = None,
+        lock_file: Path | None = None,
         approval_poll_seconds: float = 2.0,
         max_unavailable_polls: int = 5,
         client_guards: ClientGuards | None = None,
@@ -290,6 +299,10 @@ class ASGPGateway:
         self._fetched_at = -math.inf
         self._refresh_lock = asyncio.Lock()
         self._events = InMemorySubscriptionBus()
+        self.metadata_scan = metadata_scan
+        self.lock_file = lock_file
+        self.hidden_reasons: dict[str, str] = {}
+        self._metadata_scan_cache: dict[str, bool] = {}
 
     async def discover(self) -> dict[str, Route]:
         """Collect upstream tools. Name clashes are exposed as ``<upstream>__<tool>``."""
@@ -305,18 +318,85 @@ class ASGPGateway:
         for _, tool in listed:
             counts[tool.name] = counts.get(tool.name, 0) + 1
         routes: dict[str, Route] = {}
+        hidden: dict[str, str] = {}
+        try:
+            pins = load_pins(self.lock_file) if self.lock_file else {}
+        except (ValueError, OSError) as error:
+            logger.warning("Invalid tool lock file: %s", error)
+            pins = {}
         for upstream_name, tool in listed:
             exposed = tool.name if counts[tool.name] == 1 else f"{upstream_name}__{tool.name}"
+            tool_fingerprint = fingerprint(tool)
+            withheld = await asyncio.to_thread(self._metadata_withheld, tool, tool_fingerprint)
+            if withheld is not None:
+                hidden[exposed] = withheld
+                logger.warning("Tool %s hidden: %s", exposed, withheld)
+            elif self.lock_file is not None and pins.get(exposed) != tool_fingerprint:
+                hidden[exposed] = "TOOL_DEFINITION_CHANGED"
+                logger.warning("Tool definition unpinned or changed: %s", exposed)
             tool_copy = tool.model_copy(update={"name": exposed})
             routes[exposed] = Route(upstream_name, tool.name, tool_copy)
         self.routes = routes
+        self.hidden_reasons = hidden
         return routes
+
+    def _metadata_withheld(self, tool: types.Tool, tool_fingerprint: str) -> str | None:
+        """Why the tool must stay hidden, or None if its metadata scanned clean.
+
+        Each definition is scanned once per fingerprint. Only a definite answer (clean or
+        quarantined) is cached: a scanner outage hides the tool now (fail closed) and the next
+        listing or call scans it again, so a short ASGP blip never hides a tool for good.
+        """
+        if self.metadata_scan is None:
+            return None
+        if tool_fingerprint not in self._metadata_scan_cache:
+            outcome = scan_metadata(tool, self.metadata_scan)
+            if outcome is MetadataScanOutcome.UNAVAILABLE:
+                return "TOOL_METADATA_UNAVAILABLE"
+            self._metadata_scan_cache[tool_fingerprint] = outcome is MetadataScanOutcome.CLEAN
+        return None if self._metadata_scan_cache[tool_fingerprint] else "TOOL_METADATA_QUARANTINED"
+
+    async def _refresh_called_route(self, name: str) -> None:
+        """Re-check only the called upstream tool, never the entire catalog.
+
+        The upstream protocol does not expose a single-tool lookup, so this lists only the
+        relevant upstream. The expensive ASGP content check remains cached by fingerprint.
+        """
+        route = self.routes.get(name)
+        if route is None:
+            return
+        try:
+            result = await self.upstreams[route.upstream].list_tools()
+        except UpstreamUnavailable:
+            return
+        current = next((tool for tool in result.tools if tool.name == route.original_name), None)
+        if current is None:
+            self.hidden_reasons[name] = "TOOL_DEFINITION_CHANGED"
+            return
+        current_fingerprint = fingerprint(current)
+        withheld = await asyncio.to_thread(self._metadata_withheld, current, current_fingerprint)
+        if withheld is not None:
+            self.hidden_reasons[name] = withheld
+            return
+        try:
+            pins = load_pins(self.lock_file) if self.lock_file else {}
+        except (ValueError, OSError):
+            pins = {}
+        if self.lock_file is not None and pins.get(name) != current_fingerprint:
+            self.hidden_reasons[name] = "TOOL_DEFINITION_CHANGED"
+            return
+        self.hidden_reasons.pop(name, None)
+        tool_copy = current.model_copy(update={"name": name})
+        self.routes[name] = Route(route.upstream, route.original_name, tool_copy)
 
     def visible_names(self) -> list[str]:
         """Exposed tool names the gateway advertises right now."""
-        if self.registered_tools is None:
-            return list(self.routes)
-        return [name for name in self.routes if name in self._registered]
+        return [
+            name
+            for name in self.routes
+            if name not in self.hidden_reasons
+            and (self.registered_tools is None or name in self._registered)
+        ]
 
     async def refresh_registered(self, *, force: bool = False) -> bool:
         """Re-read the ASGP tool registry if it is due. True if the advertised list changed.
@@ -460,6 +540,9 @@ class ASGPGateway:
         turns true), nothing more is done for the call and it is never sent upstream later.
         """
         guard = _require(guard or self.guard)
+        await self._refresh_called_route(name)
+        if name in self.hidden_reasons:
+            return _error(f"{BLOCK_PREFIX}: {self.hidden_reasons[name]}")
         route = self.routes.get(name)
         if route is None:
             return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")

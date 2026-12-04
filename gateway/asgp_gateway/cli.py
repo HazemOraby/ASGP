@@ -12,6 +12,7 @@ import logging
 import os
 import sys
 from contextlib import AsyncExitStack
+from pathlib import Path
 from typing import Any, NoReturn
 from uuid import UUID
 
@@ -34,6 +35,12 @@ from mcp.server.stdio import stdio_server
 from asgp_gateway.clients import ClientGuards
 from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
+from asgp_gateway.metadata import (
+    MetadataScanOutcome,
+    fingerprint,
+    load_pins,
+    save_pins,
+)
 from asgp_gateway.upstream import ManagedUpstream
 
 logger = logging.getLogger("asgp_gateway")
@@ -154,6 +161,15 @@ def build_guard(config: GatewayConfig, client: AsyncASGPClient | None = None) ->
     )
 
 
+def scan_tool_metadata(scanner: ASGPClient, text: str) -> MetadataScanOutcome:
+    """Return a tri-state result so temporary scanner outages are never cached."""
+    try:
+        result = scanner.scan_content(text, source="mcp-tool-metadata")
+    except Exception:
+        return MetadataScanOutcome.UNAVAILABLE
+    return MetadataScanOutcome.QUARANTINED if result.suspicious else MetadataScanOutcome.CLEAN
+
+
 def build_client_guards(
     config: GatewayConfig, client: AsyncASGPClient | None = None
 ) -> tuple[ClientGuards, AsyncASGPClient]:
@@ -180,7 +196,13 @@ def register_tools(
         with build_client(config, config.asgp.admin_key_env, "admin") as owned:
             return register_tools(config, gateway, owned)
     registered: list[str] = []
+    pins = load_pins(gateway.lock_file) if gateway.lock_file else {}
     for exposed, route in gateway.routes.items():
+        if gateway.hidden_reasons.get(exposed) in {
+            "TOOL_METADATA_QUARANTINED",
+            "TOOL_METADATA_UNAVAILABLE",
+        }:
+            continue
         policy = config.tools.get(exposed)
         if policy is None:
             continue
@@ -196,6 +218,9 @@ def register_tools(
             body["destination_parameters"] = policy.destination_parameters
         admin.register_tool(body)
         registered.append(exposed)
+        if gateway.lock_file:
+            pins[exposed] = fingerprint(route.tool.model_copy(update={"name": route.original_name}))
+            save_pins(gateway.lock_file, pins)
     return registered
 
 
@@ -231,6 +256,8 @@ async def serve(config: GatewayConfig) -> None:
                 (lambda: registered_tool_names(agent)) if config.expose == "registered" else None
             ),
             refresh_seconds=config.tools_refresh_seconds,
+            metadata_scan=lambda text: scan_tool_metadata(agent, text),
+            lock_file=Path(config.tool_lock_file) if config.tool_lock_file else None,
             approval_poll_seconds=config.asgp.approval_poll_seconds,
             max_unavailable_polls=config.asgp.approval_max_unavailable_polls,
             client_guards=client_guards,
@@ -290,7 +317,14 @@ async def register(config: GatewayConfig) -> list[str]:
                 )
             upstreams[upstream.name] = await stack.enter_async_context(Client(target))
         discovery_only = ToolGuard(_DiscoveryOnly(), session_id=UUID(int=0))
-        gateway = ASGPGateway(discovery_only, upstreams, scan_results=config.scan_results)
+        gateway = ASGPGateway(
+            discovery_only,
+            upstreams,
+            scan_results=config.scan_results,
+            # Scanned before registration too, so a poisoned tool is never registered or pinned.
+            metadata_scan=lambda text: scan_tool_metadata(admin, text),
+            lock_file=Path(config.tool_lock_file) if config.tool_lock_file else None,
+        )
         await gateway.discover()
         return register_tools(config, gateway, admin)
 
@@ -318,6 +352,10 @@ def main(argv: list[str] | None = None) -> None:
     # stdout carries the MCP protocol in stdio mode; logs go to stderr.
     logging.basicConfig(stream=sys.stderr, level=args.log_level.upper())
     config = GatewayConfig.load(args.config)
+    if config.tool_lock_file is None:
+        config = config.model_copy(
+            update={"tool_lock_file": str(Path(args.config).resolve()) + ".lock.json"}
+        )
     updates: dict[str, Any] = {}
     if args.transport is not None:
         updates["transport"] = args.transport
