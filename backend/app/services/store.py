@@ -269,6 +269,11 @@ class DatabaseStore:
     @staticmethod
     def _to_draft(record: IntentDraftRecord) -> IntentDraft:
         proposal = record.proposal
+
+        def utc(value: datetime) -> datetime:
+            # SQLite stores these UTC timestamps without their offset.
+            return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
         return IntentDraft(
             draft_id=UUID(record.id),
             intent=record.intent,
@@ -283,11 +288,11 @@ class DatabaseStore:
             drafted_by=record.drafted_by,
             created_by=record.created_by,
             owner=record.owner,
-            created_at=record.created_at,
-            expires_at=record.expires_at,
+            created_at=utc(record.created_at),
+            expires_at=utc(record.expires_at),
             session_id=UUID(record.session_id) if record.session_id else None,
             resolved_by=record.resolved_by,
-            resolved_at=record.resolved_at,
+            resolved_at=utc(record.resolved_at) if record.resolved_at is not None else None,
         )
 
     def register_tool(self, tool: ToolDefinition) -> ToolDefinition:
