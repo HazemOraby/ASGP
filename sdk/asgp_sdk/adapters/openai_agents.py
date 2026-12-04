@@ -65,7 +65,6 @@ except ImportError as error:  # pragma: no cover - optional dependency
     ) from error
 
 from asgp_sdk.contracts import DecisionOutcome
-from asgp_sdk.exceptions import ContentQuarantined
 from asgp_sdk.guard import BLOCK_PREFIX, GuardDecision, RunTerminated, ToolGuard
 
 ApprovalMode = Literal["wait", "interrupt"]
@@ -198,13 +197,7 @@ def asgp_tool_output_guardrail(
         tool_name = data.context.tool_name
         raw_output = data.output
         text = raw_output if isinstance(raw_output, str) else json.dumps(raw_output, default=str)
-        try:
-            scanned = await asyncio.to_thread(guard.scan_result, text, source=f"tool:{tool_name}")
-        except ContentQuarantined as error:
-            return ToolGuardrailFunctionOutput.reject_content(
-                f"{BLOCK_PREFIX}: {error.code}",
-                output_info={"tool": tool_name, "code": error.code},
-            )
+        scanned = await asyncio.to_thread(guard.scan_result, text, source=f"tool:{tool_name}")
         if scanned.startswith(("[ASGP quarantined", "[ASGP withheld")):
             return ToolGuardrailFunctionOutput.reject_content(
                 scanned,
