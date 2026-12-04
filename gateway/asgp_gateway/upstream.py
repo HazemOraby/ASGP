@@ -9,6 +9,11 @@ Requests an upstream sends back to the client are refused (ASGP-42):
   whether it arrives as its own request (protocol 2025-11-25 and older) or inside an
   ``InputRequiredResult`` (2026-07-28). A connection that would advertise any of them is refused.
 - **log messages** go to the gateway log (``asgp_gateway.upstream``), never to the model.
+
+When an upstream changes its tools (``notifications/tools/list_changed`` on older protocol
+versions, a ``subscriptions/listen`` event on 2026-07-28), its tool list is read again and
+``tools_changed`` is called, so the gateway can check the new definitions and tell its clients
+(ASGP-35).
 """
 
 import asyncio
@@ -16,8 +21,9 @@ import json
 import logging
 import os
 import time
+from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
-from typing import Any, cast
+from typing import Any, TypeVar, cast
 
 import anyio
 import httpx2
@@ -25,11 +31,14 @@ import mcp_types as types
 from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.session import ProgressFnT
 from mcp.client.streamable_http import streamable_http_client
+from mcp.client.subscriptions import ListenNotSupportedError
 
 from asgp_gateway.config import UpstreamServer
 from asgp_gateway.gateway import ReportProgress, UpstreamUnavailable
 
 logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 REFUSED_CLIENT_CAPABILITIES = ("sampling", "elicitation", "roots")
 """Client capabilities the gateway never offers to an upstream."""
@@ -112,14 +121,72 @@ def _transport_failed(error: Exception) -> bool:
 
 
 class ManagedUpstream:
-    def __init__(self, config: UpstreamServer) -> None:
+    def __init__(
+        self,
+        config: UpstreamServer,
+        tools_changed: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
         self.config = config
+        self.tools_changed = tools_changed
+        """Called after the upstream changed its tools and the new list was read."""
+        self.server_capabilities: types.ServerCapabilities | None = None
         self._client: Client | None = None
         self._stack: AsyncExitStack | None = None
         self._tools: types.ListToolsResult | None = None
         self._lock = asyncio.Lock()
         self._failures = 0
         self._retry_after = 0.0
+        self._tasks: set[asyncio.Task[None]] = set()
+
+    async def _on_message(self, message: Any) -> None:
+        """Older protocol versions announce tool changes as a notification."""
+        if isinstance(message, types.ToolListChangedNotification):
+            self._spawn(self._refresh_tools(self._client))
+
+    def _spawn(self, work: Awaitable[None]) -> None:
+        # Never request from inside the message handler: it runs on the upstream's read loop.
+        task = asyncio.ensure_future(work)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _listen(self, client: Client) -> None:
+        """2026-07-28 upstreams announce tool changes on a ``subscriptions/listen`` stream."""
+        try:
+            async with client.listen(tools_list_changed=True) as subscription:
+                async for _event in subscription:
+                    await self._refresh_tools(client)
+        except ListenNotSupportedError:
+            return  # an older protocol version: notifications arrive in _on_message
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            logger.info(
+                "Upstream %s: tool change stream ended (%s)", self.config.name, type(error).__name__
+            )
+
+    async def _refresh_tools(self, client: Client | None) -> None:
+        if client is None or client is not self._client:
+            return  # reconnecting: the new connection lists tools itself
+        try:
+            tools = await asyncio.wait_for(
+                client.list_tools(cache_mode="refresh"), timeout=self.config.timeout_seconds
+            )
+        except Exception as error:
+            logger.warning(
+                "Upstream %s changed its tools but could not list them: %s",
+                self.config.name,
+                type(error).__name__,
+            )
+            return
+        if client is not self._client:
+            return
+        self._tools = tools
+        logger.info("Upstream %s changed its tools (%d now)", self.config.name, len(tools.tools))
+        if self.tools_changed is not None:
+            try:
+                await self.tools_changed()
+            except Exception as error:
+                logger.warning("Upstream %s tool change not applied: %s", self.config.name, error)
 
     async def _open(self) -> None:
         stack = AsyncExitStack()
@@ -144,6 +211,7 @@ class ManagedUpstream:
                     Client(
                         target,
                         read_timeout_seconds=self.config.timeout_seconds,
+                        message_handler=self._on_message,
                         **upstream_client_options(self.config.name),
                     )
                 ),
@@ -155,12 +223,19 @@ class ManagedUpstream:
             await stack.aclose()
             raise
         self._client, self._stack, self._tools = client, stack, tools
+        self.server_capabilities = client.server_capabilities
+        tools_capability = self.server_capabilities.tools
+        if tools_capability is not None and tools_capability.list_changed:
+            listener = asyncio.ensure_future(self._listen(client))
+            stack.callback(listener.cancel)
         self._failures = 0
         self._retry_after = 0.0
         logger.info("Upstream %s healthy (%d tools)", self.config.name, len(tools.tools))
 
     async def _close(self) -> None:
         stack, self._client, self._stack = self._stack, None, None
+        for task in list(self._tasks):
+            task.cancel()
         if stack is not None:
             try:
                 await stack.aclose()
@@ -211,6 +286,50 @@ class ManagedUpstream:
                     raise
         assert self._tools is not None
         return self._tools
+
+    async def _request(self, what: str, send: Callable[[Client], Awaitable[T]]) -> T:
+        """One read-only request (resources, prompts) with the call timeout.
+
+        An answer from the upstream, including an MCP error, is returned or raised as is; a
+        broken connection is reported as ``UpstreamUnavailable`` and reconnected for next time.
+        """
+        if self._client is None:
+            await self._recover(None)
+        client = self._client
+        assert client is not None
+        try:
+            return await asyncio.wait_for(send(client), timeout=self.config.call_timeout_seconds)
+        except TimeoutError as error:
+            logger.warning("Upstream %s %s timed out", self.config.name, what)
+            raise UpstreamUnavailable() from error
+        except Exception as error:
+            if _transport_failed(error):
+                logger.warning("Upstream %s %s failed: connection lost", self.config.name, what)
+                try:
+                    await self._recover(client)
+                except UpstreamUnavailable:
+                    pass
+                raise UpstreamUnavailable() from error
+            raise
+
+    async def list_resources(self) -> types.ListResourcesResult:
+        return await self._request("resources/list", lambda c: c.list_resources())
+
+    async def list_resource_templates(self) -> types.ListResourceTemplatesResult:
+        return await self._request(
+            "resources/templates/list", lambda c: c.list_resource_templates()
+        )
+
+    async def read_resource(self, uri: str) -> types.ReadResourceResult:
+        return await self._request("resources/read", lambda c: c.read_resource(uri))
+
+    async def list_prompts(self) -> types.ListPromptsResult:
+        return await self._request("prompts/list", lambda c: c.list_prompts())
+
+    async def get_prompt(
+        self, name: str, arguments: dict[str, str] | None = None
+    ) -> types.GetPromptResult:
+        return await self._request("prompts/get", lambda c: c.get_prompt(name, arguments))
 
     async def call_tool(
         self,
