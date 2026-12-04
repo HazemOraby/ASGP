@@ -4,9 +4,16 @@ import hashlib
 import json
 import os
 from collections.abc import Callable
+from enum import StrEnum
 from pathlib import Path
 
 import mcp_types as types
+
+
+class MetadataScanOutcome(StrEnum):
+    CLEAN = "clean"
+    QUARANTINED = "quarantined"
+    UNAVAILABLE = "unavailable"
 
 
 def fingerprint(tool: types.Tool) -> str:
@@ -38,7 +45,9 @@ def metadata_text(tool: types.Tool) -> str:
     return json.dumps(definition, sort_keys=True, ensure_ascii=False, default=str)
 
 
-def scan_metadata(tool: types.Tool, scan: Callable[[str], bool]) -> bool:
+def scan_metadata(
+    tool: types.Tool, scan: Callable[[str], bool | MetadataScanOutcome]
+) -> MetadataScanOutcome:
     """Scan all model-visible metadata in a single request where possible."""
 
     try:
@@ -47,13 +56,16 @@ def scan_metadata(tool: types.Tool, scan: Callable[[str], bool]) -> bool:
         overlap = 2_000
         step = chunk_size - overlap
         for start in range(0, len(text), step):
-            if not scan(text[start : start + chunk_size]):
-                return False
+            result = scan(text[start : start + chunk_size])
+            if result is MetadataScanOutcome.UNAVAILABLE:
+                return result
+            if result is MetadataScanOutcome.QUARANTINED or result is False:
+                return MetadataScanOutcome.QUARANTINED
             if start + chunk_size >= len(text):
                 break
-        return True
+        return MetadataScanOutcome.CLEAN
     except Exception:
-        return False
+        return MetadataScanOutcome.UNAVAILABLE
 
 
 def load_pins(path: Path) -> dict[str, str]:

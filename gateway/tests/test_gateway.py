@@ -450,6 +450,7 @@ def test_register_without_agent_session(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("ASGP_SESSION_ID", raising=False)
     monkeypatch.delenv("ASGP_INTENT_TOKEN", raising=False)
     monkeypatch.setenv("ASGP_ADMIN_KEY", ADMIN)
+    monkeypatch.setattr("asgp_gateway.cli.scan_tool_metadata", lambda *_: "clean")
     with gateway(tmp_path) as client:
         monkeypatch.setattr(
             httpx,

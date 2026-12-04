@@ -28,7 +28,12 @@ from mcp.server.stdio import stdio_server
 
 from asgp_gateway.config import GatewayConfig
 from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
-from asgp_gateway.metadata import fingerprint, load_pins, save_pins
+from asgp_gateway.metadata import (
+    MetadataScanOutcome,
+    fingerprint,
+    load_pins,
+    save_pins,
+)
 from asgp_gateway.upstream import ManagedUpstream
 
 logger = logging.getLogger("asgp_gateway")
@@ -102,9 +107,25 @@ def registered_tool_names(config: GatewayConfig) -> list[str]:
     return [str(tool["name"]) for tool in response.json()]
 
 
-def scan_tool_metadata(guard: ToolGuard, text: str) -> bool:
-    """Return true only if SDK content ingress leaves untrusted metadata unchanged."""
-    return guard.scan_result(text, source="mcp-tool-metadata") == text
+def scan_tool_metadata(
+    scanner: ToolGuard | ASGPClient, text: str
+) -> MetadataScanOutcome:
+    """Return a tri-state result so temporary scanner outages are never cached."""
+    try:
+        if isinstance(scanner, ASGPClient):
+            return (
+                MetadataScanOutcome.QUARANTINED
+                if scanner.scan_content(text, source="mcp-tool-metadata").suspicious
+                else MetadataScanOutcome.CLEAN
+            )
+        scanned = scanner.scan_result(text, source="mcp-tool-metadata")
+    except Exception:
+        return MetadataScanOutcome.UNAVAILABLE
+    if scanned.startswith("[ASGP withheld this tool output:"):
+        return MetadataScanOutcome.UNAVAILABLE
+    if scanned.startswith("[ASGP quarantined this tool output:"):
+        return MetadataScanOutcome.QUARANTINED
+    return MetadataScanOutcome.CLEAN
 
 
 def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
@@ -115,7 +136,10 @@ def register_tools(config: GatewayConfig, gateway: ASGPGateway) -> list[str]:
     registered: list[str] = []
     pins = load_pins(gateway.lock_file) if gateway.lock_file else {}
     for exposed, route in gateway.routes.items():
-        if gateway.hidden_reasons.get(exposed) == "TOOL_METADATA_QUARANTINED":
+        if gateway.hidden_reasons.get(exposed) in {
+            "TOOL_METADATA_QUARANTINED",
+            "TOOL_METADATA_UNAVAILABLE",
+        }:
             continue
         policy = config.tools.get(exposed)
         if policy is None:
@@ -214,10 +238,19 @@ async def register(config: GatewayConfig) -> list[str]:
                     env={**os.environ, **upstream.env} if upstream.env else None,
                 )
             upstreams[upstream.name] = await stack.enter_async_context(Client(target))
+        admin_client = ASGPClient(
+            config.asgp.base_url,
+            timeout_seconds=config.asgp.timeout_seconds,
+            api_key=os.getenv(config.asgp.admin_key_env),
+            max_retries=config.asgp.max_retries,
+            max_retry_after_seconds=config.asgp.max_retry_after_seconds,
+        )
+        stack.callback(admin_client.close)
         gateway = ASGPGateway(
             None,
             upstreams,
             scan_results=config.scan_results,
+            metadata_scan=lambda text: scan_tool_metadata(admin_client, text),
             lock_file=Path(config.tool_lock_file) if config.tool_lock_file else None,
         )
         await gateway.discover()

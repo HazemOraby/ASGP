@@ -56,7 +56,12 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Match
 
-from asgp_gateway.metadata import fingerprint, load_pins, scan_metadata
+from asgp_gateway.metadata import (
+    MetadataScanOutcome,
+    fingerprint,
+    load_pins,
+    scan_metadata,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -269,11 +274,14 @@ class ASGPGateway:
         return routes
 
     def _metadata_clean(self, tool: types.Tool, tool_fingerprint: str) -> bool:
-        """Scan each definition once per fingerprint; findings and outages fail closed."""
+        """Scan once per fingerprint; cache only definite clean/quarantined answers."""
         if self.metadata_scan is None:
             return True
         if tool_fingerprint not in self._metadata_scan_cache:
-            self._metadata_scan_cache[tool_fingerprint] = scan_metadata(tool, self.metadata_scan)
+            outcome = scan_metadata(tool, self.metadata_scan)
+            if outcome is MetadataScanOutcome.UNAVAILABLE:
+                return False
+            self._metadata_scan_cache[tool_fingerprint] = outcome is MetadataScanOutcome.CLEAN
         return self._metadata_scan_cache[tool_fingerprint]
 
     async def _refresh_called_route(self, name: str) -> None:
