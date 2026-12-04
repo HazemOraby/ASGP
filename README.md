@@ -44,10 +44,10 @@ Rules beat scores, every error fails closed, and the optional LLM judge runs loc
 ## See it in action
 
 <p align="center">
-  <img src="docs/assets/asgp-demo.gif" alt="The ASGP dashboard during the demo: the user confirms the agent's scope, approves one upload, and the attacks are blocked with a valid audit chain" width="900">
+  <img src="docs/assets/dashboard-command-center.png" alt="ASGP dashboard: decision stream, blocked actions and a valid audit chain" width="900">
 </p>
 
-The [live demo](docs/DEMO_SCRIPT.md) runs an agent through the full lifecycle, recorded above on the real dashboard. Its output from a run on Windows with Docker Desktop:
+The [live demo](docs/DEMO_SCRIPT.md) runs an agent through the full lifecycle. This output is from a run on Windows with Docker Desktop:
 
 ```text
 1. Draft …: Allowed: read_file, upload, write_summary. Needs your approval on every call: upload.
@@ -66,11 +66,7 @@ The [live demo](docs/DEMO_SCRIPT.md) runs an agent through the full lifecycle, r
 ```
 
 <details>
-<summary><b>Dashboard screenshots</b></summary>
-<br>
-<p align="center">
-  <img src="docs/assets/dashboard-command-center.png" alt="ASGP dashboard: decision stream, blocked actions and a valid audit chain" width="800">
-</p>
+<summary><b>Human approval in the dashboard</b></summary>
 <br>
 <p align="center">
   <img src="docs/assets/dashboard-approval.png" alt="An escalated upload waiting for human approval" width="700">
