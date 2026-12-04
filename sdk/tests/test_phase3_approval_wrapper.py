@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from asgp_sdk import ActionBlocked, ActionRequest, DecisionOutcome, VerificationResult, protect_tool
+from asgp_sdk.client import AsyncVerifier
 from asgp_sdk.exceptions import ApprovalRequired
 
 from demo.tools import CountedDemoTools
@@ -123,9 +124,7 @@ def test_async_block_prevents_tool_execution() -> None:
     async def send(message: str) -> None:
         executed.append(message)
 
-    wrapped = protect_tool(
-        session_id=uuid4(), verifier=BlockingVerifier()
-    )(send)
+    wrapped = protect_tool(session_id=uuid4(), verifier=BlockingVerifier())(send)
     assert inspect.iscoroutinefunction(wrapped)
 
     async def invoke() -> None:
@@ -134,3 +133,49 @@ def test_async_block_prevents_tool_execution() -> None:
 
     asyncio.run(invoke())
     assert executed == []
+
+
+def test_async_tool_with_async_verifier_handles_all_decisions() -> None:
+    class AsyncTestVerifier(AsyncVerifier):
+        def __init__(self, outcome: DecisionOutcome) -> None:
+            self.outcome = outcome
+            self.approval_waited = False
+
+        async def verify(self, request: ActionRequest) -> VerificationResult:
+            return VerificationResult(
+                action_id=request.action_id,
+                outcome=self.outcome,
+                reason_codes=("TEST_DECISION",),
+                approval_id=uuid4() if self.outcome is DecisionOutcome.ESCALATE else None,
+            )
+
+        async def wait_for_approval(self, approval_id, action_id, *, max_wait_seconds=None) -> None:
+            self.approval_waited = True
+
+    def make_sender(executed: list[str]):
+        async def send(message: str) -> str:
+            executed.append(message)
+            return message
+
+        return send
+
+    async def exercise() -> None:
+        for outcome in (
+            DecisionOutcome.ALLOW,
+            DecisionOutcome.BLOCK,
+            DecisionOutcome.ESCALATE,
+        ):
+            verifier = AsyncTestVerifier(outcome)
+            executed: list[str] = []
+            wrapped = protect_tool(session_id=uuid4(), verifier=verifier)(make_sender(executed))
+            assert inspect.iscoroutinefunction(wrapped)
+            if outcome is DecisionOutcome.BLOCK:
+                with pytest.raises(ActionBlocked):
+                    await wrapped("should not run")
+                assert executed == []
+            else:
+                assert await wrapped(outcome.value) == outcome.value
+                assert executed == [outcome.value]
+                assert verifier.approval_waited is (outcome is DecisionOutcome.ESCALATE)
+
+    asyncio.run(exercise())
