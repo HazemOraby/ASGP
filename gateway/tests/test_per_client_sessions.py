@@ -261,7 +261,7 @@ def test_cli_builds_per_client_guards_and_refuses_stdio(monkeypatch) -> None:
         assert str(guard.session_id) == SID_A and guard.max_blocks == 3
         assert guard.verifier is client and guards.max_sessions == 7
     finally:
-        client.close()
+        anyio.run(client.aclose)
 
     stdio = GatewayConfig.model_validate({**base, "per_client_sessions": True})
     with pytest.raises(SystemExit, match="streamable-http"):

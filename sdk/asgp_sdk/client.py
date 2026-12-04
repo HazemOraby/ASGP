@@ -16,12 +16,22 @@ a nonce.
 
 One ``httpx.Client`` is reused for all requests, so connections are kept alive. Close it with
 ``close()`` or use the client as a context manager.
+
+``AsyncASGPClient`` (ASGP-48) has the same methods, retries and errors on ``httpx.AsyncClient``.
+Async adapters and the MCP gateway use it so a tool call holds no thread, and cancelling the
+agent's task stops an approval wait before it can consume the approval.
+
+``check_backend()`` reads ``/health`` and refuses a server that is not an ASGP backend or whose
+version is outside ``SUPPORTED_BACKEND_VERSIONS``; the MCP gateway calls it before it starts.
 """
 
+import asyncio
 import math
 import random
+import re
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any, Protocol
@@ -41,6 +51,7 @@ from asgp_sdk.contracts import (
 from asgp_sdk.exceptions import (
     ActionBlocked,
     ApprovalTimeout,
+    BackendIncompatible,
     RateLimited,
     RequestRejected,
     VerificationUnavailable,
@@ -49,6 +60,25 @@ from asgp_sdk.signing import ActionSigner
 from asgp_sdk.tokens import IntentTokenSource, resolve_intent_token
 
 Body = dict[str, Any] | Callable[[], dict[str, Any]] | None
+
+SUPPORTED_BACKEND_VERSIONS = ((0, 1, 0), (1, 0, 0))
+"""Backend versions this SDK works with: at least the first, below the second."""
+
+
+@dataclass(frozen=True)
+class BackendInfo:
+    """What ``check_backend()`` found."""
+
+    version: str
+    base_url: str
+
+
+def _version_tuple(version: str) -> tuple[int, int, int] | None:
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:[-+.].*)?", version)
+    if match is None:
+        return None
+    major, minor, patch = (int(part) for part in match.groups())
+    return major, minor, patch
 
 
 class Verifier(Protocol):
@@ -79,7 +109,23 @@ def retry_after_seconds(response: httpx.Response) -> float | None:
     return max(0.0, seconds)
 
 
-class ASGPClient:
+_TERMINAL_APPROVAL = {ApprovalState.REJECTED, ApprovalState.EXPIRED, ApprovalState.CONSUMED}
+
+
+class _Retry:
+    """Wait this long, then send the request again."""
+
+    def __init__(self, delay: float) -> None:
+        self.delay = delay
+
+
+class _ClientPolicy:
+    """What both clients share: configuration, retry decisions, payloads, approval rules.
+
+    The sync and async clients differ only in how they send a request and how they sleep, so
+    every fail-closed rule lives here once.
+    """
+
     def __init__(
         self,
         base_url: str,
@@ -93,8 +139,6 @@ class ASGPClient:
         backoff_seconds: float = 0.25,
         max_backoff_seconds: float = 2.0,
         max_retry_after_seconds: float = 10.0,
-        http_client: httpx.Client | None = None,
-        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if max_retries < 0:
             raise ValueError("max_retries must be zero or more")
@@ -109,6 +153,81 @@ class ASGPClient:
         self.backoff_seconds = backoff_seconds
         self.max_backoff_seconds = max_backoff_seconds
         self.max_retry_after_seconds = max_retry_after_seconds
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"X-ASGP-Key": self.api_key} if self.api_key else {}
+
+    def _backoff(self, attempt: int) -> float:
+        ceiling = min(self.max_backoff_seconds, self.backoff_seconds * 2**attempt)
+        return ceiling * random.uniform(0.5, 1.0)  # jitter spreads out clients retrying together
+
+    def _after_transport_error(self, error: Exception, attempt: int, what: str) -> _Retry:
+        """A request that never got an answer: retry, or raise (fail closed)."""
+        if isinstance(error, httpx.ReadTimeout):
+            # The server may still be working on it; sending it again adds load. Not retried.
+            raise VerificationUnavailable(f"{what} timed out") from error
+        if attempt >= self.max_retries:
+            raise VerificationUnavailable(f"{what}: ASGP unreachable") from error
+        return _Retry(self._backoff(attempt))
+
+    def _after_response(
+        self, response: httpx.Response, attempt: int, what: str
+    ) -> httpx.Response | _Retry:
+        """An answer: return it, retry, or raise (fail closed)."""
+        status = response.status_code
+        if status < 400:
+            return response
+        if status != 429 and status < 500:
+            raise RequestRejected(f"{what} rejected with HTTP {status}", status)
+        wait = retry_after_seconds(response)
+        too_long = wait is not None and wait > self.max_retry_after_seconds
+        if attempt >= self.max_retries or too_long:
+            if status == 429:
+                raise RateLimited(f"{what} rate limited by ASGP", wait)
+            raise VerificationUnavailable(f"{what}: ASGP answered HTTP {status}")
+        return _Retry(wait if wait is not None else self._backoff(attempt))
+
+    def _verify_payload(self, request: ActionRequest) -> Callable[[], dict[str, Any]]:
+        """The verify body, rebuilt for each attempt so a retry is signed again (new nonce)."""
+        if request.intent_token is None:
+            token = resolve_intent_token(self.intent_token)  # IntentTokenUnavailable propagates
+            if token is not None:
+                request = request.model_copy(update={"intent_token": token})
+        if self.signer is not None and self.intent_anchor_hash is None:
+            raise VerificationUnavailable("Signed client requires an intent anchor hash")
+
+        def payload() -> dict[str, Any]:
+            outgoing = request
+            if self.signer is not None and self.intent_anchor_hash is not None:
+                outgoing = self.signer.sign(request, self.intent_anchor_hash)
+            return outgoing.model_dump(mode="json", exclude_none=True)
+
+        return payload
+
+    @staticmethod
+    def _approval_ready(approval: ApprovalResult, action_id: UUID) -> bool:
+        """True: approved, consume it now. False: still pending. Raises if it can never run."""
+        if approval.action_id != action_id:
+            raise VerificationUnavailable("Approval action binding mismatch")
+        if approval.status is ApprovalState.APPROVED:
+            return True
+        if approval.status in _TERMINAL_APPROVAL:
+            raise ActionBlocked((f"APPROVAL_{approval.status.value.upper()}",))
+        return False
+
+
+class ASGPClient(_ClientPolicy):
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float = 5.0,
+        *,
+        http_client: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+        **options: Any,
+    ) -> None:
+        super().__init__(base_url, timeout_seconds, **options)
         self._owns_http = http_client is None
         self._http = http_client if http_client is not None else httpx.Client()
         self._sleep = sleep
@@ -126,15 +245,7 @@ class ASGPClient:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    @property
-    def headers(self) -> dict[str, str]:
-        return {"X-ASGP-Key": self.api_key} if self.api_key else {}
-
     # --- transport with retries -------------------------------------------------------
-
-    def _backoff(self, attempt: int) -> float:
-        ceiling = min(self.max_backoff_seconds, self.backoff_seconds * 2**attempt)
-        return ceiling * random.uniform(0.5, 1.0)  # jitter spreads out clients retrying together
 
     def _send(self, method: str, path: str, what: str, *, body: Body = None) -> httpx.Response:
         """Send one request, retrying transient failures. Raises on anything but ``2xx``/``3xx``.
@@ -152,44 +263,19 @@ class ASGPClient:
                     headers=self.headers,
                     timeout=self.timeout_seconds,
                 )
-            except httpx.ReadTimeout as error:
-                raise VerificationUnavailable(f"{what} timed out") from error
             except httpx.TransportError as error:
-                if attempt >= self.max_retries:
-                    raise VerificationUnavailable(f"{what}: ASGP unreachable") from error
-                delay = self._backoff(attempt)
+                step: httpx.Response | _Retry = self._after_transport_error(error, attempt, what)
             else:
-                status = response.status_code
-                if status < 400:
-                    return response
-                if status != 429 and status < 500:
-                    raise RequestRejected(f"{what} rejected with HTTP {status}", status)
-                wait = retry_after_seconds(response)
-                too_long = wait is not None and wait > self.max_retry_after_seconds
-                if attempt >= self.max_retries or too_long:
-                    if status == 429:
-                        raise RateLimited(f"{what} rate limited by ASGP", wait)
-                    raise VerificationUnavailable(f"{what}: ASGP answered HTTP {status}")
-                delay = wait if wait is not None else self._backoff(attempt)
-            self._sleep(delay)
+                step = self._after_response(response, attempt, what)
+            if not isinstance(step, _Retry):  # any response object, whatever httpx build
+                return step
+            self._sleep(step.delay)
             attempt += 1
 
     # --- API --------------------------------------------------------------------------
 
     def verify(self, request: ActionRequest) -> VerificationResult:
-        if request.intent_token is None:
-            token = resolve_intent_token(self.intent_token)  # IntentTokenUnavailable propagates
-            if token is not None:
-                request = request.model_copy(update={"intent_token": token})
-        if self.signer is not None and self.intent_anchor_hash is None:
-            raise VerificationUnavailable("Signed client requires an intent anchor hash")
-
-        def payload() -> dict[str, Any]:
-            outgoing = request
-            if self.signer is not None and self.intent_anchor_hash is not None:
-                outgoing = self.signer.sign(request, self.intent_anchor_hash)
-            return outgoing.model_dump(mode="json", exclude_none=True)
-
+        payload = self._verify_payload(request)
         try:
             response = self._send(
                 "POST", "/api/v1/actions/verify", "ASGP verification", body=payload
@@ -209,6 +295,45 @@ class ASGPClient:
             return ContentIngressResult.model_validate(response.json())
         except (httpx.HTTPError, ValidationError, ValueError) as error:
             raise VerificationUnavailable("ASGP content ingress failed closed") from error
+
+    def check_backend(self) -> BackendInfo:
+        """Check that ``base_url`` is a reachable ASGP backend of a supported version.
+
+        Raises ``VerificationUnavailable`` (or ``RateLimited``) when it cannot be reached after
+        the usual retries, ``RequestRejected`` on a ``4xx``, and ``BackendIncompatible`` when
+        the answer is not ASGP's or the version is outside ``SUPPORTED_BACKEND_VERSIONS``.
+        """
+        response = self._send("GET", "/api/v1/health", "ASGP health check")
+        try:
+            body = response.json()
+        except ValueError as error:
+            raise BackendIncompatible(
+                f"{self.base_url} did not answer like an ASGP backend"
+            ) from error
+        if not isinstance(body, dict) or body.get("service") != "asgp-backend":
+            raise BackendIncompatible(f"{self.base_url} is not an ASGP backend")
+        version = str(body.get("version", ""))
+        parsed = _version_tuple(version)
+        low, high = SUPPORTED_BACKEND_VERSIONS
+        if parsed is None or not low <= parsed < high:
+            supported = f">={'.'.join(map(str, low))}, <{'.'.join(map(str, high))}"
+            raise BackendIncompatible(
+                f"ASGP backend version {version or '(none)'} at {self.base_url} is not supported "
+                f"(this SDK needs {supported})"
+            )
+        return BackendInfo(version=version, base_url=self.base_url)
+
+    def list_tool_names(self) -> list[str]:
+        """Names of the tools registered in ASGP (``GET /api/v1/tools``)."""
+        response = self._send("GET", "/api/v1/tools", "ASGP tool registry")
+        try:
+            return [str(tool["name"]) for tool in response.json()]
+        except (ValueError, TypeError, KeyError) as error:
+            raise VerificationUnavailable("ASGP tool registry answer was not readable") from error
+
+    def register_tool(self, definition: dict[str, Any]) -> None:
+        """Register (or replace) one tool definition. Needs an admin key."""
+        self._send("POST", "/api/v1/tools/register", "ASGP tool registration", body=definition)
 
     def get_approval(self, approval_id: UUID) -> ApprovalResult:
         try:
@@ -258,16 +383,143 @@ class ASGPClient:
                 self._sleep(poll_interval_seconds)
                 continue
             failed_lookups = 0
-            if approval.action_id != action_id:
-                raise VerificationUnavailable("Approval action binding mismatch")
-            if approval.status is ApprovalState.APPROVED:
+            if self._approval_ready(approval, action_id):
                 self.consume_approval(approval_id, action_id)
                 return
-            if approval.status in {
-                ApprovalState.REJECTED,
-                ApprovalState.EXPIRED,
-                ApprovalState.CONSUMED,
-            }:
-                raise ActionBlocked((f"APPROVAL_{approval.status.value.upper()}",))
             self._sleep(poll_interval_seconds)
+        raise ApprovalTimeout("Approval wait timed out")
+
+
+class AsyncASGPClient(_ClientPolicy):
+    """``ASGPClient`` on ``httpx.AsyncClient``: the same methods, retries and errors, awaited.
+
+    Waiting (retries, approval polling) uses ``asyncio.sleep``, so cancelling the task that
+    awaits a call stops it at the next await: an approval wait that is cancelled never goes on
+    to consume the approval.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float = 5.0,
+        *,
+        http_client: httpx.AsyncClient | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        **options: Any,
+    ) -> None:
+        super().__init__(base_url, timeout_seconds, **options)
+        self._owns_http = http_client is None
+        self._http = http_client if http_client is not None else httpx.AsyncClient()
+        self._sleep = sleep
+
+    # --- lifecycle --------------------------------------------------------------------
+
+    async def aclose(self) -> None:
+        """Close the connection pool (only if this client created it)."""
+        if self._owns_http:
+            await self._http.aclose()
+
+    async def __aenter__(self) -> "AsyncASGPClient":
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        await self.aclose()
+
+    # --- transport with retries -------------------------------------------------------
+
+    async def _send(
+        self, method: str, path: str, what: str, *, body: Body = None
+    ) -> httpx.Response:
+        attempt = 0
+        while True:
+            payload = body() if callable(body) else body
+            try:
+                response = await self._http.request(
+                    method,
+                    f"{self.base_url}{path}",
+                    json=payload,
+                    headers=self.headers,
+                    timeout=self.timeout_seconds,
+                )
+            except httpx.TransportError as error:
+                step: httpx.Response | _Retry = self._after_transport_error(error, attempt, what)
+            else:
+                step = self._after_response(response, attempt, what)
+            if not isinstance(step, _Retry):  # any response object, whatever httpx build
+                return step
+            await self._sleep(step.delay)
+            attempt += 1
+
+    # --- API --------------------------------------------------------------------------
+
+    async def verify(self, request: ActionRequest) -> VerificationResult:
+        payload = self._verify_payload(request)
+        try:
+            response = await self._send(
+                "POST", "/api/v1/actions/verify", "ASGP verification", body=payload
+            )
+            return VerificationResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("ASGP verification failed closed") from error
+
+    async def ingest_content(self, request: ContentIngressRequest) -> ContentIngressResult:
+        try:
+            response = await self._send(
+                "POST",
+                "/api/v1/content/ingress",
+                "ASGP content ingress",
+                body=request.model_dump(mode="json"),
+            )
+            return ContentIngressResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("ASGP content ingress failed closed") from error
+
+    async def get_approval(self, approval_id: UUID) -> ApprovalResult:
+        try:
+            response = await self._send(
+                "GET", f"/api/v1/approvals/{approval_id}", "Approval lookup"
+            )
+            return ApprovalResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("Approval lookup failed closed") from error
+
+    async def consume_approval(self, approval_id: UUID, action_id: UUID) -> None:
+        try:
+            await self._send(
+                "POST",
+                f"/api/v1/approvals/{approval_id}/consume",
+                "Approval consumption",
+                body={"action_id": str(action_id)},
+            )
+        except httpx.HTTPError as error:
+            raise VerificationUnavailable("Approval consumption failed closed") from error
+
+    async def wait_for_approval(
+        self,
+        approval_id: UUID,
+        action_id: UUID,
+        *,
+        max_wait_seconds: float = 300,
+        poll_interval_seconds: float = 1,
+        max_unavailable_polls: int = 5,
+    ) -> None:
+        """``ASGPClient.wait_for_approval``, awaited; cancellable at every poll and sleep."""
+        deadline = time.monotonic() + max_wait_seconds
+        failed_lookups = 0
+        while time.monotonic() < deadline:
+            try:
+                approval = await self.get_approval(approval_id)
+            except RequestRejected:
+                raise
+            except VerificationUnavailable:
+                failed_lookups += 1
+                if failed_lookups >= max_unavailable_polls:
+                    raise
+                await self._sleep(poll_interval_seconds)
+                continue
+            failed_lookups = 0
+            if self._approval_ready(approval, action_id):
+                await self.consume_approval(approval_id, action_id)
+                return
+            await self._sleep(poll_interval_seconds)
         raise ApprovalTimeout("Approval wait timed out")

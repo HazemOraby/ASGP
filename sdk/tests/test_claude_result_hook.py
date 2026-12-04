@@ -29,6 +29,9 @@ class Scanner:
             return "[ASGP quarantined this tool output: INSTRUCTION_OVERRIDE]"
         return text[:100_000]  # mirror ToolGuard's backend ingress limit
 
+    async def ascan_result(self, text: str, *, source: str) -> str:
+        return self.scan_result(text, source=source)  # the adapter awaits the async variant
+
 
 def invoke(guard, name, response):
     hook = asgp_post_tool_use_hook(guard)
