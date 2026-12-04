@@ -96,7 +96,7 @@ def test_ci_covers_supported_pythons_and_the_wheel_smoke_test() -> None:
     release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     # The release tests every supported Python; CI does on main (pull requests run the newest).
     assert 'python-version: ["3.11", "3.12", "3.13"]' in release
-    assert "'[\"3.11\", \"3.12\", \"3.13\"]'" in ci
+    assert '\'["3.11", "3.12", "3.13"]\'' in ci
     for workflow in (ci, release):
         for step in ("build", "check", "smoke"):
             assert f"python scripts/packaging.py {step}" in workflow
