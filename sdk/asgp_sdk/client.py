@@ -46,6 +46,8 @@ from asgp_sdk.contracts import (
     ApprovalState,
     ContentIngressRequest,
     ContentIngressResult,
+    ContentScanRequest,
+    ContentScanResult,
     VerificationResult,
 )
 from asgp_sdk.exceptions import (
@@ -307,6 +309,21 @@ class ASGPClient(_ClientPolicy):
             return ContentIngressResult.model_validate(response.json())
         except (httpx.HTTPError, ValidationError, ValueError) as error:
             raise VerificationUnavailable("ASGP content ingress failed closed") from error
+
+    def scan_content(self, text: str, *, source: str = "unknown") -> ContentScanResult:
+        """Scan content with the stateless endpoint (usable with an admin key)."""
+        try:
+            response = self._send(
+                "POST",
+                "/api/v1/content/scan",
+                "ASGP content scan",
+                body=ContentScanRequest(content=text[:100_000], source=source[:120]).model_dump(
+                    mode="json"
+                ),
+            )
+            return ContentScanResult.model_validate(response.json())
+        except (httpx.HTTPError, ValidationError, ValueError) as error:
+            raise VerificationUnavailable("ASGP content scan failed closed") from error
 
     def check_backend(self) -> BackendInfo:
         """Check that ``base_url`` is a reachable ASGP backend of a supported version.

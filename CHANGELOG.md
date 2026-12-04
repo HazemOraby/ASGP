@@ -30,6 +30,15 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ### asgp-gateway
 
+- **Upgrade step:** the gateway now scans upstream tool metadata (names, descriptions, schemas,
+  annotations) before the model sees it, and pins each tool's definition in
+  `<config>.lock.json` (ASGP-26). A tool that is unpinned, changed or flagged stays hidden and
+  is blocked (`TOOL_DEFINITION_CHANGED`, `TOOL_METADATA_QUARANTINED`). If the scanner is
+  unreachable, the tool is hidden as `TOOL_METADATA_UNAVAILABLE` and scanned again on the next
+  listing or call. Existing setups have no lock file yet, so every tool is hidden until you run
+  `asgp-gateway register --config ...` once with the admin key. `register` scans the tools
+  too, and never registers or pins one that fails the scan.
+
 - Start-up check: `asgp-gateway` and `asgp-gateway register` check the API key and the ASGP
   backend (reachable, an ASGP backend, a supported version) before any upstream starts, and
   stop with one readable error line otherwise. The backend version is logged at start-up.

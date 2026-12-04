@@ -243,6 +243,10 @@ def test_streamable_http_cli_end_to_end(tmp_path: Path) -> None:
                     "upstreams": [
                         {"name": "mail", "command": sys.executable, "args": [str(upstream)]}
                     ],
+                    "tools": {
+                        "read_email": {"category": "read", "sensitivity": "low"},
+                        "delete_email": {"category": "delete", "sensitivity": "high"},
+                    },
                 }
             )
         )
@@ -256,6 +260,16 @@ def test_streamable_http_cli_end_to_end(tmp_path: Path) -> None:
             json={"name": "delete_email", "sensitivity": "high", "category": "delete"},
             headers=h(ADMIN),
         ).raise_for_status()
+        registration = subprocess.run(
+            [sys.executable, "-m", "asgp_gateway", "register", "--config", str(config)],
+            env={**os.environ, "ASGP_ADMIN_KEY": ADMIN},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert registration.returncode == 0, registration.stderr
+        assert "Registered 2 tool(s)" in registration.stdout
+        assert Path(f"{config.resolve()}.lock.json").exists()
         draft = httpx.post(
             f"{base}/api/v1/intents/drafts",
             json={"owner": "alice", "intent": "Read my latest emails"},

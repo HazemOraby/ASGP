@@ -37,6 +37,10 @@ pip install -e ./sdk -e ./gateway
 
 ## 1. Register tools (admin, before drafting)
 
+The gateway scans the complete model-visible definition — name, title, description, input/output schemas and annotations (including permission hints) — through ASGP's content scan (`POST /api/v1/content/scan`, with the agent key, or the admin key during `register`) before advertising tools. A suspicious definition hides the tool and blocks direct calls with `TOOL_METADATA_QUARANTINED`. If the scanner can't be reached, the tool is hidden as `TOOL_METADATA_UNAVAILABLE` and scanned again on the next listing or call, so a short outage never hides it for good. The definition is joined and scanned together (so a payload split across fields is still caught). Only a definite answer is cached, by the definition's fingerprint, until the definition changes.
+
+Registration pins a SHA-256 hash of that full definition in `<config path>.lock.json` after successful registration. Keep the lock file with the config across restarts and replicas. On a first run there is no lock file, so every tool is intentionally hidden with `TOOL_DEFINITION_CHANGED`; run `asgp-gateway register --config ...` with the admin key to create the accepted pins. The same command is how to accept an intentional upstream definition change. Changes are logged by tool name without recording untrusted descriptions. Set `tool_lock_file` in the config to choose a persistent path.
+
 Set `ASGP_ADMIN_KEY`, then connect to the upstream and register every configured tool:
 
 ```bash

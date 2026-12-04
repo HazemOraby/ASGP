@@ -8,6 +8,7 @@ waits for a human, never runs and leaves the approval unused.
 import json
 import os
 import socket
+import subprocess
 import sys
 import textwrap
 import threading
@@ -114,10 +115,22 @@ def test_stdio_progress_and_cancellation_end_to_end(tmp_path: Path) -> None:
                         }
                     ],
                     "scan_results": False,
+                    "register_tools": False,
+                    "tools": {
+                        "read_email": {"sensitivity": "low", "category": "read"},
+                        "send_email": {"sensitivity": "high", "category": "external"},
+                    },
                 }
             )
         )
         env = {key: value for key, value in os.environ.items() if not key.startswith("ASGP_")}
+        # First-time setup as documented: `register` scans and pins the upstream tools (ASGP-26).
+        subprocess.run(
+            [sys.executable, "-m", "asgp_gateway", "register", "--config", str(config)],
+            env={**env, "ASGP_ADMIN_KEY": ADMIN},
+            check=True,
+            timeout=60,
+        )
         env.update(ASGP_AGENT_KEY=AGENT, ASGP_SESSION_ID=session_id)
         progress: list[tuple[float, float | None, str | None]] = []
         approval_ids: list[str] = []
