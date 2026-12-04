@@ -94,8 +94,10 @@ def test_release_notes_come_from_the_changelog(tmp_path: Path) -> None:
 def test_ci_covers_supported_pythons_and_the_wheel_smoke_test() -> None:
     ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    # The release tests every supported Python; CI does on main (pull requests run the newest).
+    assert 'python-version: ["3.11", "3.12", "3.13"]' in release
+    assert '\'["3.11", "3.12", "3.13"]\'' in ci
     for workflow in (ci, release):
-        assert 'python-version: ["3.11", "3.12", "3.13"]' in workflow
         for step in ("build", "check", "smoke"):
             assert f"python scripts/packaging.py {step}" in workflow
     assert "gh release create" in release and "packaging.py tag" in release
