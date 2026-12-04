@@ -114,7 +114,6 @@ decisions taken are in `docs/design/PHASE2_PLAN.md`; the line-level list is in
 - [x] User pre-approvals: `preapprove` effect, pipeline step, `decided_by = user_policy` (FR-6.4, FR-7.10)
 - [x] Approved approvals expire; consume checks the expiry (FR-9.3)
 - [x] Repo docs: DESIGN, LIMITATIONS, README, CLAUDE.md
-
 - [x] ASGP-8 — `lookup_contact` in `demo/scenarios.json` explicitly declares `destination_parameters: []` so L06 passes as `ALLOW` (exact accuracy 94.7%, legitimate false-positive rate 16.7%, malicious detection 100%); `_destination_allowed` splits multi-destination strings on `[\s,;<>]+`, rejects empty/malformed parts (including multiple `@` or `://`), and validates every extracted part against `allowed_destinations`. Regression tests added in `backend/tests/test_asgp8_destination_boundaries.py` and `test_phase10_evaluation_metrics.py`.
 
 Not verified on this branch: migration 0008 was run on SQLite only (no PostgreSQL in the build
