@@ -46,7 +46,7 @@ import logging
 import math
 import time
 import weakref
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -63,11 +63,18 @@ from asgp_sdk.guard import (
 )
 from mcp import MCPError
 from mcp.server import Server
+from mcp.server.auth.middleware.auth_context import AuthContextMiddleware
+from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend, RequireAuthMiddleware
+from mcp.server.auth.provider import TokenVerifier
+from mcp.server.auth.routes import build_resource_metadata_url, create_protected_resource_routes
 from mcp.server.streamable_http import MCP_SESSION_ID_HEADER
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ToolsListChanged
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
+from pydantic import AnyHttpUrl
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Match
@@ -1106,8 +1113,18 @@ class ASGPGateway:
         json_response: bool = False,
         stateless: bool = False,
         bearer_token: str | None = None,
+        token_verifier: TokenVerifier | None = None,
+        resource_url: str | None = None,
+        authorization_servers: Sequence[str] = (),
+        required_scopes: Sequence[str] = (),
     ) -> Starlette:
         """Build a Starlette ASGI app serving this gateway over Streamable-HTTP.
+
+        Clients authenticate with the static ``bearer_token``, or, with a ``token_verifier``,
+        with OAuth access tokens issued for ``resource_url`` (ASGP-23): missing or invalid
+        tokens get ``401`` and missing ``required_scopes`` ``403``, both with a
+        ``WWW-Authenticate`` header that points to the protected resource metadata (RFC 9728)
+        served under ``/.well-known/oauth-protected-resource``.
 
         ``json_response=False`` (default) lets a long call (an approval wait) stream progress
         notifications and keep-alive pings over SSE; quick calls still get a plain JSON reply on
@@ -1148,7 +1165,34 @@ class ASGPGateway:
                 if ended:  # the client closed its MCP session: release its guard
                     self.client_guards.release(ended)
 
+        methods = {"GET", "POST", "DELETE"}
+        if token_verifier is None:
+            return Starlette(
+                routes=[_ExactASGIRoute(mount_path, handle_request, methods)],
+                lifespan=lifespan,
+            )
+        if bearer_token:
+            raise ValueError("Use either the static bearer token or OAuth, not both")
+        if not resource_url or not authorization_servers:
+            raise ValueError("OAuth needs the gateway's resource URL and an authorization server")
+        resource = AnyHttpUrl(resource_url)
+        protected = RequireAuthMiddleware(
+            handle_request, list(required_scopes), build_resource_metadata_url(resource)
+        )
+        metadata = create_protected_resource_routes(
+            resource,
+            [AnyHttpUrl(server) for server in authorization_servers],
+            scopes_supported=list(required_scopes) or None,
+            resource_name=self.name,
+        )
         return Starlette(
-            routes=[_ExactASGIRoute(mount_path, handle_request, {"GET", "POST", "DELETE"})],
+            routes=[_ExactASGIRoute(mount_path, protected, methods), *metadata],
+            middleware=[
+                Middleware(
+                    AuthenticationMiddleware,
+                    backend=BearerAuthBackend(token_verifier, resource_server_url=resource),
+                ),
+                Middleware(AuthContextMiddleware),
+            ],
             lifespan=lifespan,
         )

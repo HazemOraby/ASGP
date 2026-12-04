@@ -71,6 +71,49 @@ class ToolPolicy(BaseModel):
     destination_parameters: list[str] | None = None
 
 
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+SigningAlgorithm = Literal[
+    "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512"
+]
+
+
+class OAuthSettings(BaseModel):
+    """The authorization server whose JWT access tokens the gateway accepts (ASGP-23)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    issuer: str = Field(min_length=1)
+    """The authorization server's issuer; a token's ``iss`` must equal it."""
+    jwks_url: str
+    """Where the authorization server publishes its signing keys (JWKS)."""
+    resource_url: str
+    """This gateway's public MCP URL (e.g. ``https://gateway.example/mcp``); a token's ``aud``
+    must contain it, so tokens issued for other services are refused (RFC 8707)."""
+    authorization_servers: list[str] | None = None
+    """Advertised in the protected resource metadata; defaults to ``[issuer]``."""
+    required_scopes: list[str] = Field(default_factory=list)
+    algorithms: list[SigningAlgorithm] = Field(
+        default_factory=lambda: list[SigningAlgorithm](["RS256", "ES256"]), min_length=1
+    )
+    """Accepted signing algorithms: asymmetric only, never ``none`` or HMAC."""
+    leeway_seconds: int = Field(default=30, ge=0, le=300)
+    jwks_cache_seconds: float = Field(default=300, gt=0, le=86_400)
+
+    @model_validator(mode="after")
+    def safe_urls(self) -> "OAuthSettings":
+        jwks = urlsplit(self.jwks_url)
+        if jwks.scheme != "https" and not (jwks.scheme == "http" and jwks.hostname in _LOCAL_HOSTS):
+            raise ValueError("oauth.jwks_url must use https (http only on a loopback host)")
+        if urlsplit(self.resource_url).scheme not in {"http", "https"}:
+            raise ValueError("oauth.resource_url must be an http(s) URL")
+        return self
+
+    @property
+    def advertised_servers(self) -> list[str]:
+        return self.authorization_servers or [self.issuer]
+
+
 class ASGPConnection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -128,6 +171,11 @@ class GatewayConfig(BaseModel):
     port: int = Field(default=8090, ge=1, le=65535)
     path: str = Field(default="/mcp", pattern=r"^/[a-zA-Z0-9/_-]*$")
     bearer_token_env: str = "ASGP_GATEWAY_BEARER_TOKEN"
+    client_auth: Literal["static", "oauth"] = "static"
+    """How Streamable-HTTP clients authenticate (ASGP-23). ``static``: the shared bearer token in
+    ``bearer_token_env``. ``oauth``: JWT access tokens from the authorization server in
+    ``oauth`` (docs/design/GATEWAY_OAUTH.md)."""
+    oauth: "OAuthSettings | None" = None
     per_client_sessions: bool = False
     """Streamable-HTTP only (ASGP-20): each client names its own ASGP session and intent token in
     the ``X-ASGP-Session`` / ``X-ASGP-Intent-Token`` headers and gets its own guard, instead of
@@ -142,6 +190,12 @@ class GatewayConfig(BaseModel):
         names = [upstream.name for upstream in self.upstreams]
         if len(names) != len(set(names)):
             raise ValueError("Upstream names must be unique")
+        return self
+
+    @model_validator(mode="after")
+    def oauth_settings_present(self) -> "GatewayConfig":
+        if self.client_auth == "oauth" and self.oauth is None:
+            raise ValueError('client_auth "oauth" needs the "oauth" settings')
         return self
 
     @classmethod

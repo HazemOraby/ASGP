@@ -41,6 +41,12 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
   scan and pin checks, and clients are told (`subscriptions/listen` or
   `notifications/tools/list_changed`). The stdio gateway now always advertises
   `tools.listChanged`.
+- OAuth client authentication for Streamable-HTTP (`client_auth: "oauth"`). The gateway accepts
+  JWT access tokens from an external authorization server and checks the signature against its
+  published keys, plus the issuer, audience (`resource_url`), expiry and required scopes, on
+  every request. It also serves the RFC 9728 protected resource metadata, and binds each MCP
+  session to the token's principal. The static bearer token stays the default and is unchanged.
+  New dependency: `pyjwt[crypto]`.
 - **Upgrade step:** the gateway now scans upstream tool metadata (names, descriptions, schemas,
   annotations) before the model sees it, and pins each tool's definition in
   `<config>.lock.json` (ASGP-26). A tool that is unpinned, changed or flagged stays hidden and
