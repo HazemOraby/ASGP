@@ -89,6 +89,18 @@ class ContentGuard(Protocol):
     def ingest_content(self, request: ContentIngressRequest) -> ContentIngressResult: ...
 
 
+class AsyncVerifier(Protocol):
+    """A verifier for async code (``AsyncASGPClient``): use ``ToolGuard.acheck``."""
+
+    async def verify(self, request: ActionRequest) -> VerificationResult: ...
+
+
+class AsyncContentGuard(Protocol):
+    """A content guard for async code: use ``ToolGuard.ascan_result``."""
+
+    async def ingest_content(self, request: ContentIngressRequest) -> ContentIngressResult: ...
+
+
 def retry_after_seconds(response: httpx.Response) -> float | None:
     """Seconds to wait from a ``Retry-After`` header (delta-seconds or HTTP date), if usable."""
     value = response.headers.get("Retry-After")

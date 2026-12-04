@@ -137,7 +137,7 @@ class ClientGuards:
         with self._lock:
             session_id = self._bindings.pop(mcp_session_id, None)
             client = self._clients.get(session_id) if session_id else None
-            if client is None:
+            if client is None or session_id is None:
                 return
             client.mcp_sessions.discard(mcp_session_id)
             if not client.mcp_sessions:

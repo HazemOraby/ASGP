@@ -37,7 +37,7 @@ from typing import Any, Literal
 
 try:
     from langchain.agents.middleware import AgentMiddleware
-    from langchain_core.messages import ToolMessage
+    from langchain_core.messages import ToolCall, ToolMessage
     from langgraph.prebuilt.tool_node import ToolCallRequest
     from langgraph.types import Command, interrupt
 except ImportError as error:  # pragma: no cover - optional dependency
@@ -160,7 +160,7 @@ class ASGPMiddleware(AgentMiddleware):
             "message": "Approve or reject this action in ASGP, then resume the run.",
         }
 
-    def _scan(self, result: ToolMessage | Command, call: dict[str, Any]) -> ToolMessage | Command:
+    def _scan(self, result: ToolMessage | Command, call: ToolCall) -> ToolMessage | Command:
         if not self.scan_results or not isinstance(result, ToolMessage):
             return result
         if not isinstance(result.content, str):
@@ -170,9 +170,7 @@ class ASGPMiddleware(AgentMiddleware):
         scanned = self.guard.scan_result(result.content, source=f"tool:{call['name']}")
         return result.model_copy(update={"content": scanned})
 
-    async def _ascan(
-        self, result: ToolMessage | Command, call: dict[str, Any]
-    ) -> ToolMessage | Command:
+    async def _ascan(self, result: ToolMessage | Command, call: ToolCall) -> ToolMessage | Command:
         if not self.scan_results or not isinstance(result, ToolMessage):
             return result
         if not isinstance(result.content, str):
@@ -183,7 +181,7 @@ class ASGPMiddleware(AgentMiddleware):
         return result.model_copy(update={"content": scanned})
 
     @staticmethod
-    def _blocked(call: dict[str, Any], message: str) -> ToolMessage:
+    def _blocked(call: ToolCall, message: str) -> ToolMessage:
         return ToolMessage(
             content=message,
             tool_call_id=call.get("id") or "",

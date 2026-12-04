@@ -202,9 +202,10 @@ def asgp_tool_output_guardrail(
         try:
             scanned = await guard.ascan_result(text, source=f"tool:{tool_name}")
         except ContentQuarantined as error:
+            codes = ", ".join(error.finding_codes) or "CONTENT_QUARANTINED"
             return ToolGuardrailFunctionOutput.reject_content(
-                f"{BLOCK_PREFIX}: {error.code}",
-                output_info={"tool": tool_name, "code": error.code},
+                f"{BLOCK_PREFIX}: {codes}",
+                output_info={"tool": tool_name, "code": codes},
             )
         if scanned.startswith(("[ASGP quarantined", "[ASGP withheld")):
             return ToolGuardrailFunctionOutput.reject_content(
@@ -226,9 +227,7 @@ def asgp_needs_approval(guard: ToolGuard, tool_name: str) -> NeedsApproval:
 
     async def needs_approval(_context: Any, arguments: dict[str, Any], call_id: str) -> bool:
         try:
-            decision = await guard.acheck(
-                tool_name, dict(arguments or {}), call_id=call_id or None
-            )
+            decision = await guard.acheck(tool_name, dict(arguments or {}), call_id=call_id or None)
         except RunTerminated:
             return False
         return decision.outcome is DecisionOutcome.ESCALATE

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import anyio
 import httpx2
+import mcp_types as types
 import pytest
 from asgp_gateway.config import GatewayConfig, UpstreamServer
 from asgp_gateway.gateway import ASGPGateway, UpstreamUnavailable
@@ -138,8 +139,9 @@ def test_dead_stdio_upstream_returns_error_then_recovers(tmp_path: Path):
 
     async def run():
         managed = ManagedUpstream(
-            UpstreamServer(name="recoverable", command=sys.executable, args=[str(script)],
-                           timeout_seconds=8)
+            UpstreamServer(
+                name="recoverable", command=sys.executable, args=[str(script)], timeout_seconds=8
+            )
         )
         try:
             await managed.start()
@@ -191,8 +193,11 @@ def test_slow_tool_timeout_does_not_restart_live_stdio_server(tmp_path: Path):
     async def run():
         managed = ManagedUpstream(
             UpstreamServer(
-                name="slow", command=sys.executable, args=[str(script)],
-                timeout_seconds=5, call_timeout_seconds=0.2,
+                name="slow",
+                command=sys.executable,
+                args=[str(script)],
+                timeout_seconds=5,
+                call_timeout_seconds=0.2,
             )
         )
         try:
@@ -210,10 +215,13 @@ def test_slow_tool_timeout_does_not_restart_live_stdio_server(tmp_path: Path):
 
 def test_down_upstream_does_not_reconnect_on_every_list(monkeypatch):
     monkeypatch.delenv("MISSING_REMOTE_TOKEN", raising=False)
-    managed = ManagedUpstream(UpstreamServer(
-        name="down", url="https://remote.example/mcp",
-        headers={"Authorization": "Bearer ${MISSING_REMOTE_TOKEN}"},
-    ))
+    managed = ManagedUpstream(
+        UpstreamServer(
+            name="down",
+            url="https://remote.example/mcp",
+            headers={"Authorization": "Bearer ${MISSING_REMOTE_TOKEN}"},
+        )
+    )
 
     async def run():
         with pytest.raises(UpstreamUnavailable):
@@ -228,3 +236,17 @@ def test_down_upstream_does_not_reconnect_on_every_list(monkeypatch):
         await managed.aclose()
 
     anyio.run(run)
+
+
+def test_a_tool_the_upstream_stopped_advertising_is_not_sent():
+    """Found by mypy: this path raised TypeError instead of UpstreamUnavailable."""
+    managed = ManagedUpstream(UpstreamServer(name="mail", command=sys.executable))
+    managed._client = SimpleNamespace()  # connected; the call must not reach it
+    managed._tools = types.ListToolsResult(tools=[])
+
+    async def run():
+        with pytest.raises(UpstreamUnavailable) as caught:
+            await managed.call_tool("gone", {})
+        return caught.value.outcome_unknown
+
+    assert anyio.run(run) is False  # nothing was sent, so the outcome is known

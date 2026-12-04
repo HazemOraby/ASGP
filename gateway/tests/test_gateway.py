@@ -467,6 +467,17 @@ def test_register_without_agent_session(tmp_path: Path, monkeypatch) -> None:
         assert client.get("/api/v1/tools", headers=h(USER)).json()[0]["name"] == "read_email"
 
 
+def test_the_registration_gateway_blocks_any_tool_call() -> None:
+    """``asgp-gateway register`` only discovers tools; its guard refuses every call."""
+    from uuid import UUID
+
+    from asgp_gateway.cli import _DiscoveryOnly
+
+    guard = ToolGuard(_DiscoveryOnly(), session_id=UUID(int=0))
+    decision = guard.check("read_email", {"limit": 1})
+    assert decision.outcome.value == "BLOCK" and not decision.allowed
+
+
 def test_config_validation_and_tool_registration(tmp_path: Path, monkeypatch) -> None:
     with pytest.raises(ValueError):
         GatewayConfig.model_validate({"upstreams": [{"name": "x"}]})
@@ -496,7 +507,6 @@ def test_config_validation_and_tool_registration(tmp_path: Path, monkeypatch) ->
 
     upstream = Upstream()
     with gateway(tmp_path) as client:
-
         route_sdk_to(client, monkeypatch)
         monkeypatch.setenv("ASGP_ADMIN_KEY", ADMIN)
 

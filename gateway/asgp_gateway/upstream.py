@@ -17,12 +17,13 @@ import logging
 import os
 import time
 from contextlib import AsyncExitStack
-from typing import Any
+from typing import Any, cast
 
 import anyio
 import httpx2
 import mcp_types as types
 from mcp import Client, MCPError, StdioServerParameters
+from mcp.client.session import ProgressFnT
 from mcp.client.streamable_http import streamable_http_client
 
 from asgp_gateway.config import UpstreamServer
@@ -98,8 +99,15 @@ def _transport_failed(error: Exception) -> bool:
         return error.code == -32000 and error.message == "Connection closed"
     return isinstance(
         error,
-        (anyio.BrokenResourceError, anyio.ClosedResourceError, anyio.EndOfStream,
-         httpx2.TransportError, ConnectionError, OSError, EOFError),
+        (
+            anyio.BrokenResourceError,
+            anyio.ClosedResourceError,
+            anyio.EndOfStream,
+            httpx2.TransportError,
+            ConnectionError,
+            OSError,
+            EOFError,
+        ),
     )
 
 
@@ -142,9 +150,7 @@ class ManagedUpstream:
                 timeout=self.config.timeout_seconds,
             )
             check_refused_capabilities(client, self.config.name)
-            tools = await asyncio.wait_for(
-                client.list_tools(), timeout=self.config.timeout_seconds
-            )
+            tools = await asyncio.wait_for(client.list_tools(), timeout=self.config.timeout_seconds)
         except BaseException:
             await stack.aclose()
             raise
@@ -218,14 +224,16 @@ class ManagedUpstream:
         client = self._client
         assert client is not None
         if self._tools is None or name not in {tool.name for tool in self._tools.tools}:
-            raise UpstreamUnavailable(f"Tool {name} is no longer advertised by {self.config.name}")
+            logger.warning("Tool %s is no longer advertised by %s", name, self.config.name)
+            raise UpstreamUnavailable()
         try:
             return await asyncio.wait_for(
                 client.call_tool(
                     name,
                     arguments,
                     read_timeout_seconds=self.config.call_timeout_seconds,
-                    progress_callback=progress_callback,
+                    # Same signature; mcp types it as a Protocol with an async __call__.
+                    progress_callback=cast("ProgressFnT | None", progress_callback),
                 ),
                 timeout=self.config.call_timeout_seconds,
             )

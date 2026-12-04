@@ -116,8 +116,8 @@ not see:
 from asgp_sdk.adapters import langchain, openai_agents, claude_agent
 
 langchain.check_coverage(agent, trusted_nodes=("agent",)).warn()  # compiled graph / create_agent
-openai_agents.check_coverage(agent).warn()                        # Agent and its handoffs
-claude_agent.check_coverage(options).warn()                       # ClaudeAgentOptions
+openai_agents.check_coverage(agent).warn()  # Agent and its handoffs
+claude_agent.check_coverage(options).warn()  # ClaudeAgentOptions
 ```
 
 - `unguarded`: tools whose calls never reach ASGP. These include tools without the ASGP

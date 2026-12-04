@@ -45,14 +45,16 @@ from uuid import UUID, uuid4
 
 import httpx
 
-from asgp_sdk.client import ContentGuard, Verifier
+from asgp_sdk.client import AsyncContentGuard, AsyncVerifier, ContentGuard, Verifier
 from asgp_sdk.contracts import (
     ActionRequest,
     ApprovalResult,
     ApprovalState,
     ContentDisposition,
     ContentIngressRequest,
+    ContentIngressResult,
     DecisionOutcome,
+    VerificationResult,
 )
 from asgp_sdk.exceptions import (
     ActionBlocked,
@@ -252,14 +254,27 @@ async def _call(function: Callable[..., Any], *args: Any) -> Any:
     return await asyncio.to_thread(function, *args)
 
 
+def _request_of(step: _PendingCheck) -> ActionRequest:
+    if step.request is None:  # fail closed; _begin_check always builds one
+        raise RuntimeError("no action request to verify")
+    return step.request
+
+
+def _discard(value: object) -> None:
+    """Close a coroutine that will never be awaited (an async client used from sync code)."""
+    close = getattr(value, "close", None)
+    if callable(close):
+        close()
+
+
 class ToolGuard:
     def __init__(
         self,
-        verifier: Verifier,
+        verifier: Verifier | AsyncVerifier,
         *,
         session_id: UUID | str,
         intent_token: IntentTokenSource = None,
-        content_guard: ContentGuard | None = None,
+        content_guard: ContentGuard | AsyncContentGuard | None = None,
         max_blocks: int = 5,
         max_unavailable: int = 10,
         approval_timeout_seconds: float = 300,
@@ -363,7 +378,10 @@ class ToolGuard:
         if isinstance(step, GuardDecision):
             return step
         try:
-            result = self.verifier.verify(step.request)
+            result = self.verifier.verify(_request_of(step))
+            if not isinstance(result, VerificationResult):  # an async verifier: use acheck
+                _discard(result)
+                raise TypeError("this verifier is async; call ToolGuard.acheck")
         except Exception as error:  # fail closed on any verification problem
             return self._finish_check(step, error=error)
         return self._finish_check(step, result=result)
@@ -379,7 +397,7 @@ class ToolGuard:
         if isinstance(step, GuardDecision):
             return step
         try:
-            result = await _call(self.verifier.verify, step.request)
+            result = await _call(self.verifier.verify, _request_of(step))
         except Exception as error:  # fail closed on any verification problem
             return self._finish_check(step, error=error)
         return self._finish_check(step, result=result)
@@ -714,9 +732,11 @@ class ToolGuard:
         may still be granted). Use ``check_approval`` for the reason.
         """
         outcome = self.check_approval(decision)
-        if outcome.status in ("unavailable", "granted"):  # "granted" cannot occur here
-            return "pending"
-        return "rejected" if outcome.status == "denied" else outcome.status
+        if outcome.status == "approved":
+            return "approved"
+        if outcome.status == "denied":
+            return "rejected"
+        return "pending"  # also "unavailable"; "granted" cannot occur here
 
     # --- results ----------------------------------------------------------------------
 
@@ -726,6 +746,9 @@ class ToolGuard:
         try:
             result = self.content_guard.ingest_content(self._scan_request(text, source))
         except Exception:
+            return SCAN_UNAVAILABLE
+        if not isinstance(result, ContentIngressResult):  # an async guard: use ascan_result
+            _discard(result)
             return SCAN_UNAVAILABLE
         return _scanned(result)
 

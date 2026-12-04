@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 from uuid import UUID, uuid4
 
+import anyio
 import httpx
 import pytest
 from asgp_sdk import (
@@ -342,3 +343,22 @@ def test_async_adapters_never_send_guard_calls_to_a_thread(tmp_path: Path, monke
     assert message.content == "2 emails"
     assert not result.is_error
     assert guard_calls == []
+
+
+def test_sync_check_and_scan_with_an_async_client_fail_closed() -> None:
+    """An async client used from sync code never lets a call through (and leaks no coroutine)."""
+    import warnings
+
+    from asgp_sdk import AsyncASGPClient
+    from asgp_sdk.contracts import DecisionOutcome
+    from asgp_sdk.guard import SCAN_UNAVAILABLE, ToolGuard
+
+    client = AsyncASGPClient("http://127.0.0.1:9", api_key="k", max_retries=0)
+    guard = ToolGuard(client, session_id=uuid4(), intent_token="t", content_guard=client)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)  # "coroutine was never awaited"
+        decision = guard.check("read_email", {"limit": 1})
+        scanned = guard.scan_result("hello", source="tool:x")
+    assert decision.outcome is not DecisionOutcome.ALLOW
+    assert scanned == SCAN_UNAVAILABLE
+    anyio.run(client.aclose)
