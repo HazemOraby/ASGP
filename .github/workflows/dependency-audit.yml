@@ -3,8 +3,20 @@ name: Dependency audit
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "**/pyproject.toml"
+      - "requirements*.txt"
+      - "frontend/package.json"
+      - "frontend/pnpm-lock.yaml"
+      - ".github/workflows/dependency-audit.yml"
   push:
     branches: [main]
+    paths:
+      - "**/pyproject.toml"
+      - "requirements*.txt"
+      - "frontend/package.json"
+      - "frontend/pnpm-lock.yaml"
+      - ".github/workflows/dependency-audit.yml"
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
