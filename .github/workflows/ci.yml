@@ -124,7 +124,7 @@ jobs:
         run: python scripts/packaging.py smoke
 
       - name: Keep the built files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: asgp-dist
           path: dist/
