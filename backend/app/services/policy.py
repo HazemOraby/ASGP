@@ -36,9 +36,13 @@ def _string_values(value: Any) -> list[str] | object:
 
 def _inside_roots(requested: str, roots: Iterable[str]) -> bool:
     candidate = Path(requested)
+    if not candidate.is_absolute():
+        # A relative path means whatever the tool's working directory makes of it, which ASGP
+        # can't see: refuse it rather than guess the root it is relative to (ASGP-74).
+        return False
     for root_text in roots:
         root = Path(root_text).resolve()
-        target = candidate.resolve() if candidate.is_absolute() else (root / candidate).resolve()
+        target = candidate.resolve()
         if target == root or root in target.parents:
             return True
     return False
@@ -212,6 +216,13 @@ class PermissionPolicy:
                         "The session has no allowed paths for this path parameter.",
                     )
                 for value in values:
+                    if not Path(value).is_absolute():
+                        return PolicyResult(
+                            False,
+                            "PATH_NOT_ABSOLUTE",
+                            "Use an absolute path: a relative one depends on the tool's "
+                            "working directory.",
+                        )
                     if not _inside_roots(value, session.allowed_paths):
                         return PolicyResult(
                             False, "PATH_OUTSIDE_BOUNDARY", "Path is outside allowed roots."

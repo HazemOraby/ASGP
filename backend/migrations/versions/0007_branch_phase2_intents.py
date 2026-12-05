@@ -14,9 +14,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.add_column(
         "sessions",
-        sa.Column(
-            "requires_intent_token", sa.Boolean(), nullable=False, server_default=sa.false()
-        ),
+        sa.Column("requires_intent_token", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
     op.add_column("intent_anchors", sa.Column("confirmed_by", sa.String(120), nullable=True))
     op.create_table(

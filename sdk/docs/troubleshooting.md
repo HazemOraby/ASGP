@@ -9,6 +9,8 @@ Keep API keys, tokens and raw tool content out of logs.
 | `UNKNOWN_SESSION`, `SESSION_NOT_ACTIVE` | Use the active session created from the confirmed draft. A revoked session needs a new human-confirmed session. |
 | `UNREGISTERED_TOOL`, `UNKNOWN_TOOL` | Match the registered tool name and the adapter's dispatch name, including any prefix. |
 | `TOOL_OUTSIDE_SCOPE`, `TOOL_EXPLICITLY_FORBIDDEN` | Review the confirmed intent and the proposed action with the session owner. Only the owner can authorize a scope change, subject to policy. |
+| `SESSION_AGENT_MISMATCH` | The session is bound to another agent key (the one that drafted it, or the one the owner named). Use that key, or draft a new session with this one. |
+| `PATH_NOT_ABSOLUTE` | Pass absolute paths to tools with path parameters. A relative path depends on the tool's working directory, which ASGP can't see. |
 | `PATH_OUTSIDE_BOUNDARY`, `DESTINATION_OUTSIDE_BOUNDARY` | Check the actual argument against the approved paths or destinations. Use a permitted target or ask the owner to review the scope. |
 | `INTENT_TOKEN_MISSING`, `INTENT_TOKEN_UNAVAILABLE` | Pass the signed token returned on confirmation, or check the token file or provider. The agent must not use the human API key. |
 | `INTENT_TOKEN_MALFORMED`, `INTENT_TOKEN_INVALID_SIGNATURE`, `INTENT_TOKEN_SESSION_MISMATCH` | Confirm the token came from the same trusted backend and belongs to this session. Check the public key used for local verification. |

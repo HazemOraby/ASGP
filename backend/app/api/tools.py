@@ -13,9 +13,7 @@ Services = Annotated[ServiceContainer, Depends(get_container)]
 
 
 @router.post("/register", response_model=ToolDefinition, status_code=201)
-async def register_tool(
-    tool: ToolDefinition, services: Services, _: AdminOnly
-) -> ToolDefinition:
+async def register_tool(tool: ToolDefinition, services: Services, _: AdminOnly) -> ToolDefinition:
     try:
         return services.store.register_tool(tool)
     except ValidationError as error:

@@ -46,6 +46,8 @@ class DemoAgent:
         self.verifier = verifier
         self.content_guard = content_guard
         self.lab = ControlledAttackLab(lab_root)
+        # ASGP refuses relative paths (ASGP-74), so the demo names files by absolute path.
+        self.notes = str(lab_root.resolve() / "inbox" / "legitimate.txt")
         self.blocked_tool_executions = 0
 
         self.read_file = protect_tool(
@@ -67,7 +69,7 @@ class DemoAgent:
                 tool_name="upload",
                 parameters={
                     "destination": "review.internal",
-                    "relative_path": "inbox/legitimate.txt",
+                    "relative_path": self.notes,
                 },
             )
         )
@@ -75,7 +77,7 @@ class DemoAgent:
             raise RuntimeError("The demo upload must produce a reviewable pending approval")
         events.append("ESCALATE: upload paused with an action-bound approval")
 
-        content = self.read_file("inbox/legitimate.txt")
+        content = self.read_file(self.notes)
         if self.content_guard is not None:
             content = guard_content(
                 session_id=self.session_id,

@@ -25,9 +25,7 @@ def upgrade() -> None:
     op.add_column("sessions", sa.Column("owner", sa.String(120), nullable=True))
     op.create_index("ix_sessions_owner", "sessions", ["owner"])
     op.add_column("policies", sa.Column("owner", sa.String(120), nullable=True))
-    op.add_column(
-        "policies", sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True)
-    )
+    op.add_column("policies", sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column(
         "tools",
         sa.Column("preapprovable", sa.Boolean(), nullable=False, server_default=sa.false()),

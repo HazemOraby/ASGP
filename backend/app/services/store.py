@@ -68,8 +68,10 @@ class DatabaseStore:
         confirmed_by: str | None = None,
         requires_intent_token: bool = False,
         owner: str | None = None,
+        agent: str | None = None,
     ) -> Session:
-        """``owner`` is the principal name of the creating / confirming user (FR-3.2)."""
+        """``owner`` is the principal name of the creating / confirming user (FR-3.2); ``agent``
+        the agent key bound to the session (ASGP-74), ``None`` for any agent key."""
         now, session_id = datetime.now(UTC), uuid4()
         with self.database.session() as db:
             session_record = SessionRecord(
@@ -79,6 +81,7 @@ class DatabaseStore:
                 risk_score=0,
                 requires_intent_token=requires_intent_token,
                 owner=owner,
+                agent=agent,
             )
             db.add(session_record)
             db.flush()
@@ -1093,6 +1096,7 @@ class DatabaseStore:
             requires_intent_token=bool(record.requires_intent_token),
             confirmed_by=anchor.confirmed_by,
             owner=record.owner,
+            agent=record.agent,
             created_at=record.created_at,
         )
 

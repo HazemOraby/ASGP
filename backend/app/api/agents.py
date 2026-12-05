@@ -13,9 +13,7 @@ Services = Annotated[ServiceContainer, Depends(get_container)]
 
 
 @router.post("", response_model=AgentIdentity, status_code=201)
-async def create_agent(
-    request: AgentCreate, services: Services, _: AdminOnly
-) -> AgentIdentity:
+async def create_agent(request: AgentCreate, services: Services, _: AdminOnly) -> AgentIdentity:
     return services.store.create_agent(request)
 
 

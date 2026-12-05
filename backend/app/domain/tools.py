@@ -124,6 +124,5 @@ class ToolDefinition(BaseModel):
     def is_high_impact(self) -> bool:
         """High-impact calls always need a human (risk-adaptive approval, DESIGN.md §6)."""
         return (
-            self.sensitivity in HIGH_IMPACT_SENSITIVITIES
-            or self.category in HIGH_IMPACT_CATEGORIES
+            self.sensitivity in HIGH_IMPACT_SENSITIVITIES or self.category in HIGH_IMPACT_CATEGORIES
         )
