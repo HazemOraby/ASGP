@@ -15,6 +15,44 @@ docker-compose up --build
 
 Wait for PostgreSQL to become healthy, then open `http://127.0.0.1:4173`. API documentation is at `http://127.0.0.1:8000/docs`. Stop with `docker-compose down`; add `-v` only when deliberately deleting the demo database.
 
+## Backups and audit checks
+
+### Database backups
+
+`scripts/backup_db.sh` makes one `pg_dump` backup (custom format, compressed) and checks that `pg_restore` can read it. It writes the backup to `ASGP_BACKUP_DIR` (default `./backups`) and keeps the newest `ASGP_BACKUP_KEEP` (default 14). Run it from cron or a systemd timer. For example, daily at 02:00:
+
+```cron
+0 2 * * * cd /srv/asgp && scripts/backup_db.sh >>/var/log/asgp-backup.log 2>&1
+```
+
+Or let Compose do it: `docker compose --profile ops up -d backup` dumps every `ASGP_BACKUP_INTERVAL_SECONDS` (default one day) into `./backups` with the same retention. For another Compose file, set `ASGP_COMPOSE`, for example `ASGP_COMPOSE="docker compose -f compose.prod.yaml --env-file deploy/prod.env"`. Copy the backups to another machine or to object storage: a backup on the database host is lost with that host.
+
+### Restore
+
+```bash
+scripts/restore_db.sh backups/asgp-20261205T020000Z.dump
+```
+
+This stops the backend, replaces the database contents with the backup in one transaction (`pg_restore --clean --if-exists`), starts the backend again and verifies every audit chain. CI does the whole cycle on every run of the Compose job (`scripts/check_backup_restore.sh`): it backs up a stack with audit events, destroys the database volume, starts an empty database, restores, and requires the same sessions with no problems.
+
+### Scheduled audit-chain check and checkpoints
+
+Before, a broken audit chain was found only when someone called `POST /audit/{session}/verify`. The audit head was kept only in the database it protects, so someone able to rewrite the database could recompute every hash and the chain would still verify.
+
+`python -m app.ops` (in the backend image) adds:
+
+- `verify-audit`: verifies every session's chain once. It exits with status 1 and logs `AUDIT ALERT` lines when any chain is broken.
+- `checkpoint --checkpoint-dir DIR`: if every chain verifies, writes a **signed checkpoint**, a JSON file with each session's audit head (sequence, entry hash, event count), signed with Ed25519.
+- `monitor --checkpoint-dir DIR --interval SECONDS`: runs both on a schedule. Every run verifies every chain, checks the database against every kept checkpoint (a recorded event that is gone, changed or rewritten is reported), and writes a new checkpoint only if nothing failed, so a tampered chain is never signed as good. Failures are logged at `ERROR` as `AUDIT ALERT: ...`; point your log alerting at that text.
+- `public-key`: prints the checkpoint public key.
+
+`docker compose --profile ops up -d audit-monitor` runs the monitor (default every hour, `ASGP_AUDIT_CHECK_INTERVAL_SECONDS`) and writes checkpoints to `./audit-checkpoints`.
+
+- **The checkpoint key:** set `ASGP_CHECKPOINT_SIGNING_KEY`, base64 of a 32-byte seed: `python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"`. Use a different key from `ASGP_INTENT_SIGNING_KEY`, and keep it out of the database. Without it, the monitor refuses to start.
+- **Outside the database:** keep the checkpoint folder on another disk or host, or sync it to write-once storage. An attacker who can rewrite both the database and the checkpoints, and who holds the key, is not detected.
+- **Checking with only the public key:** an auditor can run `ASGP_CHECKPOINT_PUBLIC_KEY=<key> python -m app.ops verify-audit --checkpoint-dir DIR` without the signing key.
+- **After restoring an older backup:** checkpoints newer than the backup report the events that the restore removed. Move those checkpoints aside once you have confirmed the restore was intended.
+
 ## Native developer path
 
 ```powershell

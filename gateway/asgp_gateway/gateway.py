@@ -170,6 +170,8 @@ class PromptRoute:
     original_name: str
 
 
+METADATA_SCAN_CONCURRENCY = 8
+"""Tool metadata scans in flight at once during discovery (each is one ASGP request)."""
 READ_RESOURCE_TOOL = "read_resource"
 """The tool ASGP checks for every ``resources/read``, with arguments ``{"uri": <uri>}``.
 
@@ -388,6 +390,20 @@ class ASGPGateway:
         """Older-protocol client connections, told about upstream tool changes outside a
         request (2026-07-28 clients get them on their ``subscriptions/listen`` stream)."""
         self._tools_changed_lock = asyncio.Lock()
+        self._ready = asyncio.Event()
+        self._ready.set()
+        """Cleared while start-up (upstreams, discovery) still runs in the background: every
+        MCP request then waits for it, so no tool is advertised before its checks pass."""
+
+    def starting(self) -> None:
+        """Start-up has begun in the background: hold requests until :meth:`started`."""
+        self._ready.clear()
+
+    def started(self) -> None:
+        self._ready.set()
+
+    async def until_started(self) -> None:
+        await self._ready.wait()
 
     async def discover(self) -> dict[str, Route]:
         """Collect upstream tools. Name clashes are exposed as ``<upstream>__<tool>``."""
@@ -409,10 +425,17 @@ class ASGPGateway:
         except (ValueError, OSError) as error:
             logger.warning("Invalid tool lock file: %s", error)
             pins = {}
-        for upstream_name, tool in listed:
+        # The metadata scans are ASGP round trips: run them side by side (ASGP-60).
+        scans = asyncio.Semaphore(METADATA_SCAN_CONCURRENCY)
+
+        async def withheld_reason(tool: types.Tool) -> str | None:
+            async with scans:
+                return await asyncio.to_thread(self._metadata_withheld, tool, fingerprint(tool))
+
+        reasons = await asyncio.gather(*(withheld_reason(tool) for _, tool in listed))
+        for (upstream_name, tool), withheld in zip(listed, reasons, strict=True):
             exposed = tool.name if counts[tool.name] == 1 else f"{upstream_name}__{tool.name}"
             tool_fingerprint = fingerprint(tool)
-            withheld = await asyncio.to_thread(self._metadata_withheld, tool, tool_fingerprint)
             if withheld is not None:
                 hidden[exposed] = withheld
                 logger.warning("Tool %s hidden: %s", exposed, withheld)
@@ -1009,22 +1032,26 @@ class ASGPGateway:
     def build_server(self) -> Server:
         async def on_list_tools(ctx: Any, _params: Any) -> types.ListToolsResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.list_tools()
 
         async def on_list_resources(ctx: Any, _params: Any) -> types.ListResourcesResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.list_resources()
 
         async def on_list_resource_templates(
             ctx: Any, _params: Any
         ) -> types.ListResourceTemplatesResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.list_resource_templates()
 
         async def on_read_resource(
             ctx: Any, params: types.ReadResourceRequestParams
         ) -> types.ReadResourceResult:
             self._remember(ctx)
+            await self.until_started()
             guard = self._request_guard(ctx)
             cancel_requested = getattr(ctx, "cancel_requested", None)
             return await self.read_resource(
@@ -1036,12 +1063,14 @@ class ASGPGateway:
 
         async def on_list_prompts(ctx: Any, _params: Any) -> types.ListPromptsResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.list_prompts()
 
         async def on_get_prompt(
             ctx: Any, params: types.GetPromptRequestParams
         ) -> types.GetPromptResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.get_prompt(
                 params.name, params.arguments, guard=self._request_guard(ctx)
             )
@@ -1050,6 +1079,7 @@ class ASGPGateway:
             ctx: Any, params: types.CallToolRequestParams
         ) -> types.CallToolResult:
             self._remember(ctx)
+            await self.until_started()
             if await self.refresh_registered():
                 await _notify_tools_changed(ctx, self._events)
             guard = self.guard
