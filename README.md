@@ -44,7 +44,7 @@ Rules beat scores, every error fails closed, and the optional LLM judge runs loc
 ## See it in action
 
 <p align="center">
-  <img src="docs/assets/dashboard-command-center.png" alt="ASGP dashboard: decision stream, blocked actions and a valid audit chain" width="900">
+  <img src="docs/assets/asgp-demo.gif" alt="ASGP: sign in, review and confirm intent, approve an upload, then verify the audit" width="900">
 </p>
 
 The [live demo](docs/DEMO_SCRIPT.md) runs an agent through the full lifecycle. This output is from a run on Windows with Docker Desktop:
@@ -90,7 +90,7 @@ The same commands work in PowerShell, macOS Terminal and any Linux shell.
 
 | | |
 | --- | --- |
-| **Dashboard** | <http://localhost:4173>, then paste `dev-user-key-change-me` into *Dashboard API key* |
+| **Dashboard** | <http://localhost:4173>, then sign in with `dev-user-key-change-me` |
 | **API docs** | <http://localhost:8000/docs> |
 
 > [!WARNING]
@@ -294,3 +294,8 @@ ASGP is an integration-boundary control, not a sandbox. A valid signature proves
 ## License
 
 [MIT](LICENSE) © 2026 ASGP team. ASGP is a graduation project.
+
+
+Dashboard authentication setup: [browser sign-in](docs/DASHBOARD_SIGN_IN.md).
+Production requires trusted HTTPS. Development also accepts HTTP on localhost,
+127.0.0.1 or ::1, including the one-command Compose dashboard.

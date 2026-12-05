@@ -144,3 +144,14 @@ environment); the Ollama judge and drafter paths were not run.
 
 Not done here (follow-ups): dashboard pages for intent drafts, policies and pre-approvals; the
 false-positive fix L03; anything from `judge-release-injection-signal`.
+
+
+## ASGP-61 — dashboard browser sessions
+
+- [x] Database-backed opaque browser sessions, migration 0012, fixed eight-hour expiry, key invalidation, host-only Secure/HttpOnly/SameSite=Strict cookie, server revocation.
+- [x] Sign-in and Account actions replace persistent browser key storage.
+- [x] Nine HTTPS Edge browser tests passed against native backend and migrated SQLite: sign-in/reload, invalid credentials, cookie flags, storage, Change key and revoked-cookie rejection, logout, full draft/approval/demo/audit lifecycle, other-owner isolation, and six theme cases. Fifteen session/rate-limit backend tests passed.
+- [x] Re-recorded README GIF from six actual browser screenshots after integrating the latest ASGP-68 branch. PR #110 remains a merge-order dependency.
+- [ ] Final latest-commit CI and human review before merge.
+
+Local backend: 324 passed, two service-dependent skips, one Windows-only ASGP-15 path expectation failure previously reported. Frontend build/lint/unit tests passed in CI on the previous commit; local Vitest workers fail under the installed Windows Node/undici combination. Native browser validation uses a trusted temporary localhost certificate with no TLS-validation bypass. Docker is unavailable locally; the Compose/PostgreSQL browser CI job still needs its own run.

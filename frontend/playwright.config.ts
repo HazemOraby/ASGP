@@ -15,7 +15,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
-    baseURL: process.env.E2E_DASHBOARD_URL ?? 'http://127.0.0.1:4173',
+    baseURL: process.env.E2E_DASHBOARD_URL ?? 'https://localhost:4173',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: record ? 'on' : 'off',

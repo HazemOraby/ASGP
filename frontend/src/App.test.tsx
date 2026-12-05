@@ -7,7 +7,8 @@ import { APPROVAL_ID, SESSION_ID, approval, escalation, session, verification } 
 type Call = { path: string; method: string; key: string | null; body: unknown }
 type Handler = (call: Call) => { status: number; body: unknown } | undefined
 
-const API = 'http://127.0.0.1:8000/api/v1'
+const API = '/api/v1'
+let signedIn = true
 const KEY = 'alice-key-0123456789abcdef'
 
 /** A fake ASGP API: records every call and answers like the backend for one pending approval. */
@@ -36,7 +37,12 @@ function mockApi(override?: Handler) {
 }
 
 function defaultAnswer(call: Call): { status: number; body: unknown } {
-  if (call.key !== KEY) return { status: 401, body: { detail: 'Missing or invalid API key' } }
+  if(call.path==='/auth/session'){
+    if(call.method==='POST'){signedIn=true;return {status:200,body:{name:'alice'}}}
+    if(call.method==='DELETE'){signedIn=false;return {status:204,body:null}}
+    return {status:signedIn?200:401,body:signedIn?{name:'alice'}:{detail:'Sign in required'}}
+  }
+  if (!signedIn) return { status: 401, body: { detail: 'Missing or invalid API key' } }
   const routes: Record<string, unknown> = {
     '/sessions': [session],
     '/approvals': [approval],
@@ -51,18 +57,20 @@ function defaultAnswer(call: Call): { status: number; body: unknown } {
 }
 
 function openApprovals(key: string | null = KEY) {
-  if (key) localStorage.setItem('asgp.apiKey', key)
+  signedIn=Boolean(key)
   window.history.pushState({}, '', '/approvals')
   return render(<App />)
 }
 
 beforeEach(() => {
   vi.unstubAllGlobals()
+  signedIn=true
 })
 
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  signedIn=true
 })
 
 describe('dashboard governance pages', () => {
@@ -96,14 +104,14 @@ describe('dashboard governance pages', () => {
     localStorage.setItem('asgp.apiKey', KEY)
     render(<App />)
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Intent Drafts' }))
+    await user.click(await screen.findByRole('button', { name: 'Intent Drafts' }))
     const allowed = await screen.findByLabelText('Allowed paths')
     await user.clear(allowed)
     await user.type(allowed, '/reports/quarterly')
     await user.click(screen.getByRole('button', { name: 'Confirm draft' }))
     expect(await screen.findByText('Draft confirmed. Session created.')).toBeInTheDocument()
     expect(calls).toContainEqual({
-      path: '/intents/drafts/demo-draft/confirm', method: 'POST', key: KEY,
+      path: '/intents/drafts/demo-draft/confirm', method: 'POST', key: null,
       body: { allowed_tools: ['read_file'], forbidden_tools: ['write_file'], allowed_paths: ['/reports/quarterly'], allowed_destinations: [] },
     })
     await user.click(screen.getByText('Show intent token'))
@@ -124,7 +132,7 @@ describe('dashboard governance pages', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Reject draft' }))
     expect(await screen.findByText('Draft rejected.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Confirm draft' })).not.toBeInTheDocument()
-    expect(calls).toContainEqual({ path: '/intents/drafts/demo-draft/reject', method: 'POST', key: KEY, body: undefined })
+    expect(calls).toContainEqual({ path: '/intents/drafts/demo-draft/reject', method: 'POST', key: null, body: undefined })
   })
 
   it('lists global rules and submits a deny rule and a pre-approval with personal scope', async () => {
@@ -163,10 +171,10 @@ describe('dashboard governance pages', () => {
     await user.click(screen.getByRole('button', { name: 'Create pre-approval' }))
     expect(await screen.findByText('Created APPROVE_EMAIL.')).toBeInTheDocument()
     expect(calls.filter(call => call.method === 'POST' && call.path.startsWith('/policies'))).toEqual([
-      { path: '/policies?scope=own', method: 'POST', key: KEY, body: {
+      { path: '/policies?scope=own', method: 'POST', key: null, body: {
         name: 'DENY_EXTERNAL', effect: 'deny', tool_name: null, rules: [{ field: 'destination', operator: 'equals', value: 'external' }],
       } },
-      { path: '/policies?scope=own', method: 'POST', key: KEY, body: {
+      { path: '/policies?scope=own', method: 'POST', key: null, body: {
         name: 'APPROVE_EMAIL', effect: 'preapprove', tool_name: 'send_email', destination_pattern: '*@example.org',
         expires_at: new Date(localExpiry).toISOString(),
       } },
@@ -200,36 +208,58 @@ describe('dashboard governance pages', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm delete MY_RULE' }))
     await waitFor(() => expect(screen.queryByText('MY_RULE')).not.toBeInTheDocument())
     expect(calls.filter(call => call.method !== 'GET' && call.path.startsWith('/policies/')).map(call => [call.method, call.path, call.key])).toEqual([
-      ['PUT', '/policies/own-1/disable', KEY],
-      ['DELETE', '/policies/own-1', KEY],
+      ['PUT', '/policies/own-1/disable', null],
+      ['DELETE', '/policies/own-1', null],
     ])
   })
 })
 
-describe('API key and unauthorized answers', () => {
-  it('shows the unauthorized answer and fails closed without a key', async () => {
-    const calls = mockApi()
+describe('browser sign-in', () => {
+  it('shows sign-in without fetching owner data and clears legacy storage', async () => {
+    const calls=mockApi()
+    localStorage.setItem('asgp.apiKey',KEY)
+    sessionStorage.setItem('asgp.apiKey',KEY)
     openApprovals(null)
-
-    expect(await screen.findByText('Live data unavailable')).toBeInTheDocument()
-    expect(screen.getByText(/Missing or invalid API key/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /approve once/i })).not.toBeInTheDocument()
-    expect(calls.every((call) => call.key === null)).toBe(true)
+    expect(await screen.findByRole('heading',{name:'Sign in to ASGP'})).toBeInTheDocument()
+    expect(calls.some(c=>c.path==='/sessions')).toBe(false)
+    expect(localStorage.getItem('asgp.apiKey')).toBeNull()
+    expect(sessionStorage.getItem('asgp.apiKey')).toBeNull()
   })
-
-  it('sends the saved key on every call once the user enters it', async () => {
-    const calls = mockApi()
+  it('exchanges a key, uses cookies, and revokes on change key', async () => {
+    const calls=mockApi()
     openApprovals(null)
-    await screen.findByText('Live data unavailable')
+    await userEvent.type(await screen.findByLabelText('API key'),KEY)
+    await userEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    expect(await screen.findByRole('button',{name:/approve once/i})).toBeEnabled()
+    expect(screen.queryByLabelText('API key')).not.toBeInTheDocument()
+    expect(calls).toContainEqual({path:'/auth/session',method:'POST',key:null,body:{key:KEY}})
+    expect(calls.every(c=>c.key===null)).toBe(true)
+    for(const [,init] of vi.mocked(fetch).mock.calls){
+      if(init){expect(init.credentials).toBe('include');expect(new Headers(init.headers).get('X-ASGP-Browser')).toBe('1')}
+    }
+    expect(localStorage.getItem('asgp.apiKey')).toBeNull()
+    await userEvent.click(screen.getByText('Account'))
+    await userEvent.click(screen.getByRole('button',{name:'Change key'}))
+    expect(await screen.findByRole('heading',{name:'Sign in to ASGP'})).toBeInTheDocument()
+    expect(calls.some(c=>c.path==='/auth/session'&&c.method==='DELETE')).toBe(true)
+  })
+})
 
-    await userEvent.type(screen.getByLabelText('Dashboard API key'), KEY)
-    await userEvent.click(screen.getByRole('button', { name: 'Save key' }))
-
-    expect(await screen.findByRole('button', { name: /approve once/i })).toBeEnabled()
-    expect(localStorage.getItem('asgp.apiKey')).toBe(KEY)
-    const afterSave = calls.slice(calls.findIndex((call) => call.key === KEY))
-    expect(afterSave.length).toBeGreaterThan(0)
-    expect(afterSave.every((call) => call.key === KEY)).toBe(true)
+describe('session errors',()=>{
+  it('keeps rejected credentials on the sign-in screen',async()=>{
+    mockApi(c=>c.path==='/auth/session'&&c.method==='POST'?{status:401,body:{detail:'Invalid dashboard credentials'}}:undefined)
+    openApprovals(null)
+    await userEvent.type(await screen.findByLabelText('API key'),KEY)
+    await userEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid dashboard credentials')
+    expect(screen.getByLabelText('API key')).toHaveValue('')
+  })
+  it('returns to sign-in after server revocation',async()=>{
+    mockApi()
+    openApprovals()
+    await screen.findByText('Account')
+    act(()=>window.dispatchEvent(new Event('asgp-signed-out')))
+    expect(await screen.findByRole('heading',{name:'Sign in to ASGP'})).toBeInTheDocument()
   })
 })
 
@@ -244,7 +274,7 @@ describe('Approvals page', () => {
       expect(calls).toContainEqual({
         path: `/approvals/${APPROVAL_ID}/resolve`,
         method: 'POST',
-        key: KEY,
+        key: null,
         body: { resolution: 'approved' },
       }),
     )

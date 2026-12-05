@@ -230,8 +230,45 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
 
+      - name: Serve the dashboard over trusted local HTTPS
+        working-directory: frontend
+        run: |
+          # The host preview reaches the backend through this Docker bridge gateway,
+          # not container loopback. Trust only that concrete proxy address.
+          network=$(docker inspect "$(docker compose ps -q backend)" --format '{{range $name, $cfg := .NetworkSettings.Networks}}{{$name}}{{end}}')
+          gateway=$(docker network inspect "$network" --format '{{(index .IPAM.Config 0).Gateway}}')
+          test -n "$gateway"
+          FORWARDED_ALLOW_IPS="$gateway,127.0.0.1" docker compose up --detach --no-deps --force-recreate --wait backend
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout "$RUNNER_TEMP/asgp.key" -out "$RUNNER_TEMP/asgp.crt" \
+            -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+            -addext 'basicConstraints=critical,CA:TRUE'
+          chmod 600 "$RUNNER_TEMP/asgp.key"
+          mkdir -p "$HOME/.pki/nssdb"
+          if [ ! -f "$HOME/.pki/nssdb/cert9.db" ]; then certutil -N --empty-password -d "sql:$HOME/.pki/nssdb"; fi
+          certutil -A -d "sql:$HOME/.pki/nssdb" -n ASGP-CI -t 'C,,' -i "$RUNNER_TEMP/asgp.crt"
+          pnpm build
+          ASGP_TLS_CERT="$RUNNER_TEMP/asgp.crt" ASGP_TLS_KEY="$RUNNER_TEMP/asgp.key" \
+            pnpm exec vite preview --host 127.0.0.1 --port 4174 > "$RUNNER_TEMP/dashboard.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --cacert "$RUNNER_TEMP/asgp.crt" https://localhost:4174/api/v1/health; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/dashboard.log"
+          exit 1
+
       - name: Sign in, confirm the draft, approve the upload, check blocks, audit and owner-only access
         working-directory: frontend
+        env:
+          E2E_DASHBOARD_URL: https://localhost:4174
+        run: pnpm exec playwright test
+
+      - name: Check the unmodified plain HTTP Compose dashboard quick start
+        working-directory: frontend
+        env:
+          E2E_DASHBOARD_URL: http://127.0.0.1:4173
         run: pnpm exec playwright test
 
       - name: Keep screenshots, traces and the report

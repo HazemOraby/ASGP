@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Activity, BarChart3, Bell, CheckCircle2, ChevronRight, FileKey2, Gauge, LayoutDashboard, Menu, RefreshCw, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, X, XCircle } from 'lucide-react'
-import { api, getApiKey, setApiKey } from './api'
+import { api, clearLegacyKeys } from './api'
 import type { Approval, AuditEvent, AuditVerification, EvaluationReport, Finding, PipelineMetrics, RiskChange, Session } from './types'
 import { ApprovalPage } from './ApprovalPage'
 import { IntentDraftsPage } from './IntentDraftsPage'
@@ -29,12 +29,14 @@ const timeAgo=(date:string)=>{const seconds=Math.max(0,Math.floor((Date.now()-ne
 interface Snapshot{sessions:Session[];approvals:Approval[];events:AuditEvent[];risk:Record<string,RiskChange[]>;findings:Record<string,Finding[]>;verification:Record<string,AuditVerification>;metrics:PipelineMetrics}
 const empty:Snapshot={sessions:[],approvals:[],events:[],risk:{},findings:{},verification:{},metrics:{}}
 
+const SignOutContext=createContext<()=>Promise<void>>(async()=>{})
+
 function App(){
   const [theme,setTheme]=useState<Theme>(()=>{const saved=localStorage.getItem('asgp.theme');return saved==='light'||saved==='dark'?saved:'system'})
   useEffect(()=>{if(theme==='system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme=theme;localStorage.setItem('asgp.theme',theme)},[theme])
   const [view,setView]=useState<View>(()=>currentRoute().view),[data,setData]=useState<Snapshot>(empty),[loading,setLoading]=useState(true),[error,setError]=useState(''),[selectedSession,setSelectedSession]=useState<string>(()=>currentRoute().session),[selectedEvent,setSelectedEvent]=useState<AuditEvent|null>(null),[busy,setBusy]=useState(''),[menu,setMenu]=useState(false)
   const [evaluation,setEvaluation]=useState<EvaluationReport|null>(null)
-  const [keyRevision, setKeyRevision] = useState(0)
+  const onSignOut=useContext(SignOutContext)
   const load=useCallback(async(silent=false)=>{if(!silent)setLoading(true);try{const [sessions,approvals,metrics]=await Promise.all([api.sessions(),api.approvals(),api.metrics()]);const details=await Promise.all(sessions.map(async session=>{const [events,risk,findings,verification]=await Promise.all([api.audit(session.session_id),api.risk(session.session_id),api.findings(session.session_id),api.verifyAudit(session.session_id)]);return{session:session.session_id,events,risk,findings,verification}}));const snapshot:Snapshot={sessions,approvals,metrics,events:details.flatMap(x=>x.events).sort((a,b)=>+new Date(b.created_at)-+new Date(a.created_at)),risk:{},findings:{},verification:{}};details.forEach(x=>{snapshot.risk[x.session]=x.risk;snapshot.findings[x.session]=x.findings;snapshot.verification[x.session]=x.verification});setData(snapshot);setError('');setSelectedSession(current=>current||sessions[0]?.session_id||'')}catch(err){setError(err instanceof Error?err.message:'Dashboard could not reach the gateway')}finally{setLoading(false)}},[])
   // oxlint-disable-next-line react/set-state-in-effect -- initial fetch synchronizes external API state
   useEffect(()=>{void load(true);const onFocus=()=>void load(true);const onVisible=()=>{if(!document.hidden)void load(true)};window.addEventListener('focus',onFocus);document.addEventListener('visibilitychange',onVisible);const timer=window.setInterval(()=>{if(!document.hidden)void load(true)},30000);return()=>{window.clearInterval(timer);window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onVisible)}},[load])
@@ -65,7 +67,7 @@ function App(){
   const closeEvent=()=>{window.history.pushState({},'',routes[view]);setSelectedEvent(null)}
   const routeEvent=data.events.find(e=>e.event_id===currentRoute().event)
   return <div className="app-shell">
-    <aside className={menu?'sidebar open':'sidebar'}><div className="brand"><img className="brand-logo" src="/asgp-logo.png" alt="ASGP logo"/><span>ASGP</span><button className="close-menu" onClick={()=>setMenu(false)} aria-label="Close menu"><X size={19}/></button></div><nav aria-label="Main navigation"><button onClick={()=>nav('overview')} className={`nav-item ${view==='overview'?'active':''}`}><LayoutDashboard size={18}/> Command center</button><button onClick={()=>nav('sessions')} className={`nav-item ${view==='sessions'?'active':''}`}><Activity size={18}/> Sessions <span className="nav-count">{data.sessions.length}</span></button><button onClick={()=>nav('approvals')} className={`nav-item ${view==='approvals'?'active':''}`}><Bell size={18}/> Approvals <span className="nav-count accent">{pending}</span></button><button onClick={()=>nav('drafts')} className={`nav-item ${view==='drafts'?'active':''}`}><FileKey2 size={18}/> Intent Drafts</button><button onClick={()=>nav('policies')} className={`nav-item ${view==='policies'?'active':''}`}><ShieldCheck size={18}/> Policies &amp; Pre-approvals</button><button onClick={()=>nav('research')} className={`nav-item ${view==='research'?'active':''}`}><BarChart3 size={18}/> Research</button></nav><form className="key-form" onSubmit={e=>{e.preventDefault();const input=(e.currentTarget.elements.namedItem('apiKey') as HTMLInputElement);setApiKey(input.value.trim());setKeyRevision(value=>value+1);void load()}}><label htmlFor="apiKey">Dashboard API key</label><input id="apiKey" name="apiKey" type="password" autoComplete="off" defaultValue={getApiKey()} placeholder="your own user key" title="The dashboard shows only the sessions, approvals and audit data owned by this key."/><button type="submit" >Save key</button></form><div className="system-state"><span className={`status-dot ${error?'offline':''}`}/> {error?'Gateway unavailable':'Gateway connected'}<strong>{error?'Fail-closed state':'All controls active'}</strong></div></aside>
+    <aside className={menu?'sidebar open':'sidebar'}><div className="brand"><img className="brand-logo" src="/asgp-logo.png" alt="ASGP logo"/><span>ASGP</span><button className="close-menu" onClick={()=>setMenu(false)} aria-label="Close menu"><X size={19}/></button></div><nav aria-label="Main navigation"><button onClick={()=>nav('overview')} className={`nav-item ${view==='overview'?'active':''}`}><LayoutDashboard size={18}/> Command center</button><button onClick={()=>nav('sessions')} className={`nav-item ${view==='sessions'?'active':''}`}><Activity size={18}/> Sessions <span className="nav-count">{data.sessions.length}</span></button><button onClick={()=>nav('approvals')} className={`nav-item ${view==='approvals'?'active':''}`}><Bell size={18}/> Approvals <span className="nav-count accent">{pending}</span></button><button onClick={()=>nav('drafts')} className={`nav-item ${view==='drafts'?'active':''}`}><FileKey2 size={18}/> Intent Drafts</button><button onClick={()=>nav('policies')} className={`nav-item ${view==='policies'?'active':''}`}><ShieldCheck size={18}/> Policies &amp; Pre-approvals</button><button onClick={()=>nav('research')} className={`nav-item ${view==='research'?'active':''}`}><BarChart3 size={18}/> Research</button></nav><details className="key-form"><summary>Account</summary><button onClick={()=>void onSignOut()}>Change key</button><button onClick={()=>void onSignOut()}>Sign out</button></details><div className="system-state"><span className={`status-dot ${error?'offline':''}`}/> {error?'Gateway unavailable':'Gateway connected'}<strong>{error?'Fail-closed state':'All controls active'}</strong></div></aside>
     <main><header className="topbar"><button className="menu-button" onClick={()=>setMenu(true)} aria-label="Open menu"><Menu/></button><div><p className="eyebrow">SECURITY OPERATIONS</p><h1>{titles[view]}</h1></div><div className="topbar-actions"><label className="theme-control">Theme<select aria-label="Theme" value={theme} onChange={event=>setTheme(event.target.value as Theme)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><button className="live-pill" onClick={()=>void load()}><span className={`status-dot ${error?'offline':''}`}/>{loading?'Syncing…':'Refresh · 30s'} <RefreshCw size={13}/></button></div></header>
       {error&&<div className="error-banner"><TriangleAlert size={17}/><div><strong>Live data unavailable</strong><span>{error}. Start the FastAPI service on port 8000, then retry.</span></div><button onClick={()=>void load()}>Retry</button></div>}
       {loading&&<p role="status">Loading dashboard data…</p>}
@@ -73,8 +75,8 @@ function App(){
       {view==='overview'&&<Overview data={data} active={active} pending={pending} blocked={blocked} auditValid={auditValid} loading={loading} offline={Boolean(error)} onEvent={chooseEvent} onNavigate={nav}/>}
       {view==='sessions'&&<Sessions data={data} selected={selectedSession} onSelect={chooseSession} onEvent={chooseEvent}/>}
       {view==='approvals'&&<ApprovalPage approvals={data.approvals} events={data.events} busy={busy} onResolve={resolve}/>}
-      {view==='drafts'&&<IntentDraftsPage key={keyRevision} onConfirmed={()=>void load(true)}/>}
-      {view==='policies'&&<PoliciesPage key={keyRevision}/>}
+      {view==='drafts'&&<IntentDraftsPage key={0} onConfirmed={()=>void load(true)}/>}
+      {view==='policies'&&<PoliciesPage key={0}/>}
       {view==='research'&&<ResearchPage report={evaluation}/>}
     </main>
     {(selectedEvent||routeEvent)&&<EventDrawer event={(selectedEvent||routeEvent)!} findings={data.findings[(selectedEvent||routeEvent)!.session_id]||[]} onClose={closeEvent}/>}
@@ -101,4 +103,26 @@ function EventRow({event,onClick}:{event:AuditEvent;onClick:()=>void}){return <b
 function RiskPanel({sessions}:{sessions:Session[]}){const sorted=useMemo(()=>[...sessions].sort((a,b)=>b.risk_score-a.risk_score).slice(0,5),[sessions]);return <section className="risk-panel card"><div className="section-heading"><div><p className="eyebrow">EXPOSURE</p><h2>Session risk</h2></div><SlidersHorizontal size={16}/></div>{sorted.length?sorted.map(s=><div className="risk-row" key={s.session_id}><div><strong>{short(s.session_id)}</strong><small>{s.intent}</small></div><div className="risk-track"><span style={{width:`${s.risk_score}%`}}/></div><b>{s.risk_score}</b></div>):<Empty icon={<Gauge/>} title="No exposure" text="Session risk will be summarized here."/>}</section>}
 function Info({label,value,mono=false}:{label:string;value:string;mono?:boolean}){return <div className="info"><small>{label}</small><strong className={mono?'mono':''}>{value}</strong></div>}
 function Empty({icon,title,text}:{icon:React.ReactNode;title:string;text:string}){return <div className="empty-state"><span>{icon}</span><strong>{title}</strong><p>{text}</p></div>}
-export default App
+function SignInGate(){
+  const [account,setAccount]=useState<string|null>(null)
+  const [checking,setChecking]=useState(true)
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  useEffect(()=>{
+    clearLegacyKeys()
+    let active=true
+    const expired=()=>setAccount(null)
+    window.addEventListener('asgp-signed-out',expired)
+    void api.account().then(a=>{if(active)setAccount(a.name)}).catch(()=>{}).finally(()=>{if(active)setChecking(false)})
+    return()=>{active=false;window.removeEventListener('asgp-signed-out',expired)}
+  },[])
+  const signOut=async()=>{try{await api.signOut();setAccount(null);setError('')}catch{setError('Sign out failed. Retry to end the server session.')}}
+  if(checking)return <main className="card">Checking sign-in...</main>
+  if(account)return <>{error&&<p role="alert">{error}</p>}<SignOutContext.Provider value={signOut}><App key={account}/></SignOutContext.Provider></>
+  return <main className="card" style={{maxWidth:440,margin:'10vh auto',padding:32}}><h1>Sign in to ASGP</h1><p>Use your own user or administrator key. Only your data will be shown.</p><form onSubmit={async e=>{
+    e.preventDefault();const input=e.currentTarget.elements.namedItem('apiKey') as HTMLInputElement
+    const key=input.value;input.value='';setBusy(true);setError('')
+    try{const result=await api.signIn(key);setAccount(result.name)}catch(err){setError(err instanceof Error?err.message:'Sign in failed')}finally{setBusy(false)}
+  }}><label htmlFor="apiKey">API key</label><input id="apiKey" name="apiKey" type="password" autoComplete="off" required disabled={busy}/><button disabled={busy}>Sign in</button></form>{error&&<p role="alert">{error}</p>}</main>
+}
+export default SignInGate

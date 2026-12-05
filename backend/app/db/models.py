@@ -227,3 +227,12 @@ class IntentDraftRecord(Base):
     session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     resolved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class BrowserSessionRecord(Base):
+    __tablename__ = "browser_sessions"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    key_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    principal_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    principal_role: Mapped[str] = mapped_column(String(20), nullable=False)
+    expires_at: Mapped[int] = mapped_column(Integer, nullable=False, index=True)

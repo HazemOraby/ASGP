@@ -1,20 +1,18 @@
 import type { Approval, AuditEvent, AuditVerification, ConfirmedIntent, DraftScope, Finding, IntentDraft, PipelineMetrics, Policy, PolicyInput, RegisteredTool, RiskChange, Session } from './types'
 
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '')
-const KEY_STORAGE = 'asgp.apiKey'
-
-/** Dashboard calls use a human (user/admin) API key. Stored per browser; never an agent key. */
-export function getApiKey():string{
-  try{return localStorage.getItem(KEY_STORAGE)||import.meta.env.VITE_ASGP_API_KEY||''}catch{return import.meta.env.VITE_ASGP_API_KEY||''}
+const BASE_URL = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '')
+// Remove legacy secrets without reading them or falling back to build-time keys.
+export function clearLegacyKeys(){
+for (const storage of ['localStorage', 'sessionStorage'] as const) {
+  try { window[storage].removeItem('asgp.apiKey') } catch { /* unavailable */ }
 }
-export function setApiKey(key:string):void{
-  try{if(key)localStorage.setItem(KEY_STORAGE,key);else localStorage.removeItem(KEY_STORAGE)}catch{/* storage unavailable */}
 }
+clearLegacyKeys()
 
 async function request<T>(path:string, init?:RequestInit):Promise<T>{
-  const key=getApiKey()
-  const response=await fetch(`${BASE_URL}${path}`,{...init,headers:{'Content-Type':'application/json',...(key?{'X-ASGP-Key':key}:{}),...init?.headers}})
+  const response=await fetch(`${BASE_URL}${path}`,{...init,credentials:'include',headers:{'Content-Type':'application/json','X-ASGP-Browser':'1',...init?.headers}})
   if (!response.ok) {
+    if(response.status===401) window.dispatchEvent(new Event('asgp-signed-out'))
     let message = `Request failed (${response.status})`
     try {
       const { detail } = await response.json()
@@ -30,6 +28,9 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
 }
 
 export const api={
+  account:()=>request<{name:string}>('/auth/session'),
+  signIn:(key:string)=>request<{name:string}>('/auth/session',{method:'POST',body:JSON.stringify({key})}),
+  signOut:()=>request<void>('/auth/session',{method:'DELETE'}),
   health:()=>request<{status:string}>('/health'),
   sessions:()=>request<Session[]>('/sessions'),
   approvals:()=>request<Approval[]>('/approvals'),
