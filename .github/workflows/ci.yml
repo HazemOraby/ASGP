@@ -183,6 +183,9 @@ jobs:
           curl -fsS http://127.0.0.1:4173/ | grep -qi "<div id=\"root\""
           curl -fsS http://127.0.0.1:8000/api/v1/health
 
+      - name: Back up, destroy, restore and verify every audit chain (ASGP-66)
+        run: bash scripts/check_backup_restore.sh
+
       - name: Service logs on failure
         if: failure()
         run: docker compose --profile demo logs --no-color

@@ -162,7 +162,14 @@ claude -p "<task>" --mcp-config mcp.json --strict-mcp-config --allowedTools "mcp
 
 What we learned:
 
-- **Start-up time.** With the upstream started through `npx` (as in `example.gateway.json`), the gateway needed 5.3–5.9 s to answer `initialize`. Headless Claude Code waits 5 s for MCP servers, so it started without the governed tools. Installing the upstream once (`npm install --prefix <dir> @modelcontextprotocol/server-filesystem`) and starting it with `"command": "node", "args": ["<dir>/node_modules/@modelcontextprotocol/server-filesystem/dist/index.js", "<root>"]` brought this down to 3.1 s, and the tools were there. Making the gateway itself start faster is tracked in ASGP-60.
+- **Start-up time (ASGP-60).** Over stdio, the gateway now answers `initialize` as soon as the ASGP backend check has passed. Starting the upstreams, discovering their tools and scanning the tools' metadata (concurrently) then continue in the background, and every request (`tools/list`, `tools/call`, resources, prompts) waits until that has finished, so no tool is listed or called before its checks pass. Measured with `gateway/benchmarks/startup.py` (Windows 11, Python 3.13, Node 22.14, backend on the same machine, median of 5 runs):
+
+  | Upstream started with | `initialize` before → after | `tools/list` before → after |
+  |---|---|---|
+  | `npx -y @modelcontextprotocol/server-filesystem` | 6.77 s → 2.92 s | 6.78 s → 6.52 s |
+  | `node <dir>/.../dist/index.js` (installed once) | 4.22 s → 2.96 s | 4.23 s → 3.76 s |
+
+  Headless Claude Code (`claude -p`, 2.1.101) waits 5 s for an MCP server's tools, not only for `initialize`. With `npx` the tools still arrive too late (the server stays `pending`). npx alone takes about 3.3 s to start the upstream here (with or without `--prefer-offline`), on top of about 2 s of Python start-up. Starting the upstream earlier would mean starting it before the backend check, which the gateway never does. **For hosts that wait a fixed time, install the upstream once and start it with `node`**: `npm install --prefix <dir> @modelcontextprotocol/server-filesystem`, then `"command": "node", "args": ["<dir>/node_modules/@modelcontextprotocol/server-filesystem/dist/index.js", "<root>"]`. With that config, headless Claude Code connected and had the governed tools. Interactive hosts and hosts that wait longer work with `npx`.
 - **Git Bash on Windows** rewrites `--path /mcp` into a Windows path (`C:/Program Files/Git/mcp`), and the gateway then answers 404. Set `MSYS_NO_PATHCONV=1`, or start the gateway from PowerShell or cmd.
 - **Escalation demo.** `example.gateway.json` marks `move_file` as high sensitivity and `delete`. Even when the session allows it, its risk score reaches the block threshold, so ASGP blocks it (`RISK_THRESHOLD_BLOCK`) rather than escalating. A medium-sensitivity tool such as `create_directory` shows the approval flow.
 
