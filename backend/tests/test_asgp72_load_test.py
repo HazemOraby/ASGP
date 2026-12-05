@@ -7,7 +7,7 @@ import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 from app.core.config import get_settings
-from app.services.container import build_container
+from app.db.models import Base
 
 from demo.load_test.__main__ import exit_code, read_stats, report
 
@@ -110,7 +110,10 @@ def _plan(engine: sa.Engine, sql: str) -> str:
 
 def test_recent_activity_and_count_blocks_use_an_index() -> None:
     """Every verify runs both; before ASGP-72 PostgreSQL read all of ``decisions`` for them."""
-    engine = build_container("sqlite+pysqlite:///:memory:", initialize_schema=True).database.engine
+    # A plain SQLite engine, not build_container: under ASGP_TEST_DATABASE_URL the conftest
+    # sends every Database to PostgreSQL, and EXPLAIN QUERY PLAN is SQLite syntax.
+    engine = sa.create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
 
     recent = _plan(
         engine,
