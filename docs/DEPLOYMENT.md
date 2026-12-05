@@ -98,6 +98,26 @@ In production the interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are 
 
 In development nothing changes: the same problems are logged as warnings and the backend starts. The bundled `compose.yaml` is a development stack and keeps its development keys.
 
+## Key rotation
+
+### Rotating the intent-token signing key
+
+`ASGP_INTENT_SIGNING_KEY` accepts one key or a comma-separated list of `kid:base64_seed` entries (the first entry signs new tokens; the rest verify existing tokens). You can also supply previous verify-only keys in `ASGP_INTENT_PREVIOUS_SIGNING_KEYS`. Every issued token carries its `kid`, and `GET /api/v1/intents/public-key` returns all active public keys with their `kid`s.
+
+To rotate without invalidating active sessions:
+
+1. **Add the new key** as a verify-only key alongside the current signing key (`ASGP_INTENT_SIGNING_KEY=k1:<old_seed>,k2:<new_seed>`), then roll the backend so `GET /api/v1/intents/public-key` advertises both `k1` and `k2`.
+2. **Switch signing** by putting the new key first while keeping the old key active (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>,k1:<old_seed>` or `ASGP_INTENT_SIGNING_KEY=k2:<new_seed>` with `ASGP_INTENT_PREVIOUS_SIGNING_KEYS=k1:<old_seed>`). New tokens are signed with `k2`; active `k1` tokens keep verifying.
+3. **Retire the old key** once at least `ASGP_INTENT_TOKEN_TTL_SECONDS` (default 3600s) has elapsed: remove `k1` (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>`). Any token referencing `k1` is refused from that point on.
+
+### Rotating API keys
+
+`ASGP_API_KEYS` is loaded at startup. To rotate an API key without breaking callers:
+
+1. **Add the new key** alongside the existing key in `ASGP_API_KEYS` (`role:name-v2:<new_key>,role:name:<old_key>`) and restart/roll the backend.
+2. **Update callers** (agents, gateways, users) to present the new key.
+3. **Remove the old key** from `ASGP_API_KEYS` and restart/roll the backend.
+
 ## Running behind a reverse proxy
 
 API rate limiting (`ASGP_RATE_LIMIT_*`) keys its failed-authentication limit on the **client IP**, taken from the address that connects to uvicorn. ASGP itself never reads `X-Forwarded-For`, because any client can send that header.

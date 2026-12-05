@@ -114,6 +114,7 @@ def create_app(
             judge_timeout_seconds=settings.judge_timeout_seconds,
             require_intent_token=settings.require_intent_token,
             intent_signing_key=settings.intent_signing_key,
+            intent_previous_signing_keys=settings.intent_previous_signing_keys,
             intent_token_ttl_seconds=settings.intent_token_ttl_seconds,
         ),
         judge=judge,

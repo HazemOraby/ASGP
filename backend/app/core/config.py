@@ -33,6 +33,7 @@ class Settings(BaseModel):
     judge_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
     require_intent_token: bool = False
     intent_signing_key: str = ""
+    intent_previous_signing_keys: str = ""
     intent_token_ttl_seconds: int = Field(default=3600, ge=60, le=7 * 24 * 3600)
     # Maximum lifetime of a user's standing pre-approval.
     preapproval_ttl_seconds: int = Field(default=24 * 3600, ge=60, le=30 * 24 * 3600)
@@ -103,6 +104,7 @@ class Settings(BaseModel):
             ).lower()
             in {"1", "true", "yes"},
             intent_signing_key=env("ASGP_INTENT_SIGNING_KEY", ""),
+            intent_previous_signing_keys=env("ASGP_INTENT_PREVIOUS_SIGNING_KEYS", ""),
             intent_token_ttl_seconds=int(env("ASGP_INTENT_TOKEN_TTL_SECONDS", "3600")),
             preapproval_ttl_seconds=int(env("ASGP_PREAPPROVAL_TTL_SECONDS", "86400")),
             rate_limit_enabled=rate_limit_enabled,

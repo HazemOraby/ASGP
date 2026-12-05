@@ -11,15 +11,20 @@ Format: ``v1.<base64url(canonical JSON payload)>.<base64url(signature)>``.
 
 import base64
 import binascii
+import hashlib
 import json
 import logging
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 
 from app.core.canonical import canonical_json
 from app.domain.intents import IntentToken
@@ -27,6 +32,7 @@ from app.domain.sessions import Session
 
 logger = logging.getLogger(__name__)
 VERSION = "v1"
+_KID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 RENEWABLE_TOKEN_CODES = frozenset({"INTENT_TOKEN_EXPIRED", "INTENT_TOKEN_STALE"})
 """Token blocks that time or the user's own intent change cause, and that only the owner's
@@ -43,6 +49,57 @@ def _b64d(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
+def _pub_b64(public_key: Ed25519PublicKey) -> str:
+    raw = public_key.public_bytes(
+        encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
+    )
+    return base64.b64encode(raw).decode("ascii")
+
+
+def _derive_kid(public_key: Ed25519PublicKey) -> str:
+    raw = public_key.public_bytes(
+        encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
+    )
+    return hashlib.sha256(raw).hexdigest()[:16]
+
+
+def _load_seed(b64_text: str) -> Ed25519PrivateKey:
+    try:
+        seed = base64.b64decode(b64_text, validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise ValueError("ASGP_INTENT_SIGNING_KEY must be base64") from error
+    if len(seed) != 32:
+        raise ValueError("ASGP_INTENT_SIGNING_KEY must decode to a 32-byte seed")
+    return Ed25519PrivateKey.from_private_bytes(seed)
+
+
+def _parse_key_spec(spec: str) -> list[tuple[str | None, str]]:
+    entries: list[tuple[str | None, str]] = []
+    for raw in spec.replace(";", ",").split(","):
+        item = raw.strip()
+        if not item:
+            continue
+        if ":" in item:
+            kid, key_b64 = (part.strip() for part in item.split(":", 1))
+            if not _KID_PATTERN.match(kid):
+                raise ValueError(
+                    "Intent signing key id must match ^[A-Za-z0-9._-]{1,64}$"
+                )
+            if not key_b64:
+                raise ValueError("Intent signing key entry is missing its base64 seed")
+            entries.append((kid, key_b64))
+        else:
+            entries.append((None, item))
+    return entries
+
+
+@dataclass(frozen=True)
+class ActivePublicKey:
+    kid: str
+    public_key_b64: str
+    algorithm: str = "Ed25519"
+
+
 @dataclass(frozen=True)
 class TokenCheck:
     valid: bool
@@ -50,30 +107,57 @@ class TokenCheck:
 
 
 class IntentTokenService:
-    def __init__(self, signing_key_b64: str = "", ttl_seconds: int = 3600) -> None:
-        if signing_key_b64:
-            try:
-                seed = base64.b64decode(signing_key_b64, validate=True)
-            except (binascii.Error, ValueError) as error:
-                raise ValueError("ASGP_INTENT_SIGNING_KEY must be base64") from error
-            if len(seed) != 32:
-                raise ValueError("ASGP_INTENT_SIGNING_KEY must decode to a 32-byte seed")
-            self._key = Ed25519PrivateKey.from_private_bytes(seed)
+    def __init__(
+        self,
+        signing_key_b64: str = "",
+        ttl_seconds: int = 3600,
+        *,
+        previous_signing_keys: str = "",
+    ) -> None:
+        primary_entries = _parse_key_spec(signing_key_b64)
+        extra_entries = _parse_key_spec(previous_signing_keys)
+
+        if primary_entries:
+            first_kid, first_b64 = primary_entries[0]
+            self._key = _load_seed(first_b64)
+            self._public = self._key.public_key()
+            self._current_kid = first_kid or _derive_kid(self._public)
+            verify_specs = [*primary_entries[1:], *extra_entries]
         else:
             logger.warning(
                 "ASGP_INTENT_SIGNING_KEY is not set: using an ephemeral intent signing key. "
                 "Issued intent tokens become invalid when the gateway restarts."
             )
             self._key = Ed25519PrivateKey.generate()
-        self._public = self._key.public_key()
+            self._public = self._key.public_key()
+            self._current_kid = _derive_kid(self._public)
+            verify_specs = extra_entries
+
+        self._verify_keys: dict[str, Ed25519PublicKey] = {self._current_kid: self._public}
+        for raw_kid, key_b64 in verify_specs:
+            pub = _load_seed(key_b64).public_key()
+            kid = raw_kid or _derive_kid(pub)
+            if kid in self._verify_keys:
+                raise ValueError(f"Duplicate intent signing key id: {kid}")
+            self._verify_keys[kid] = pub
+
+        self._active_public_keys = tuple(
+            ActivePublicKey(kid=kid, public_key_b64=_pub_b64(pub))
+            for kid, pub in self._verify_keys.items()
+        )
         self.ttl = timedelta(seconds=ttl_seconds)
 
     @property
+    def current_kid(self) -> str:
+        return self._current_kid
+
+    @property
     def public_key_b64(self) -> str:
-        raw = self._public.public_bytes(
-            encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
-        )
-        return base64.b64encode(raw).decode("ascii")
+        return _pub_b64(self._public)
+
+    @property
+    def active_public_keys(self) -> tuple[ActivePublicKey, ...]:
+        return self._active_public_keys
 
     def issue(self, session: Session, *, now: datetime | None = None) -> IntentToken:
         issued = now or datetime.now(UTC)
@@ -84,6 +168,7 @@ class IntentTokenService:
             "exp": int(expires.timestamp()),
             "iat": int(issued.timestamp()),
             "jti": secrets.token_urlsafe(12),
+            "kid": self._current_kid,
             "sid": str(session.session_id),
             "ver": session.anchor_version,
         }
@@ -96,6 +181,7 @@ class IntentTokenService:
             anchor_hash=session.intent_anchor_hash,
             expires_at=datetime.fromtimestamp(payload["exp"], UTC),
             public_key=self.public_key_b64,
+            kid=self._current_kid,
         )
 
     def verify(self, token: str | None, session: Session) -> TokenCheck:
@@ -106,14 +192,21 @@ class IntentTokenService:
             return TokenCheck(False, "INTENT_TOKEN_MALFORMED")
         try:
             body, signature = _b64d(parts[1]), _b64d(parts[2])
-            self._public.verify(signature, VERSION.encode() + b"." + body)
             payload = json.loads(body)
-        except InvalidSignature:
-            return TokenCheck(False, "INTENT_TOKEN_INVALID_SIGNATURE")
         except (binascii.Error, ValueError):
             return TokenCheck(False, "INTENT_TOKEN_MALFORMED")
         if not isinstance(payload, dict):
             return TokenCheck(False, "INTENT_TOKEN_MALFORMED")
+        kid = payload.get("kid")
+        if not isinstance(kid, str) or not kid:
+            return TokenCheck(False, "INTENT_TOKEN_MISSING_KID")
+        verify_key = self._verify_keys.get(kid)
+        if verify_key is None:
+            return TokenCheck(False, "INTENT_TOKEN_UNKNOWN_KEY")
+        try:
+            verify_key.verify(signature, VERSION.encode() + b"." + body)
+        except InvalidSignature:
+            return TokenCheck(False, "INTENT_TOKEN_INVALID_SIGNATURE")
         if payload.get("sid") != str(session.session_id):
             return TokenCheck(False, "INTENT_TOKEN_SESSION_MISMATCH")
         expires = payload.get("exp")
