@@ -171,7 +171,9 @@ def test_progress_keeps_increasing_from_the_approval_wait_into_the_upstream_call
     upstream_part = [entry for entry in progress if entry[2].startswith("Upstream tool")]
     assert len(upstream_part) == 2
     waited = progress[0][0]
-    assert [(v - waited, t - waited) for v, t, _ in upstream_part] == [(1, 2), (2, 2)]
+    # The wait's progress is a float (elapsed seconds), so compare the offsets approximately.
+    offsets = [(v - waited, t - waited) for v, t, _ in upstream_part]
+    assert offsets == [(pytest.approx(1), pytest.approx(2)), (pytest.approx(2), pytest.approx(2))]
 
 
 @TRANSPORTS
