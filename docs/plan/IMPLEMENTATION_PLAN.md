@@ -149,7 +149,7 @@ false-positive fix L03; anything from `judge-release-injection-signal`.
 
 - [x] Database-backed opaque browser sessions, migration 0012, fixed eight-hour expiry, key invalidation, host-only Secure/HttpOnly/SameSite=Strict cookie, server revocation.
 - [x] Sign-in and Account actions replace persistent browser key storage.
-- [x] HTTPS Edge browser tests against native backend and migrated SQLite: sign-in/reload, invalid credentials, cookie flags, storage, Change key and revoked-cookie rejection, logout, full draft/approval/demo/audit lifecycle, other-owner isolation.
+- [x] Nine HTTPS Edge browser tests passed against native backend and migrated SQLite: sign-in/reload, invalid credentials, cookie flags, storage, Change key and revoked-cookie rejection, logout, full draft/approval/demo/audit lifecycle, other-owner isolation, and six theme cases. Fifteen session/rate-limit backend tests passed.
 - [x] Re-recorded README GIF from six actual browser screenshots after integrating the latest ASGP-68 branch. PR #110 remains a merge-order dependency.
 - [ ] Final latest-commit CI and human review before merge.
 
