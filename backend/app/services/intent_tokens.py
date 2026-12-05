@@ -198,9 +198,10 @@ class IntentTokenService:
         if not isinstance(payload, dict):
             return TokenCheck(False, "INTENT_TOKEN_MALFORMED")
         kid = payload.get("kid")
-        if not isinstance(kid, str) or not kid:
-            return TokenCheck(False, "INTENT_TOKEN_MISSING_KID")
-        verify_key = self._verify_keys.get(kid)
+        # Tokens issued before key IDs were introduced have no kid. They remain
+        # valid only when signed by the current key; a token signed by any
+        # other key still fails closed as an invalid signature.
+        verify_key = self._public if not isinstance(kid, str) or not kid else self._verify_keys.get(kid)
         if verify_key is None:
             return TokenCheck(False, "INTENT_TOKEN_UNKNOWN_KEY")
         try:

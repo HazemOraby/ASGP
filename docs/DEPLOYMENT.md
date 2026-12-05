@@ -106,17 +106,15 @@ In development nothing changes: the same problems are logged as warnings and the
 
 To rotate without invalidating active sessions:
 
-1. **Add the new key** as a verify-only key alongside the current signing key (`ASGP_INTENT_SIGNING_KEY=k1:<old_seed>,k2:<new_seed>`), then roll the backend so `GET /api/v1/intents/public-key` advertises both `k1` and `k2`.
-2. **Switch signing** by putting the new key first while keeping the old key active (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>,k1:<old_seed>` or `ASGP_INTENT_SIGNING_KEY=k2:<new_seed>` with `ASGP_INTENT_PREVIOUS_SIGNING_KEYS=k1:<old_seed>`). New tokens are signed with `k2`; active `k1` tokens keep verifying.
+1. **Add the new key** as a verify-only key while leaving the existing bare key unchanged (`ASGP_INTENT_SIGNING_KEY=<old_seed>` and `ASGP_INTENT_PREVIOUS_SIGNING_KEYS=k2:<new_seed>`), then roll the backend. Legacy tokens and tokens issued with the derived old key ID keep verifying.
+2. **Switch signing** by putting the new key first and keeping the old key active (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>,<old_seed>`). New tokens are signed with `k2`; active old tokens keep verifying under their derived key ID.
 3. **Retire the old key** once at least `ASGP_INTENT_TOKEN_TTL_SECONDS` (default 3600s) has elapsed: remove `k1` (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>`). Any token referencing `k1` is refused from that point on.
 
 ### Rotating API keys
 
 `ASGP_API_KEYS` is loaded at startup. To rotate an API key without breaking callers:
 
-1. **Add the new key** alongside the existing key in `ASGP_API_KEYS` (`role:name-v2:<new_key>,role:name:<old_key>`) and restart/roll the backend.
-2. **Update callers** (agents, gateways, users) to present the new key.
-3. **Remove the old key** from `ASGP_API_KEYS` and restart/roll the backend.
+Rotating an API key changes the principal identity because sessions, approvals and audit records belong to the configured `name`. Finish or close that principal's active sessions before changing its name, then update callers and restart/roll the backend with the new `role:new-name:<new_key>` entry. Removing the old entry invalidates the old credential; it does not transfer existing data to the new name.
 
 ## Running behind a reverse proxy
 

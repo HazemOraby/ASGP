@@ -159,7 +159,7 @@ def test_intent_key_rotation_overlap_retirement_and_missing_kid(tmp_path: Path) 
         assert retired.json()["outcome"] == "BLOCK"
         assert retired.json()["reason_codes"] == ["INTENT_TOKEN_UNKNOWN_KEY"]
 
-        # Token missing kid fails closed even when signed with k2's private key
+            # Legacy token without kid remains valid when signed by the current key.
         priv2 = Ed25519PrivateKey.from_private_bytes(base64.b64decode(seed2))
         now = datetime.now(UTC)
         body = canonical_json(
@@ -186,8 +186,7 @@ def test_intent_key_rotation_overlap_retirement_and_missing_kid(tmp_path: Path) 
             headers={"X-ASGP-Key": AGENT_KEY},
         )
         assert no_kid.status_code == 200
-        assert no_kid.json()["outcome"] == "BLOCK"
-        assert no_kid.json()["reason_codes"] == ["INTENT_TOKEN_MISSING_KID"]
+        assert no_kid.json()["outcome"] == "ALLOW"
 
 
 def test_previous_signing_keys_env_and_duplicate_kid_validation(monkeypatch) -> None:

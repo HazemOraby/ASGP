@@ -79,12 +79,17 @@ def test_sdk_require_intent_selects_public_key_by_kid_and_fails_closed() -> None
         guard_retired.require_intent(pub_result)
     assert exc_unknown.value.reason_code == "INTENT_TOKEN_UNKNOWN_KEY"
 
-    # Missing kid fails closed
+    # Legacy tokens without kid remain valid when signed by the current key.
     tok_no_kid = _make_token(priv_new, str(session_id), None)
     guard_no_kid = ToolGuard(client, session_id=session_id, intent_token=tok_no_kid)
-    with pytest.raises(RunTerminated) as exc_missing:
-        guard_no_kid.require_intent(pub_result)
-    assert exc_missing.value.reason_code == "INTENT_TOKEN_MISSING_KID"
+    assert guard_no_kid.require_intent(pub_result).valid
+
+    # A legacy token signed by another key fails as an invalid signature.
+    tok_legacy_wrong_key = _make_token(priv_retired, str(session_id), None)
+    guard_legacy_wrong_key = ToolGuard(client, session_id=session_id, intent_token=tok_legacy_wrong_key)
+    with pytest.raises(RunTerminated) as exc_invalid:
+        guard_legacy_wrong_key.require_intent(pub_result)
+    assert exc_invalid.value.reason_code == "INTENT_TOKEN_INVALID_SIGNATURE"
 
 
 def test_sdk_get_intent_public_key_parses_multiple_keys() -> None:
