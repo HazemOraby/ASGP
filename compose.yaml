@@ -23,7 +23,8 @@ services:
       # Development keys only. Replace for any shared environment (role:name:key).
       ASGP_API_KEYS: ${ASGP_API_KEYS:-admin:ops:dev-admin-key-change-me,user:reviewer:dev-user-key-change-me,agent:demo-agent:dev-agent-key-change-me}
       ASGP_ALIGNMENT_PROVIDER: ${ASGP_ALIGNMENT_PROVIDER:-lexical}
-      ASGP_JUDGE: ${ASGP_JUDGE:-none}
+      # auto: stays off without --profile judge; activates Ollama automatically with it.
+      ASGP_JUDGE: ${ASGP_JUDGE:-auto}
       # Inside Compose the model runs in the ollama service; .env.example's 127.0.0.1 URL is for native runs.
       ASGP_OLLAMA_URL: http://ollama:11434
       ASGP_JUDGE_MODEL: ${ASGP_JUDGE_MODEL:-qwen2.5:3b}
@@ -34,6 +35,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+        required: false
 
   frontend:
     build: ./frontend
@@ -120,15 +124,43 @@ services:
       - --interval
       - ${ASGP_AUDIT_CHECK_INTERVAL_SECONDS:-3600}
 
-  # Optional local LLM judge: `docker compose --profile judge up`, then
-  # `docker compose exec ollama ollama pull qwen2.5:3b` and set ASGP_JUDGE=ollama.
+  # Optional local LLM judge: `docker compose --profile judge up` starts Ollama,
+  # pulls ASGP_JUDGE_MODEL once into the volume, and starts the backend with the judge on.
   ollama:
     profiles: ["judge"]
     image: ollama/ollama:latest
     ports:
       - "11434:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
     volumes:
       - asgp_ollama_models:/root/.ollama
+
+  ollama-pull:
+    profiles: ["judge"]
+    image: ollama/ollama:latest
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      ASGP_JUDGE_MODEL: ${ASGP_JUDGE_MODEL:-qwen2.5:3b}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        if ollama show "$$ASGP_JUDGE_MODEL" >/dev/null 2>&1; then
+          echo "ASGP judge model '$$ASGP_JUDGE_MODEL' is already present in the volume; skipping pull.";
+          exit 0;
+        fi;
+        echo "Pulling ASGP judge model '$$ASGP_JUDGE_MODEL' into the Ollama volume...";
+        if ! ollama pull "$$ASGP_JUDGE_MODEL"; then
+          echo "ERROR: failed to pull ASGP judge model '$$ASGP_JUDGE_MODEL'. Backend will start with the judge in fail-closed mode (ESCALATE on unavailable judge)." >&2;
+        fi
 
 volumes:
   asgp_postgres_data:

@@ -84,6 +84,7 @@ class IntentToken(BaseModel):
     anchor_hash: str
     expires_at: datetime
     public_key: str
+    kid: str | None = None
 
 
 class ConfirmedIntent(BaseModel):

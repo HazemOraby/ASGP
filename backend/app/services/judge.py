@@ -15,6 +15,7 @@ Safety properties enforced here and in ``GovernanceService``:
 """
 
 import json
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -22,6 +23,8 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.logging import redact
+
+logger = logging.getLogger(__name__)
 
 MAX_ARGUMENT_CHARS = 500
 MAX_PROMPT_CHARS = 6_000
@@ -135,11 +138,82 @@ class OllamaJudge:
         return parse_verdict(content)
 
 
-def build_judge(name: str, *, base_url: str, model: str, timeout_seconds: float) -> Judge | None:
+def _model_matches(requested: str, installed: str) -> bool:
+    req = requested.strip().casefold()
+    inst = installed.strip().casefold()
+    if req == inst:
+        return True
+    if ":" not in req and inst == f"{req}:latest":
+        return True
+    return False
+
+
+def _probe_ollama(
+    base_url: str,
+    model: str,
+    *,
+    timeout_seconds: float = 2.0,
+    transport: httpx.BaseTransport | None = None,
+) -> tuple[bool, bool]:
+    """Check whether Ollama is reachable and whether ``model`` is installed.
+
+    Returns ``(reachable, model_present)``.
+    """
+    url = f"{base_url.rstrip('/')}/api/tags"
+    try:
+        with httpx.Client(timeout=timeout_seconds, transport=transport) as client:
+            response = client.get(url)
+    except httpx.HTTPError:
+        return False, False
+    if response.status_code != 200:
+        return True, False
+    try:
+        payload = response.json()
+    except ValueError:
+        return True, False
+    models = payload.get("models") if isinstance(payload, dict) else None
+    if not isinstance(models, list):
+        return True, False
+    present = any(
+        isinstance(entry, dict)
+        and isinstance(entry.get("name"), str)
+        and _model_matches(model, entry["name"])
+        for entry in models
+    )
+    return True, present
+
+
+def build_judge(
+    name: str,
+    *,
+    base_url: str,
+    model: str,
+    timeout_seconds: float,
+    transport: httpx.BaseTransport | None = None,
+) -> Judge | None:
     if name == "none":
         return None
     if name == "ollama":
-        return OllamaJudge(base_url, model, timeout_seconds=timeout_seconds)
+        return OllamaJudge(base_url, model, timeout_seconds=timeout_seconds, transport=transport)
+    if name == "auto":
+        reachable, model_ready = _probe_ollama(base_url, model, transport=transport)
+        if not reachable:
+            logger.info(
+                "ASGP_JUDGE=auto: Ollama at %s is not reachable; running without an LLM judge.",
+                base_url,
+            )
+            return None
+        if not model_ready:
+            logger.warning(
+                "ASGP_JUDGE=auto: Ollama is reachable at %s, but model '%s' is not available "
+                "(model pull may have failed). Enabling judge in fail-closed mode "
+                "(gray-zone calls will ESCALATE).",
+                base_url,
+                model,
+            )
+        else:
+            logger.info("ASGP_JUDGE=auto: Ollama judge enabled with model '%s'.", model)
+        return OllamaJudge(base_url, model, timeout_seconds=timeout_seconds, transport=transport)
     raise ValueError(f"Unknown judge: {name}")
 
 

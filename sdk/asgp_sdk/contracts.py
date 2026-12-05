@@ -184,11 +184,32 @@ class IntentDraftResult(BaseModel):
     resolved_at: datetime | None = None
 
 
+class IntentPublicKeyEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    kid: str = Field(min_length=1)
+    algorithm: str = Field(min_length=1)
+    public_key: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_key(self) -> "IntentPublicKeyEntry":
+        if self.algorithm != "Ed25519":
+            raise ValueError("Unsupported intent public key algorithm")
+        try:
+            raw = base64.b64decode(self.public_key, validate=True)
+            Ed25519PublicKey.from_public_bytes(raw)
+        except (ValueError, binascii.Error) as error:
+            raise ValueError("Invalid Ed25519 public key") from error
+        return self
+
+
 class IntentPublicKeyResult(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     algorithm: str = Field(min_length=1)
     public_key: str = Field(min_length=1)
+    kid: str | None = None
+    keys: tuple[IntentPublicKeyEntry, ...] = ()
 
     @model_validator(mode="after")
     def validate_key(self) -> "IntentPublicKeyResult":
@@ -200,6 +221,14 @@ class IntentPublicKeyResult(BaseModel):
         except (ValueError, binascii.Error) as error:
             raise ValueError("Invalid Ed25519 public key") from error
         return self
+
+    def key_for(self, kid: str) -> str | None:
+        for entry in self.keys:
+            if entry.kid == kid:
+                return entry.public_key
+        if self.kid == kid:
+            return self.public_key
+        return None
 
 
 IntentDraftResult.model_rebuild()

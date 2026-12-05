@@ -1,6 +1,8 @@
 import logging
 from dataclasses import replace
 
+import httpx
+
 from app.core.canonical import action_digest
 from app.core.logging import redact
 from app.domain.actions import ActionRequest, ActionVerification
@@ -227,7 +229,17 @@ class GovernanceService:
         try:
             with timer.stage("llm_judge"):
                 verdict = self.judge.judge(request)
-        except Exception:  # fail closed: any judge failure keeps the human in the loop
+        except Exception as error:  # fail closed: any judge failure keeps the human in the loop
+            detail = (
+                f"HTTP {error.response.status_code}"
+                if isinstance(error, httpx.HTTPStatusError)
+                else type(error).__name__
+            )
+            logger.warning(
+                "Local LLM judge '%s' unavailable (%s); failing closed to ESCALATE.",
+                self.judge.name,
+                detail,
+            )
             return (
                 assessment,
                 (assessment.reason_code, "JUDGE_UNAVAILABLE"),
