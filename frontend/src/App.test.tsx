@@ -66,6 +66,19 @@ afterEach(() => {
 })
 
 describe('dashboard governance pages', () => {
+  it('persists the selected dashboard theme per browser', async () => {
+    mockApi()
+    localStorage.setItem('asgp.apiKey', KEY)
+    render(<App />)
+    const selector = await screen.findByRole('combobox', { name: 'Theme' })
+    expect(selector).toHaveValue('system')
+    await userEvent.selectOptions(selector, 'light')
+    expect(localStorage.getItem('asgp.theme')).toBe('light')
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await userEvent.selectOptions(selector, 'dark')
+    expect(localStorage.getItem('asgp.theme')).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
   const draft = {
     draft_id: 'demo-draft', intent: 'Review quarterly report', summary: 'Read report data',
     status: 'pending', expires_at: '2030-01-01T00:00:00Z', session_id: null,
