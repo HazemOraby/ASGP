@@ -98,9 +98,11 @@ def test_security_headers_on_json_errors_and_docs(tmp_path: Path) -> None:
 def test_hsts_enabled_only_in_production_including_asgp_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # hsts_enabled only switches the header for this test; the production checks of
+    # ASGP-62 run on ASGP_ENVIRONMENT alone (the second half of this test).
     with make_client(
         tmp_path,
-        environment="production",
+        hsts_enabled=True,
         auth_mode="required",
         api_keys=KEYS,
     ) as prod_client:

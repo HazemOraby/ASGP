@@ -1,7 +1,6 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -55,12 +54,12 @@ def create_app(
     rate_limit_auth_requests: int | None = None,
     rate_limit_window_seconds: int | None = None,
     rate_limiter: LimiterBackend | None = None,
-    environment: Literal["development", "test", "production"] | None = None,
+    hsts_enabled: bool | None = None,
     max_request_body_bytes: int | None = None,
     request_timeout_seconds: float | None = None,
 ) -> FastAPI:
     settings = get_settings()
-    env = settings.environment if environment is None else environment
+    hsts = settings.environment == "production" if hsts_enabled is None else hsts_enabled
     body_limit = (
         settings.max_request_body_bytes
         if max_request_body_bytes is None
@@ -75,7 +74,7 @@ def create_app(
         auth_mode or settings.auth_mode,
         settings.api_keys if api_keys is None else api_keys,
     )
-    if auth.mode == "disabled" and env == "production":
+    if auth.mode == "disabled" and settings.environment == "production":
         raise RuntimeError("Authentication cannot be disabled in production")
     if auth.mode == "disabled":
         logging.getLogger(__name__).warning(
@@ -184,7 +183,7 @@ def create_app(
     )
     application.add_middleware(
         SecurityHeadersMiddleware,
-        hsts_enabled=(env == "production"),
+        hsts_enabled=hsts,
     )
     application.include_router(health_router, prefix=settings.api_prefix)
     application.include_router(sessions_router, prefix=settings.api_prefix)
