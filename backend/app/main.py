@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +20,7 @@ from app.api.sessions import router as sessions_router
 from app.api.tools import router as tools_router
 from app.core.auth import API_KEY_HEADER, AuthConfig, AuthMode
 from app.core.config import get_settings
+from app.core.http_hardening import RequestLimitMiddleware, SecurityHeadersMiddleware
 from app.core.logging import configure_logging
 from app.core.production import insecure_settings, refusal_message
 from app.core.ratelimit import LimiterBackend, RateLimiter, RateLimitMiddleware, RedisRateLimiter
@@ -53,13 +55,27 @@ def create_app(
     rate_limit_auth_requests: int | None = None,
     rate_limit_window_seconds: int | None = None,
     rate_limiter: LimiterBackend | None = None,
+    environment: Literal["development", "test", "production"] | None = None,
+    max_request_body_bytes: int | None = None,
+    request_timeout_seconds: float | None = None,
 ) -> FastAPI:
     settings = get_settings()
+    env = settings.environment if environment is None else environment
+    body_limit = (
+        settings.max_request_body_bytes
+        if max_request_body_bytes is None
+        else max_request_body_bytes
+    )
+    req_timeout = (
+        settings.request_timeout_seconds
+        if request_timeout_seconds is None
+        else request_timeout_seconds
+    )
     auth = AuthConfig.from_spec(
         auth_mode or settings.auth_mode,
         settings.api_keys if api_keys is None else api_keys,
     )
-    if auth.mode == "disabled" and settings.environment == "production":
+    if auth.mode == "disabled" and env == "production":
         raise RuntimeError("Authentication cannot be disabled in production")
     if auth.mode == "disabled":
         logging.getLogger(__name__).warning(
@@ -155,11 +171,20 @@ def create_app(
         )
 
     application.add_middleware(
+        RequestLimitMiddleware,
+        max_body_bytes=body_limit,
+        timeout_seconds=req_timeout,
+    )
+    application.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),
         allow_credentials=False,
         allow_methods=["DELETE", "GET", "POST", "PUT"],
         allow_headers=["Content-Type", "Authorization", API_KEY_HEADER],
+    )
+    application.add_middleware(
+        SecurityHeadersMiddleware,
+        hsts_enabled=(env == "production"),
     )
     application.include_router(health_router, prefix=settings.api_prefix)
     application.include_router(sessions_router, prefix=settings.api_prefix)
