@@ -60,6 +60,64 @@ services:
     # judge profile; the default scripted run needs no model. The older demo: demo.run_agent.
     command: ["sh", "-c", "python -m demo.run_v4_demo --llm $${ASGP_DEMO_LLM:-scripted}"]
 
+  # Operations (ASGP-66): `docker compose --profile ops up -d`. See docs/DEPLOYMENT.md, "Backups
+  # and audit checks".
+  backup:
+    profiles: ["ops"]
+    image: postgres:17-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: asgp
+      PGPASSWORD: change-me
+      PGDATABASE: asgp
+      ASGP_BACKUP_INTERVAL_SECONDS: ${ASGP_BACKUP_INTERVAL_SECONDS:-86400}
+      ASGP_BACKUP_KEEP: ${ASGP_BACKUP_KEEP:-14}
+    volumes:
+      - ./backups:/backups
+    # A dump every interval (pg_dump custom format), checked with pg_restore --list, keeping the
+    # newest ASGP_BACKUP_KEEP. Restore with scripts/restore_db.sh.
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/asgp-$$(date -u +%Y%m%dT%H%M%SZ).dump
+          if pg_dump --format=custom -f "$$f.partial" && pg_restore --list "$$f.partial" >/dev/null; then
+            mv "$$f.partial" "$$f" && echo "Backup written: $$f"
+            ls -1 /backups/asgp-*.dump | sort -r | tail -n +$$((ASGP_BACKUP_KEEP + 1)) | xargs -r rm -f
+          else
+            rm -f "$$f.partial"; echo "BACKUP FAILED at $$(date -u)" >&2
+          fi
+          sleep "$$ASGP_BACKUP_INTERVAL_SECONDS"
+        done
+
+  audit-monitor:
+    profiles: ["ops"]
+    build: ./backend
+    depends_on:
+      backend:
+        condition: service_started
+    environment:
+      ASGP_DATABASE_URL: postgresql+psycopg://asgp:change-me@postgres:5432/asgp
+      # base64 of a 32-byte seed; not the intent signing key. Required: without it the monitor
+      # exits with an error. Generate one with
+      # python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
+      ASGP_CHECKPOINT_SIGNING_KEY: ${ASGP_CHECKPOINT_SIGNING_KEY:-}
+    volumes:
+      # Signed audit checkpoints, outside the database. Copy them off the host too.
+      - ./audit-checkpoints:/checkpoints
+    command:
+      - python
+      - -m
+      - app.ops
+      - monitor
+      - --checkpoint-dir
+      - /checkpoints
+      - --interval
+      - ${ASGP_AUDIT_CHECK_INTERVAL_SECONDS:-3600}
+
   # Optional local LLM judge: `docker compose --profile judge up`, then
   # `docker compose exec ollama ollama pull qwen2.5:3b` and set ASGP_JUDGE=ollama.
   ollama:
