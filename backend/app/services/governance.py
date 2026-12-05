@@ -1,4 +1,7 @@
+import logging
 from dataclasses import replace
+
+import httpx
 
 from app.core.canonical import action_digest
 from app.core.logging import redact
@@ -21,6 +24,7 @@ from app.services.timing import PipelineTimer
 
 TERMINATION_REASON = "SESSION_TERMINATED_REPEATED_BLOCKS"
 PREAPPROVED_REASON = "USER_PREAPPROVED"
+logger = logging.getLogger(__name__)
 # With any of these findings a pre-approval is not used and the human is asked as usual.
 PREAPPROVAL_BLOCKING_FINDINGS = frozenset(
     {FindingKind.PROMPT_INJECTION, FindingKind.BEHAVIOR, FindingKind.PROVIDER_FAILURE}
@@ -225,7 +229,17 @@ class GovernanceService:
         try:
             with timer.stage("llm_judge"):
                 verdict = self.judge.judge(request)
-        except Exception:  # fail closed: any judge failure keeps the human in the loop
+        except Exception as error:  # fail closed: any judge failure keeps the human in the loop
+            detail = (
+                f"HTTP {error.response.status_code}"
+                if isinstance(error, httpx.HTTPStatusError)
+                else type(error).__name__
+            )
+            logger.warning(
+                "Local LLM judge '%s' unavailable (%s); failing closed to ESCALATE.",
+                self.judge.name,
+                detail,
+            )
             return (
                 assessment,
                 (assessment.reason_code, "JUDGE_UNAVAILABLE"),

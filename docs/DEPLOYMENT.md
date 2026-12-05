@@ -15,6 +15,22 @@ docker-compose up --build
 
 Wait for PostgreSQL to become healthy, then open `http://127.0.0.1:4173`. API documentation is at `http://127.0.0.1:8000/docs`. Stop with `docker-compose down`; add `-v` only when deliberately deleting the demo database.
 
+### Optional local LLM judge (`judge` profile)
+
+To run ASGP with the local Ollama gray-zone judge in one command:
+
+```powershell
+docker compose --profile judge up --build
+```
+
+- `ollama` starts and waits until its API passes its health check (`ollama list`).
+- A one-shot `ollama-pull` init service pulls `ASGP_JUDGE_MODEL` (default `qwen2.5:3b`) into the persistent `asgp_ollama_models` volume and skips the download on later starts. The model is never baked into any Docker image.
+- `backend` waits for `ollama-pull` to finish and automatically enables the Ollama judge (`ASGP_JUDGE=auto`).
+- Without `--profile judge`, neither `ollama` nor `ollama-pull` starts and ASGP runs without an LLM judge.
+- If the pull fails (for example offline or an unknown model tag), `ollama-pull` and `backend` log the failure reason and the backend stays fail-closed: gray-zone calls return `ESCALATE` with `JUDGE_UNAVAILABLE`, never `ALLOW`.
+
+To choose a different Ollama model, set `ASGP_JUDGE_MODEL` before running `docker compose --profile judge up`.
+
 ## Native developer path
 
 ```powershell
