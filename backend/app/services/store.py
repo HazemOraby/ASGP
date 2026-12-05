@@ -1,10 +1,12 @@
+import logging
 import math
+import threading
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
 from app.db.models import (
@@ -57,9 +59,35 @@ class ReplayError(ValueError):
     pass
 
 
+logger = logging.getLogger(__name__)
+LATENCY_BUCKETS_SECONDS = (
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0,
+    2.5,
+    5.0,
+    10.0,
+)
+
+
 class DatabaseStore:
     def __init__(self, database: Database) -> None:
         self.database = database
+        self._metrics_lock = threading.Lock()
+        self._audit_check_failures = 0
+
+    def record_audit_check_failure(self) -> None:
+        with self._metrics_lock:
+            self._audit_check_failures += 1
+
+    def audit_check_failures(self) -> int:
+        with self._metrics_lock:
+            return self._audit_check_failures
 
     def create_session(
         self,
@@ -882,6 +910,13 @@ class DatabaseStore:
             errors.append("Audit head event count mismatch")
         if head_hash != expected_previous:
             errors.append("Audit head hash mismatch")
+        if errors:
+            self.record_audit_check_failure()
+            logger.warning(
+                "Audit chain verification failed: error_count=%d",
+                len(errors),
+                extra={"session_id": str(session_id)},
+            )
         return AuditVerification(
             session_id=session_id,
             valid=not errors,
@@ -953,6 +988,57 @@ class DatabaseStore:
             "median": percentile(0.5),
             "p95": percentile(0.95),
             "max": round(waits[-1], 3) if waits else None,
+        }
+
+    def prometheus_metrics_snapshot(self) -> dict[str, object]:
+        """Aggregates for /metrics, counted in the database so a scrape reads no rows."""
+        now = datetime.now(UTC)
+        latency = DecisionRecord.total_latency_ms
+        bucket_columns = [
+            func.count().filter(latency <= bound * 1000.0) for bound in LATENCY_BUCKETS_SECONDS
+        ]
+        live = (ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value)
+        with self.database.session() as db:
+            outcome_rows = db.execute(
+                select(DecisionRecord.outcome, func.count()).group_by(DecisionRecord.outcome)
+            ).all()
+            totals = db.execute(
+                select(func.count(), func.coalesce(func.sum(latency), 0.0), *bucket_columns)
+            ).one()
+            pending, expired = db.execute(
+                select(
+                    func.count().filter(
+                        ApprovalRecord.status == ApprovalStatus.PENDING.value,
+                        ApprovalRecord.expires_at > now,
+                    ),
+                    func.count().filter(
+                        or_(
+                            ApprovalRecord.status == ApprovalStatus.EXPIRED.value,
+                            and_(
+                                ApprovalRecord.status.in_(live),
+                                ApprovalRecord.expires_at <= now,
+                            ),
+                        )
+                    ),
+                )
+            ).one()
+
+        decisions_by_outcome: dict[str, int] = {"allow": 0, "block": 0, "escalate": 0}
+        for outcome, count in outcome_rows:
+            key = str(outcome).lower()
+            decisions_by_outcome[key] = decisions_by_outcome.get(key, 0) + int(count)
+        latency_count, latency_sum_ms, *bucket_values = totals
+        return {
+            "decisions_by_outcome": decisions_by_outcome,
+            "latency_buckets": {
+                bound: int(value)
+                for bound, value in zip(LATENCY_BUCKETS_SECONDS, bucket_values, strict=True)
+            },
+            "latency_sum_seconds": max(0.0, float(latency_sum_ms)) / 1000.0,
+            "latency_count": int(latency_count),
+            "pending_approvals": int(pending),
+            "expired_approvals": int(expired),
+            "audit_check_failures": self.audit_check_failures(),
         }
 
     def risk_for_session(self, session_id: UUID) -> list[RiskChange]:

@@ -38,9 +38,27 @@ class LimiterBackend(Protocol):
         self, bucket: str, subject: str, *, limit: int, window_seconds: int
     ) -> RateLimitDecision: ...
     def record(self, bucket: str, subject: str, *, window_seconds: int) -> None: ...
+    def record_rejection(self, bucket: str) -> None: ...
+    def rejection_counts(self) -> dict[str, int]: ...
 
 
-class RateLimiter:
+class _RejectionCounter:
+    """Per-process count of 429 answers for /metrics (each worker reports its own)."""
+
+    def _init_rejections(self) -> None:
+        self._rejections_lock = threading.Lock()
+        self._rejections: dict[str, int] = {"verify": 0, "auth_fail": 0}
+
+    def record_rejection(self, bucket: str) -> None:
+        with self._rejections_lock:
+            self._rejections[bucket] = self._rejections.get(bucket, 0) + 1
+
+    def rejection_counts(self) -> dict[str, int]:
+        with self._rejections_lock:
+            return dict(self._rejections)
+
+
+class RateLimiter(_RejectionCounter):
     """Thread-safe sliding-window rate limiter with an injectable clock for deterministic tests.
 
     State lives in process memory, so each worker process keeps its own counters: with N
@@ -51,6 +69,7 @@ class RateLimiter:
         self._clock = clock
         self._lock = threading.Lock()
         self._buckets: dict[tuple[str, str], deque[float]] = {}
+        self._init_rejections()
         self._operations = 0
 
     @property
@@ -150,7 +169,7 @@ return {allowed, used, retry}
 """
 
 
-class RedisRateLimiter:
+class RedisRateLimiter(_RejectionCounter):
     """Shared sliding-window limiter. Redis time avoids skew between workers."""
 
     def __init__(self, url: str) -> None:
@@ -159,6 +178,7 @@ class RedisRateLimiter:
         except ImportError as error:
             raise RuntimeError("Install asgp-backend[redis] for Redis rate limiting") from error
         self._client = redis.Redis.from_url(url, socket_connect_timeout=2, socket_timeout=2)
+        self._init_rejections()
 
     def _evaluate(
         self, bucket: str, subject: str, *, limit: int, window_seconds: int, action: str
@@ -311,6 +331,7 @@ class RateLimitMiddleware:
         )
         presented = _extract_presented_key(scope.get("headers", []))
         if not auth_check.allowed and not self._has_valid_key(presented):
+            self.limiter.record_rejection("auth_fail")
             await self._send_429(send, "Too many failed authentication attempts", auth_check)
             return
 
@@ -325,6 +346,7 @@ class RateLimitMiddleware:
                 window_seconds=self.window_seconds,
             )
             if not verify_decision.allowed:
+                self.limiter.record_rejection("verify")
                 await self._send_429(send, "Rate limit exceeded", verify_decision)
                 return
 

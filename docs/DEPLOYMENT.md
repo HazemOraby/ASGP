@@ -31,6 +31,44 @@ docker compose --profile judge up --build
 
 To choose a different Ollama model, set `ASGP_JUDGE_MODEL` before running `docker compose --profile judge up`.
 
+## Backups and audit checks
+
+### Database backups
+
+`scripts/backup_db.sh` makes one `pg_dump` backup (custom format, compressed) and checks that `pg_restore` can read it. It writes the backup to `ASGP_BACKUP_DIR` (default `./backups`) and keeps the newest `ASGP_BACKUP_KEEP` (default 14). Run it from cron or a systemd timer. For example, daily at 02:00:
+
+```cron
+0 2 * * * cd /srv/asgp && scripts/backup_db.sh >>/var/log/asgp-backup.log 2>&1
+```
+
+Or let Compose do it: `docker compose --profile ops up -d backup` dumps every `ASGP_BACKUP_INTERVAL_SECONDS` (default one day) into `./backups` with the same retention. For another Compose file, set `ASGP_COMPOSE`, for example `ASGP_COMPOSE="docker compose -f compose.prod.yaml --env-file deploy/prod.env"`. Copy the backups to another machine or to object storage: a backup on the database host is lost with that host.
+
+### Restore
+
+```bash
+scripts/restore_db.sh backups/asgp-20261205T020000Z.dump
+```
+
+This stops the backend, replaces the database contents with the backup in one transaction (`pg_restore --clean --if-exists`), starts the backend again and verifies every audit chain. CI does the whole cycle on every run of the Compose job (`scripts/check_backup_restore.sh`): it backs up a stack with audit events, destroys the database volume, starts an empty database, restores, and requires the same sessions with no problems.
+
+### Scheduled audit-chain check and checkpoints
+
+Before, a broken audit chain was found only when someone called `POST /audit/{session}/verify`. The audit head was kept only in the database it protects, so someone able to rewrite the database could recompute every hash and the chain would still verify.
+
+`python -m app.ops` (in the backend image) adds:
+
+- `verify-audit`: verifies every session's chain once. It exits with status 1 and logs `AUDIT ALERT` lines when any chain is broken.
+- `checkpoint --checkpoint-dir DIR`: if every chain verifies, writes a **signed checkpoint**, a JSON file with each session's audit head (sequence, entry hash, event count), signed with Ed25519.
+- `monitor --checkpoint-dir DIR --interval SECONDS`: runs both on a schedule. Every run verifies every chain, checks the database against every kept checkpoint (a recorded event that is gone, changed or rewritten is reported), and writes a new checkpoint only if nothing failed, so a tampered chain is never signed as good. Failures are logged at `ERROR` as `AUDIT ALERT: ...`; point your log alerting at that text.
+- `public-key`: prints the checkpoint public key.
+
+`docker compose --profile ops up -d audit-monitor` runs the monitor (default every hour, `ASGP_AUDIT_CHECK_INTERVAL_SECONDS`) and writes checkpoints to `./audit-checkpoints`.
+
+- **The checkpoint key:** set `ASGP_CHECKPOINT_SIGNING_KEY`, base64 of a 32-byte seed: `python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"`. Use a different key from `ASGP_INTENT_SIGNING_KEY`, and keep it out of the database. Without it, the monitor refuses to start.
+- **Outside the database:** keep the checkpoint folder on another disk or host, or sync it to write-once storage. An attacker who can rewrite both the database and the checkpoints, and who holds the key, is not detected.
+- **Checking with only the public key:** an auditor can run `ASGP_CHECKPOINT_PUBLIC_KEY=<key> python -m app.ops verify-audit --checkpoint-dir DIR` without the signing key.
+- **After restoring an older backup:** checkpoints newer than the backup report the events that the restore removed. Move those checkpoints aside once you have confirmed the restore was intended.
+
 ## Native developer path
 
 ```powershell
@@ -52,6 +90,30 @@ pnpm dev
 
 Open `http://127.0.0.1:5173`. For a non-default API location set `VITE_API_URL` before building the frontend. Never expose the prototype directly to the public internet; production authentication and hardened secret management are intentionally outside MVP scope.
 
+## Production mode
+
+`ASGP_ENVIRONMENT` is `development` by default. Set `ASGP_ENVIRONMENT=production` for any shared or exposed deployment. The backend then refuses to start while an insecure default is set, and prints every problem it found:
+
+| Setting | Refused in production |
+|---|---|
+| `ASGP_API_KEYS` | empty; any `dev-*-key-change-me` or `replace-with-*` placeholder; any key shorter than 32 characters |
+| `ASGP_INTENT_SIGNING_KEY` | missing (an ephemeral key would invalidate every intent token on restart) |
+| `ASGP_DATABASE_URL` | SQLite; the default password `change-me` |
+| `ASGP_ALLOWED_ORIGINS` | `*` or any wildcard; plain `http://` except `localhost`, `127.0.0.1` and `[::1]` |
+| `ASGP_AUTH_MODE` | `disabled` |
+| `ASGP_REQUIRE_INTENT_TOKEN` | `false` (it is `true` by default in production) |
+
+Generate the secrets with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"                 # one per API key
+python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"  # ASGP_INTENT_SIGNING_KEY
+```
+
+In production the interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are off. Set `ASGP_EXPOSE_DOCS=true` to serve them anyway.
+
+In development nothing changes: the same problems are logged as warnings and the backend starts. The bundled `compose.yaml` is a development stack and keeps its development keys.
+
 ## Running behind a reverse proxy
 
 API rate limiting (`ASGP_RATE_LIMIT_*`) keys its failed-authentication limit on the **client IP**, taken from the address that connects to uvicorn. ASGP itself never reads `X-Forwarded-For`, because any client can send that header.
@@ -70,6 +132,12 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allo
 
 The bundled `compose.yaml` publishes the backend directly on port 8000 with no proxy in front, so no change is needed there. Depending on the Docker networking mode, connections through a published port can appear to come from a Docker gateway address; if that happens, every host client shares one auth-failure limit, and the valid-key rule above still keeps legitimate callers working.
 
+## HTTP hardening, body limits and timeouts
+
+- **Security headers:** every HTTP response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY`. JSON responses also carry `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. When `ASGP_ENVIRONMENT=production` (or `ASGP_ENV=production`), every response adds `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+- **Request body limit (`413`) and timeout (`504`):** `ASGP_MAX_REQUEST_BODY_BYTES` (default `1048576`, 1 MB) rejects oversized payloads—including streaming bodies without `Content-Length`—with `413` before JSON/Pydantic parsing; tool parameters and scanned content (`100_000` characters) keep their own domain limits. `ASGP_REQUEST_TIMEOUT_SECONDS` (default `30`) bounds total request duration and returns `504` on slow or stalled requests.
+- **Uvicorn connection defaults:** `backend/Dockerfile` runs uvicorn with `--timeout-keep-alive` (`ASGP_UVICORN_TIMEOUT_KEEP_ALIVE`, default `5`), `--limit-concurrency` (`ASGP_UVICORN_LIMIT_CONCURRENCY`, default `100`), `--timeout-graceful-shutdown` (`ASGP_UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN`, default `15`), and `--proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-127.0.0.1}"` (never `*`).
+
 ## Shared rate limits across workers
 
 The default `ASGP_RATE_LIMIT_BACKEND=memory` keeps limits inside one process. Use it for a single worker. For multiple uvicorn workers, containers, or replicas, install the optional Redis dependency and point every backend instance at the same Redis server:
@@ -81,6 +149,38 @@ $env:ASGP_RATE_LIMIT_REDIS_URL = "redis://redis.internal:6379/0"
 ```
 
 Redis makes the sliding window atomic across workers and uses Redis server time, so host clock skew does not change a limit. If Redis is unavailable, protected requests fail closed with `503`; an already-rejected login still returns its original `401`. Keep Redis reachable only on a private network and monitor its availability.
+
+## Observability, metrics, and alerts
+
+### Structured logging and request IDs
+
+- Set `ASGP_LOG_FORMAT=json` (default: `text`) to emit single-line JSON logs containing `timestamp`, `level`, `logger`, `message`, `request_id`, `session_id`, `decision`, and `deciding_layer`.
+- Logs never include API keys, intent tokens, tool arguments, or scanned content.
+- Every HTTP response includes `X-Request-ID` (echoing a valid incoming `X-Request-ID` or generating a UUIDv4). Both `asgp_sdk.ASGPClient` and `asgp_gateway.ASGPGateway` send and log `X-Request-ID` so a single tool call can be traced from the gateway through the SDK to the backend.
+
+### Prometheus metrics
+
+Both `GET /api/v1/metrics` and `GET /metrics` expose Prometheus text format (`text/plain; version=0.0.4; charset=utf-8`) and require an **admin** API key (`X-ASGP-Key`).
+
+| Metric | Type | Labels | Description |
+| :--- | :--- | :--- | :--- |
+| `asgp_decisions_total` | Counter | `outcome` (`allow`, `block`, `escalate`) | Total verification decisions by outcome |
+| `asgp_pipeline_latency_seconds` | Histogram | `le` | Verification pipeline latency in seconds |
+| `asgp_approvals_pending` | Gauge | — | Current number of active pending approvals |
+| `asgp_approvals_expired` | Gauge | — | Current number of expired approvals |
+| `asgp_rate_limit_rejections_total` | Counter | `bucket` (`verify`, `auth_fail`) | Total HTTP 429 rejections by limiter bucket |
+| `asgp_audit_check_failures_total` | Counter | — | Total failed audit hash-chain verification checks |
+
+`asgp_rate_limit_rejections_total` and `asgp_audit_check_failures_total` are counted in each backend process and start at zero when it restarts; with several workers, sum them across the scrape targets. The other metrics come from the database.
+
+### Suggested alerts
+
+- **Audit chain integrity failure (Critical / Page):** `increase(asgp_audit_check_failures_total[5m]) > 0` — indicates possible tampering or corruption in the append-only audit log.
+- **Auth-failure rate-limit spike (High):** `rate(asgp_rate_limit_rejections_total{bucket="auth_fail"}[5m]) > 1` — indicates credential guessing or misconfigured client keys.
+- **Action rate-limit rejections (Warning):** `rate(asgp_rate_limit_rejections_total{bucket="verify"}[5m]) > 0` — an agent may be looping or hitting configured verify quotas.
+- **High block ratio (Warning):** `rate(asgp_decisions_total{outcome="block"}[10m]) / clamp_min(rate(asgp_decisions_total[10m]), 1) > 0.25` — indicates elevated policy violations or prompt-injection attempts.
+- **Approval backlog / expirations (Warning):** `asgp_approvals_pending > 20` or `increase(asgp_approvals_expired[15m]) > 5` — human approvers are not resolving escalations in time.
+- **Pipeline p95 latency (Warning):** `histogram_quantile(0.95, sum(rate(asgp_pipeline_latency_seconds_bucket[5m])) by (le)) > 2.0` — check local embedding/Ollama judge health and DB latency.
 
 ## Verification
 

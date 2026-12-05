@@ -11,6 +11,7 @@ from app.api.approvals import router as approvals_router
 from app.api.audit import router as audit_router
 from app.api.health import router as health_router
 from app.api.intents import router as intents_router
+from app.api.metrics import prometheus_metrics
 from app.api.metrics import router as metrics_router
 from app.api.policies import router as policies_router
 from app.api.risk import router as risk_router
@@ -19,7 +20,9 @@ from app.api.sessions import router as sessions_router
 from app.api.tools import router as tools_router
 from app.core.auth import API_KEY_HEADER, AuthConfig, AuthMode
 from app.core.config import get_settings
-from app.core.logging import configure_logging
+from app.core.http_hardening import RequestLimitMiddleware, SecurityHeadersMiddleware
+from app.core.logging import REQUEST_ID_HEADER, RequestIDMiddleware, configure_logging
+from app.core.production import insecure_settings, refusal_message
 from app.core.ratelimit import LimiterBackend, RateLimiter, RateLimitMiddleware, RedisRateLimiter
 from app.services.ai import AIProvider
 from app.services.container import PipelineOptions, build_container
@@ -30,7 +33,7 @@ from app.services.judge import Judge
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, log_format=settings.log_format)
     yield
 
 
@@ -52,8 +55,22 @@ def create_app(
     rate_limit_auth_requests: int | None = None,
     rate_limit_window_seconds: int | None = None,
     rate_limiter: LimiterBackend | None = None,
+    hsts_enabled: bool | None = None,
+    max_request_body_bytes: int | None = None,
+    request_timeout_seconds: float | None = None,
 ) -> FastAPI:
     settings = get_settings()
+    hsts = settings.environment == "production" if hsts_enabled is None else hsts_enabled
+    body_limit = (
+        settings.max_request_body_bytes
+        if max_request_body_bytes is None
+        else max_request_body_bytes
+    )
+    req_timeout = (
+        settings.request_timeout_seconds
+        if request_timeout_seconds is None
+        else request_timeout_seconds
+    )
     auth = AuthConfig.from_spec(
         auth_mode or settings.auth_mode,
         settings.api_keys if api_keys is None else api_keys,
@@ -69,11 +86,28 @@ def create_app(
         logging.getLogger(__name__).warning(
             "ASGP_API_KEYS is empty: every protected endpoint will return 401."
         )
+    if settings.environment != "test":
+        problems = insecure_settings(
+            api_keys=None
+            if auth.mode == "disabled"
+            else (settings.api_keys if api_keys is None else api_keys),
+            intent_signing_key=settings.intent_signing_key,
+            database_url=database_url or settings.database_url,
+            allowed_origins=settings.allowed_origins,
+        )
+        if problems and settings.environment == "production":
+            raise RuntimeError(refusal_message(problems))
+        for problem in problems:
+            logging.getLogger(__name__).warning("Insecure setting (development only): %s", problem)
+    docs = settings.docs_enabled
     application = FastAPI(
         title="ASGP API",
         version="0.1.0",
         description="Security governance gateway for integrated AI-agent tool calls.",
         lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
     )
     application.state.services = build_container(
         database_url or settings.database_url,
@@ -137,12 +171,24 @@ def create_app(
         )
 
     application.add_middleware(
+        RequestLimitMiddleware,
+        max_body_bytes=body_limit,
+        timeout_seconds=req_timeout,
+    )
+    application.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),
         allow_credentials=False,
         allow_methods=["DELETE", "GET", "POST", "PUT"],
-        allow_headers=["Content-Type", "Authorization", API_KEY_HEADER],
+        allow_headers=["Content-Type", "Authorization", API_KEY_HEADER, REQUEST_ID_HEADER],
+        expose_headers=[REQUEST_ID_HEADER],
     )
+    application.add_middleware(
+        SecurityHeadersMiddleware,
+        hsts_enabled=hsts,
+    )
+    # Outermost, so every answer (413, 504 and 429 included) carries X-Request-ID.
+    application.add_middleware(RequestIDMiddleware)
     application.include_router(health_router, prefix=settings.api_prefix)
     application.include_router(sessions_router, prefix=settings.api_prefix)
     application.include_router(intents_router, prefix=settings.api_prefix)
@@ -155,6 +201,7 @@ def create_app(
     application.include_router(risk_router, prefix=settings.api_prefix)
     application.include_router(security_router, prefix=settings.api_prefix)
     application.include_router(metrics_router, prefix=settings.api_prefix)
+    application.add_api_route("/metrics", prometheus_metrics, methods=["GET"], tags=["metrics"])
     return application
 
 

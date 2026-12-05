@@ -18,7 +18,6 @@ from typing import Any, NoReturn
 from uuid import UUID
 
 import anyio
-import uvicorn
 from asgp_sdk.client import ASGPClient, AsyncASGPClient
 from asgp_sdk.contracts import ActionRequest
 from asgp_sdk.exceptions import (
@@ -42,7 +41,6 @@ from asgp_gateway.metadata import (
     load_pins,
     save_pins,
 )
-from asgp_gateway.oauth import JWTTokenVerifier
 from asgp_gateway.upstream import ManagedUpstream
 
 logger = logging.getLogger("asgp_gateway")
@@ -71,6 +69,8 @@ def resolve_http_auth(config: GatewayConfig) -> dict[str, Any]:
             f'client_auth is "oauth": unset {config.bearer_token_env} '
             "(clients authenticate one way at a time)"
         )
+    from asgp_gateway.oauth import JWTTokenVerifier  # OAuth mode only (start-up time)
+
     return {
         "token_verifier": JWTTokenVerifier(config.oauth),
         "resource_url": config.oauth.resource_url,
@@ -281,10 +281,6 @@ async def serve(config: GatewayConfig) -> None:
             managed = ManagedUpstream(upstream)
             stack.push_async_callback(managed.aclose)
             upstreams[upstream.name] = managed
-            try:
-                await managed.start()
-            except UpstreamUnavailable:
-                pass  # keep serving healthy upstreams; retry this one on tools/list
         gateway = ASGPGateway(
             guard,
             upstreams,
@@ -301,14 +297,10 @@ async def serve(config: GatewayConfig) -> None:
         )
         for name, managed in upstreams.items():  # an upstream tool change reaches the clients
             managed.tools_changed = functools.partial(gateway.upstream_tools_changed, name)
-        routes = await gateway.discover()
-        logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
-        if config.register_tools:
-            logger.info("Registered in ASGP: %s", register_tools(config, gateway))
-        await gateway.refresh_registered(force=True)
-        if config.expose == "registered":
-            logger.info("Advertising %d registered tool(s)", len(gateway.visible_names()))
         if config.transport == "streamable-http":
+            await start_up(config, gateway, upstreams)
+            import uvicorn  # only the HTTP transport needs it (start-up time, ASGP-60)
+
             app = gateway.build_http_app(path=config.path, **http_auth)
             server_config = uvicorn.Config(
                 app,
@@ -318,11 +310,53 @@ async def serve(config: GatewayConfig) -> None:
             )
             await uvicorn.Server(server_config).serve()
             return
+        # stdio: answer the host's initialize at once and finish starting in the background.
+        # Hosts that wait a fixed time for MCP servers (headless Claude Code: 5 s) would
+        # otherwise give up while a slow upstream (npx) starts. Every request waits for
+        # start-up, so no tool is listed or called before its checks have passed (ASGP-60).
+        gateway.starting()
         server = gateway.build_server()
         read_stream, write_stream = await stack.enter_async_context(stdio_server())
         # The advertised tools can change: with the registry and with upstream tool changes.
         options = server.create_initialization_options(NotificationOptions(tools_changed=True))
-        await server.run(read_stream, write_stream, options)
+        async with anyio.create_task_group() as tasks:
+
+            async def answer_requests() -> None:
+                await server.run(read_stream, write_stream, options)
+                tasks.cancel_scope.cancel()  # the host has gone: stop starting up
+
+            tasks.start_soon(answer_requests)
+            # Upstreams are opened here, in this task, which also closes them (anyio requires it).
+            await start_up(config, gateway, upstreams)
+
+
+async def start_up(
+    config: GatewayConfig, gateway: ASGPGateway, upstreams: dict[str, ManagedUpstream]
+) -> None:
+    """Start the upstreams, discover and check their tools, read the registry.
+
+    Requests wait until this has finished. If it fails, nothing is advertised (fail closed).
+    """
+    try:
+        # One after another, in this task: an upstream connection must be closed by the task
+        # that opened it.
+        for managed in upstreams.values():
+            try:
+                await managed.start()
+            except UpstreamUnavailable:
+                pass  # keep serving healthy upstreams; retry this one on tools/list
+        routes = await gateway.discover()
+        logger.info("Fronting %d tools from %d upstream servers", len(routes), len(upstreams))
+        if config.register_tools:
+            logger.info("Registered in ASGP: %s", register_tools(config, gateway))
+        await gateway.refresh_registered(force=True)
+        if config.expose == "registered":
+            logger.info("Advertising %d registered tool(s)", len(gateway.visible_names()))
+    except Exception:
+        logger.exception("Start-up failed: no tools are advertised")
+        gateway.routes = {}
+    finally:
+        gateway.started()
 
 
 class _DiscoveryOnly:

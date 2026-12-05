@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, HTTPException
 
 from app.api.dependencies import OwnedSession, Services, agent_may_use, is_owner
@@ -13,11 +15,18 @@ from app.domain.security import (
 from app.services.injection import InjectionDetector
 
 router = APIRouter(tags=["security"])
+logger = logging.getLogger(__name__)
 
 
 @router.post("/content/scan", response_model=ContentScanResult)
 async def scan_content(request: ContentScanRequest, _: AgentOrUser) -> ContentScanResult:
-    return InjectionDetector().scan_text(request.content)
+    result = InjectionDetector().scan_text(request.content)
+    logger.info(
+        "Content scan completed: suspicious=%s finding_count=%d",
+        result.suspicious,
+        len(result.findings),
+    )
+    return result
 
 
 @router.post("/content/ingress", response_model=ContentIngressResult)
@@ -35,6 +44,14 @@ async def guard_content_ingress(
     if session is None or not allowed:
         raise HTTPException(status_code=404, detail="Session not found")
     scan = InjectionDetector().scan_text(request.content)
+    disposition = ContentDisposition.QUARANTINED if scan.suspicious else ContentDisposition.CLEAN
+    safe_source = request.source.replace("\r", "").replace("\n", "")
+    logger.info(
+        "Content ingress evaluated: disposition=%s source=%s",
+        disposition.value,
+        safe_source,
+        extra={"session_id": str(request.session_id)},
+    )
     if scan.suspicious:
         return ContentIngressResult(
             disposition=ContentDisposition.QUARANTINED,

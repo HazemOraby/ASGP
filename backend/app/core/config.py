@@ -11,6 +11,7 @@ JudgeName = Literal["none", "ollama", "auto"]
 class Settings(BaseModel):
     environment: Literal["development", "test", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    log_format: Literal["text", "json"] = "text"
     api_prefix: str = Field(default="/api/v1", pattern=r"^/[a-zA-Z0-9/_-]+$")
     database_url: str = "postgresql+psycopg://asgp:change-me@127.0.0.1:5432/asgp"
     allowed_origins: tuple[str, ...] = (
@@ -43,6 +44,15 @@ class Settings(BaseModel):
     rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
     rate_limit_backend: Literal["memory", "redis"] = "memory"
     rate_limit_redis_url: str = "redis://127.0.0.1:6379/0"
+    # Interactive API docs (/docs, /redoc, /openapi.json): off in production unless set (ASGP-62)
+    expose_docs: bool = False
+    # HTTP hardening (ASGP-64)
+    max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=100 * 1024 * 1024)
+    request_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.environment != "production" or self.expose_docs
 
     @field_validator("api_prefix")
     @classmethod
@@ -60,7 +70,7 @@ class Settings(BaseModel):
     @classmethod
     def from_environment(cls) -> "Settings":
         env = os.getenv
-        environment = env("ASGP_ENVIRONMENT", "development")
+        environment = (env("ASGP_ENVIRONMENT") or env("ASGP_ENV") or "development").strip().lower()
         rate_limit_raw = env("ASGP_RATE_LIMIT_ENABLED", "").strip().lower()
         rate_limit_enabled = (
             rate_limit_raw in {"1", "true", "yes"} if rate_limit_raw else environment != "test"
@@ -68,6 +78,7 @@ class Settings(BaseModel):
         return cls(
             environment=environment,
             log_level=env("ASGP_LOG_LEVEL", "INFO").upper(),
+            log_format=env("ASGP_LOG_FORMAT", "text").strip().lower(),
             api_prefix=env("ASGP_API_PREFIX", "/api/v1"),
             database_url=env(
                 "ASGP_DATABASE_URL",
@@ -105,6 +116,9 @@ class Settings(BaseModel):
             rate_limit_window_seconds=int(env("ASGP_RATE_LIMIT_WINDOW_SECONDS", "60")),
             rate_limit_backend=env("ASGP_RATE_LIMIT_BACKEND", "memory").lower(),
             rate_limit_redis_url=env("ASGP_RATE_LIMIT_REDIS_URL", "redis://127.0.0.1:6379/0"),
+            expose_docs=env("ASGP_EXPOSE_DOCS", "false").lower() in {"1", "true", "yes"},
+            max_request_body_bytes=int(env("ASGP_MAX_REQUEST_BODY_BYTES", "1048576")),
+            request_timeout_seconds=float(env("ASGP_REQUEST_TIMEOUT_SECONDS", "30")),
         )
 
 

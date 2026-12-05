@@ -369,6 +369,19 @@ class GovernanceService:
         total_latency_ms = timer.elapsed_ms
         if decision_created:
             self.store.update_decision_latency(action.action_id, total_latency_ms)
+        deciding_layer = str(assessment.decided_by)
+        safe_tool = action.tool_name.replace("\r", "").replace("\n", "")
+        logger.info(
+            "Action verified: tool=%s outcome=%s deciding_layer=%s",
+            safe_tool,
+            assessment.outcome.value,
+            deciding_layer,
+            extra={
+                "session_id": str(action.session_id),
+                "decision": assessment.outcome.value,
+                "deciding_layer": deciding_layer,
+            },
+        )
         return ActionVerification(
             action_id=action.action_id,
             outcome=assessment.outcome.value,

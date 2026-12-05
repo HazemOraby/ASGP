@@ -46,12 +46,22 @@ import logging
 import math
 import time
 import weakref
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Iterable,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
+from uuid import uuid4
 
 import mcp_types as types
+from asgp_sdk.client import get_request_id, reset_request_id, set_request_id
 from asgp_sdk.contracts import DecisionOutcome
 from asgp_sdk.guard import (
     APPROVAL_TIMEOUT,
@@ -170,6 +180,8 @@ class PromptRoute:
     original_name: str
 
 
+METADATA_SCAN_CONCURRENCY = 8
+"""Tool metadata scans in flight at once during discovery (each is one ASGP request)."""
 READ_RESOURCE_TOOL = "read_resource"
 """The tool ASGP checks for every ``resources/read``, with arguments ``{"uri": <uri>}``.
 
@@ -262,9 +274,11 @@ def _log_governance(
     """One line per call: how long the governance step held it, and where the time went (KPI)."""
     if not logger.isEnabledFor(logging.INFO):
         return
-    parts = [f"ASGP round trip {decision.client_latency_ms or 0:.1f} ms"]
-    if decision.server_latency_ms is not None:
-        parts.append(f"backend pipeline {decision.server_latency_ms:.1f} ms")
+    client_latency = getattr(decision, "client_latency_ms", None)
+    server_latency = getattr(decision, "server_latency_ms", None)
+    parts = [f"ASGP round trip {client_latency or 0:.1f} ms"]
+    if server_latency is not None:
+        parts.append(f"backend pipeline {server_latency:.1f} ms")
     if approval is not None:
         parts.append(f"approval wait {approval.waited_ms or 0:.1f} ms")
     outcome = decision.outcome.value
@@ -388,6 +402,20 @@ class ASGPGateway:
         """Older-protocol client connections, told about upstream tool changes outside a
         request (2026-07-28 clients get them on their ``subscriptions/listen`` stream)."""
         self._tools_changed_lock = asyncio.Lock()
+        self._ready = asyncio.Event()
+        self._ready.set()
+        """Cleared while start-up (upstreams, discovery) still runs in the background: every
+        MCP request then waits for it, so no tool is advertised before its checks pass."""
+
+    def starting(self) -> None:
+        """Start-up has begun in the background: hold requests until :meth:`started`."""
+        self._ready.clear()
+
+    def started(self) -> None:
+        self._ready.set()
+
+    async def until_started(self) -> None:
+        await self._ready.wait()
 
     async def discover(self) -> dict[str, Route]:
         """Collect upstream tools. Name clashes are exposed as ``<upstream>__<tool>``."""
@@ -409,10 +437,17 @@ class ASGPGateway:
         except (ValueError, OSError) as error:
             logger.warning("Invalid tool lock file: %s", error)
             pins = {}
-        for upstream_name, tool in listed:
+        # The metadata scans are ASGP round trips: run them side by side (ASGP-60).
+        scans = asyncio.Semaphore(METADATA_SCAN_CONCURRENCY)
+
+        async def withheld_reason(tool: types.Tool) -> str | None:
+            async with scans:
+                return await asyncio.to_thread(self._metadata_withheld, tool, fingerprint(tool))
+
+        reasons = await asyncio.gather(*(withheld_reason(tool) for _, tool in listed))
+        for (upstream_name, tool), withheld in zip(listed, reasons, strict=True):
             exposed = tool.name if counts[tool.name] == 1 else f"{upstream_name}__{tool.name}"
             tool_fingerprint = fingerprint(tool)
-            withheld = await asyncio.to_thread(self._metadata_withheld, tool, tool_fingerprint)
             if withheld is not None:
                 hidden[exposed] = withheld
                 logger.warning("Tool %s hidden: %s", exposed, withheld)
@@ -625,42 +660,59 @@ class ASGPGateway:
         turns true), nothing more is done for the call and it is never sent upstream later.
         """
         guard = _require(guard or self.guard)
-        await self._refresh_called_route(name)
-        if name in self.hidden_reasons:
-            return _error(f"{BLOCK_PREFIX}: {self.hidden_reasons[name]}")
-        route = self.routes.get(name)
-        if route is None:
-            return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
-        relay = _ProgressRelay(report_progress)
-        stage = _Stage()
+        request_id = get_request_id() or str(uuid4())
+        token = set_request_id(request_id)
         try:
-            # A tool hidden from tools/list still goes through ASGP below, which blocks it while
-            # it is unregistered. Nothing here can let a call skip verification.
-            refusal = await self._govern(name, arguments or {}, relay, cancelled, guard, stage)
-            if refusal is not None:
-                return _error(refusal)
-            if cancelled is not None and cancelled():
-                stage.name = "before the upstream call"
-                raise ClientCancelled
-            stage.name = "upstream"
-            return await self._forward(route, name, arguments, relay, guard)
-        except (asyncio.CancelledError, ClientCancelled) as error:
-            if stage.name == "upstream":
-                logger.warning(
-                    "Tool call %s cancelled by the client during the upstream call; the "
-                    "cancellation was passed to upstream %s (the call may have taken effect)",
+            await self._refresh_called_route(name)
+            if name in self.hidden_reasons:
+                logger.info(
+                    "Gateway tool call rejected: request_id=%s tool=%s outcome=BLOCK reason=%s",
+                    request_id,
                     name,
-                    route.upstream,
+                    self.hidden_reasons[name],
                 )
-            elif stage.name != "approval":  # the approval wait logs its own cancellation
-                logger.warning(
-                    "Tool call %s cancelled by the client (%s); it was not sent upstream",
+                return _error(f"{BLOCK_PREFIX}: {self.hidden_reasons[name]}")
+            route = self.routes.get(name)
+            if route is None:
+                logger.info(
+                    "Gateway tool call rejected: request_id=%s tool=%s outcome=BLOCK "
+                    "reason=UNKNOWN_TOOL",
+                    request_id,
                     name,
-                    stage.name,
                 )
-            if isinstance(error, ClientCancelled):
-                return _error("Cancelled by the client; the call was not sent upstream")
-            raise
+                return _error(f"{BLOCK_PREFIX}: UNKNOWN_TOOL")
+            relay = _ProgressRelay(report_progress)
+            stage = _Stage()
+            try:
+                # A tool hidden from tools/list still goes through ASGP below, which blocks it
+                # while it is unregistered. Nothing here can let a call skip verification.
+                refusal = await self._govern(name, arguments or {}, relay, cancelled, guard, stage)
+                if refusal is not None:
+                    return _error(refusal)
+                if cancelled is not None and cancelled():
+                    stage.name = "before the upstream call"
+                    raise ClientCancelled
+                stage.name = "upstream"
+                return await self._forward(route, name, arguments, relay, guard)
+            except (asyncio.CancelledError, ClientCancelled) as error:
+                if stage.name == "upstream":
+                    logger.warning(
+                        "Tool call %s cancelled by the client during the upstream call; the "
+                        "cancellation was passed to upstream %s (the call may have taken effect)",
+                        name,
+                        route.upstream,
+                    )
+                elif stage.name != "approval":  # the approval wait logs its own cancellation
+                    logger.warning(
+                        "Tool call %s cancelled by the client (%s); it was not sent upstream",
+                        name,
+                        stage.name,
+                    )
+                if isinstance(error, ClientCancelled):
+                    return _error("Cancelled by the client; the call was not sent upstream")
+                raise
+        finally:
+            reset_request_id(token)
 
     async def _govern(
         self,
@@ -683,6 +735,12 @@ class ASGPGateway:
             stage.name = "approval"
             approval = await self.wait_for_approval(decision, relay, cancelled, guard)
         _log_governance(name, decision, approval, started)
+        logger.info(
+            "Gateway tool call verified: request_id=%s tool=%s outcome=%s",
+            get_request_id() or "",
+            name,
+            decision.outcome.value,
+        )
         if approval is not None and not approval.approved:
             return approval.message
         if approval is None and decision.outcome is not DecisionOutcome.ALLOW:
@@ -1009,22 +1067,26 @@ class ASGPGateway:
     def build_server(self) -> Server:
         async def on_list_tools(ctx: Any, _params: Any) -> types.ListToolsResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.list_tools()
 
         async def on_list_resources(ctx: Any, _params: Any) -> types.ListResourcesResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.list_resources()
 
         async def on_list_resource_templates(
             ctx: Any, _params: Any
         ) -> types.ListResourceTemplatesResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.list_resource_templates()
 
         async def on_read_resource(
             ctx: Any, params: types.ReadResourceRequestParams
         ) -> types.ReadResourceResult:
             self._remember(ctx)
+            await self.until_started()
             guard = self._request_guard(ctx)
             cancel_requested = getattr(ctx, "cancel_requested", None)
             return await self.read_resource(
@@ -1036,12 +1098,14 @@ class ASGPGateway:
 
         async def on_list_prompts(ctx: Any, _params: Any) -> types.ListPromptsResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.list_prompts()
 
         async def on_get_prompt(
             ctx: Any, params: types.GetPromptRequestParams
         ) -> types.GetPromptResult:
             self._remember(ctx)
+            await self.until_started()
             return await self.get_prompt(
                 params.name, params.arguments, guard=self._request_guard(ctx)
             )
@@ -1050,6 +1114,7 @@ class ASGPGateway:
             ctx: Any, params: types.CallToolRequestParams
         ) -> types.CallToolResult:
             self._remember(ctx)
+            await self.until_started()
             if await self.refresh_registered():
                 await _notify_tools_changed(ctx, self._events)
             guard = self.guard
@@ -1159,24 +1224,53 @@ class ASGPGateway:
         expected_token = bearer_token.encode("utf-8") if bearer_token else b""
 
         async def handle_request(scope: Any, receive: Any, send: Any) -> None:
-            if bearer_token:
-                request = Request(scope, receive=receive)
-                authorization = request.headers.get("authorization", "")
-                scheme, _, value = authorization.partition(" ")
-                presented = value.encode("utf-8")
-                if scheme.lower() != "bearer" or not hmac.compare_digest(presented, expected_token):
-                    response = JSONResponse(
-                        {"detail": "Missing or invalid bearer token"},
-                        status_code=401,
-                        headers={"WWW-Authenticate": "Bearer"},
-                    )
-                    await response(scope, receive, send)
-                    return
-            await session_manager.handle_request(scope, receive, send)
-            if self.client_guards is not None and scope.get("method") == "DELETE":
-                ended = Request(scope).headers.get(MCP_SESSION_ID_HEADER)
-                if ended:  # the client closed its MCP session: release its guard
-                    self.client_guards.release(ended)
+            incoming_id: str | None = None
+            for key, value in scope.get("headers", ()):
+                if key.lower() == b"x-request-id":
+                    candidate = value.decode("latin-1").strip()
+                    if 1 <= len(candidate) <= 128 and all(33 <= ord(ch) <= 126 for ch in candidate):
+                        incoming_id = candidate
+                    break
+            request_id = incoming_id or str(uuid4())
+            token = set_request_id(request_id)
+
+            async def send_with_request_id(message: MutableMapping[str, Any]) -> None:
+                if message["type"] == "http.response.start":
+                    headers = [
+                        (k, v)
+                        for k, v in message.get("headers", ())
+                        if k.lower() != b"x-request-id"
+                    ]
+                    headers.append((b"x-request-id", request_id.encode("ascii")))
+                    message = {**message, "headers": headers}
+                await send(message)
+
+            try:
+                if bearer_token:
+                    request = Request(scope, receive=receive)
+                    authorization = request.headers.get("authorization", "")
+                    scheme, _, value = authorization.partition(" ")
+                    presented = value.encode("utf-8")
+                    if scheme.lower() != "bearer" or not hmac.compare_digest(
+                        presented, expected_token
+                    ):
+                        response = JSONResponse(
+                            {"detail": "Missing or invalid bearer token"},
+                            status_code=401,
+                            headers={
+                                "WWW-Authenticate": "Bearer",
+                                "X-Request-ID": request_id,
+                            },
+                        )
+                        await response(scope, receive, send_with_request_id)
+                        return
+                await session_manager.handle_request(scope, receive, send_with_request_id)
+                if self.client_guards is not None and scope.get("method") == "DELETE":
+                    ended = Request(scope).headers.get(MCP_SESSION_ID_HEADER)
+                    if ended:  # the client closed its MCP session: release its guard
+                        self.client_guards.release(ended)
+            finally:
+                reset_request_id(token)
 
         methods = {"GET", "POST", "DELETE"}
         if token_verifier is None:
