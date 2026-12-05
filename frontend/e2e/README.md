@@ -38,12 +38,17 @@ Settings (environment variables):
 
 | Variable | Default |
 |---|---|
-| `E2E_DASHBOARD_URL` | `http://127.0.0.1:4173` |
+| `E2E_DASHBOARD_URL` | `https://localhost:4173` |
 | `E2E_API_URL` | `http://127.0.0.1:8000/api/v1` |
 | `E2E_USER_KEY`, `E2E_ADMIN_KEY`, `E2E_OTHER_USER_KEY` | the development keys above |
 | `E2E_DEMO_COMMAND` | `docker compose --profile demo run --rm -T --no-deps -e PYTHONUNBUFFERED=1 demo-agent python -m demo.run_v4_demo --base-url http://backend:8000 --confirm dashboard --approve dashboard` |
 
 ## Record the README GIF
+
+The owner-flow test also captures six numbered PNG frames when E2E_RECORD is set,
+before the intent token is revealed and after it is hidden by navigation. The README
+animation is made from these actual UI checkpoints. Never include raw credentials or
+an expanded intent token in a recording.
 
 ```bash
 E2E_RECORD=1 pnpm exec playwright test   # slowed down, one video.webm per test in e2e-results/

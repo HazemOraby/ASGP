@@ -1,4 +1,4 @@
-# Dashboard sign-in (ASGP-61, implementation awaiting validation)
+# Dashboard sign-in (ASGP-61)
 
 Apply Alembic migration 0012 before starting the backend. Browser sessions live in the shared
 SQL database, so expiry and logout work across workers and restarts. Tokens are random opaque
@@ -43,12 +43,19 @@ API keys remain supported for SDK/gateway clients. Browser sessions resolve to t
 principal, preserving owner-only 404s (including admins) and agent-only verify/consume checks.
 The session endpoint uses Cache-Control: no-store.
 
-## Remaining evidence
+## Validation evidence
 
-Five backend session tests passed locally; authentication/ownership coverage passed together (22 tests). Frontend tests, actual browser flows and complete release
-validation are pending dependency/network access. PR #110 (ASGP-68) must land before recording
-the final README GIF; this change does not merge or copy that issue's changes.
+Native validation on Windows used Edge over trusted localhost HTTPS, the real FastAPI
+backend and migrated SQLite (not mocked API responses). Nine Playwright tests passed:
+the full draft/confirm/approval/demo/audit flow, owner isolation, session login/reload,
+invalid credentials, cookie flags, browser storage, Change key and logout with stale-cookie
+rejection, plus six theme combinations. The focused session/rate-limit suite passed 15 tests.
+The README GIF contains six screenshots captured from that real browser flow; no intent
+token or API key is shown. ASGP-68's latest branch is integrated; merge PR #110 first.
+
+Existing valid browser cookies retain access under failed-authentication IP lockout,
+just as valid API keys do. Invalid or expired cookies do not lift lockout.
 
 The browser CI job now provisions a disposable localhost certificate, trusts it in Chromium
 NSS and serves a native HTTPS Vite preview against the Compose backend. This workflow
-change has not been run here; CI evidence is still required before release.
+runs separately in the labelled PR CI job. Local validation did not use Docker.

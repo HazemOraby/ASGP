@@ -27,7 +27,10 @@ class DemoAgent {
   readonly exited: Promise<number | null>
 
   constructor(command: string) {
-    this.process = spawn(command, { cwd: REPO, shell: true, stdio: ['pipe', 'pipe', 'pipe'] })
+    this.process = spawn(command, {
+      cwd: REPO, shell: true, stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+    })
     const collect = (chunk: Buffer) => { this.output += chunk.toString() }
     this.process.stdout?.on('data', collect)
     this.process.stderr?.on('data', collect)
@@ -70,6 +73,10 @@ async function api(path: string, key: string) {
 let demo: DemoAgent | undefined
 let sessionId = ''
 
+async function recordFrame(page: Page, name: string) {
+  if (process.env.E2E_RECORD) await page.screenshot({ path: test.info().outputPath(name + '.png') })
+}
+
 test.describe.configure({ mode: 'serial' })
 
 test.afterAll(() => demo?.stop())
@@ -87,6 +94,8 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
 
   // Sign in and confirm the agent's draft in Intent Drafts.
   await page.goto('/intent-drafts')
+  await expect(page.getByRole('heading', { name: 'Sign in to ASGP' })).toBeVisible()
+  await recordFrame(page, '01-sign-in')
   await signIn(page, USER_KEY)
   const select = page.getByLabel('Draft to review')
   await expect(select.locator(`option[value="${draftId}"]`)).toHaveCount(1)
@@ -94,10 +103,12 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
   const details = page.getByRole('region', { name: 'Draft details' })
   await expect(details.getByLabel('Allowed tools')).toHaveValue(/upload/)
   await expect(details.getByLabel('Forbidden tools')).toHaveValue('send_mail')
+  await recordFrame(page, '02-review-intent')
   await details.getByRole('button', { name: 'Confirm draft' }).click()
   await expect(details.getByRole('status')).toHaveText('Draft confirmed. Session created.')
   sessionId = (await details.locator('a[href^="/sessions/"]').textContent()) ?? ''
   expect(sessionId).toMatch(/^[0-9a-f-]{36}$/)
+  await recordFrame(page, '03-confirmed')
 
   // Hand the intent token to the agent, as the demo asks.
   await details.getByText('Show intent token').click()
@@ -112,11 +123,13 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
   await expect(card.locator('pre')).toContainText('review.internal')
   const approve = card.getByRole('button', { name: 'Approve once' })
   await expect(approve).toBeEnabled()
+  await recordFrame(page, '04-approval')
   await approve.click()
   await expect(page.getByText('Approval queue is clear')).toBeVisible({ timeout: 60_000 })
+  await recordFrame(page, '05-approved')
 
   // The agent finishes its run with every expected decision.
-  expect(await demo.exited).toBe(0)
+  expect(await demo.exited, demo.output).toBe(0)
   expect(demo.output).toContain('Scripted demo: every expected decision happened.')
 
   // Command center: the blocks and a valid audit chain.
@@ -136,6 +149,7 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
   await expect(metric('Audit integrity')).toHaveText('Valid')
   await expect(metric('Blocked actions')).toHaveText(String(allBlocks))
   await expect(page.getByText('Agent activity is protected and traceable.')).toBeVisible()
+  await recordFrame(page, '06-audited')
 
   // The session itself: verified chain, the blocks in its decision history.
   await page.goto(`/sessions/${sessionId}`)

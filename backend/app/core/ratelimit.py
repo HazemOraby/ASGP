@@ -330,7 +330,21 @@ class RateLimitMiddleware:
             window_seconds=self.window_seconds,
         )
         presented = _extract_presented_key(scope.get("headers", []))
-        if not auth_check.allowed and not self._has_valid_key(presented):
+        valid_browser = False
+        if not auth_check.allowed and not presented:
+            # Existing authenticated browser sessions have the same lockout
+            # exemption as valid API keys. Never trust cookie presence alone.
+            from starlette.requests import Request
+
+            from app.core.browser_sessions import authenticate_browser
+
+            try:
+                valid_browser = bool(
+                    await anyio.to_thread.run_sync(authenticate_browser, Request(scope))
+                )
+            except Exception:
+                valid_browser = False
+        if not auth_check.allowed and not self._has_valid_key(presented) and not valid_browser:
             self.limiter.record_rejection("auth_fail")
             await self._send_429(send, "Too many failed authentication attempts", auth_check)
             return

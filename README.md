@@ -44,7 +44,7 @@ Rules beat scores, every error fails closed, and the optional LLM judge runs loc
 ## See it in action
 
 <p align="center">
-  <img src="docs/assets/dashboard-command-center.png" alt="ASGP dashboard: decision stream, blocked actions and a valid audit chain" width="900">
+  <img src="docs/assets/asgp-demo.gif" alt="ASGP: sign in, review and confirm intent, approve an upload, then verify the audit" width="900">
 </p>
 
 The [live demo](docs/DEMO_SCRIPT.md) runs an agent through the full lifecycle. This output is from a run on Windows with Docker Desktop:

@@ -65,6 +65,28 @@ def test_cookie_expiry_revocation_and_change_key():
     assert c.get("/api/v1/sessions").status_code == 401
 
 
+def test_valid_browser_session_survives_failed_auth_ip_lockout():
+    c = TestClient(
+        create_app(
+            database_url="sqlite+pysqlite:///:memory:",
+            initialize_schema=True,
+            auth_mode="required",
+            api_keys=f"user:alice:{USER}",
+            rate_limit_enabled=True,
+            rate_limit_auth_requests=1,
+        ),
+        base_url="https://testserver",
+    )
+    assert login(c).status_code == 200
+    cookie = c.cookies.get(COOKIE)
+    c.cookies.clear()
+    assert c.get("/api/v1/sessions").status_code == 401
+    assert c.get("/api/v1/sessions").status_code == 429
+    c.cookies.set(COOKIE, cookie)
+    assert c.get("/api/v1/sessions").status_code == 200
+    assert c.delete("/api/v1/auth/session", headers=HEADERS).status_code == 204
+
+
 def test_rejected_credentials_csrf_transport_and_key_removal():
     c = client()
     for key in ["invalid-key-abcdefghijklmnop", AGENT]:
