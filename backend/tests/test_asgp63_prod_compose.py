@@ -96,6 +96,25 @@ def _final_user(dockerfile: Path) -> str:
     return users[-1]
 
 
+SECURITY_HEADERS = (
+    "Strict-Transport-Security",
+    "X-Content-Type-Options",
+    "X-Frame-Options",
+    "Referrer-Policy",
+    "Content-Security-Policy",
+)
+
+
+def test_the_api_gets_one_copy_of_each_security_header() -> None:
+    """The backend sets these too (ASGP-64); the edge hides its copies and sends its own."""
+    api = NGINX[NGINX.index("location /api/") :]
+    api = api[: api.index("}")]
+    for header in SECURITY_HEADERS:
+        assert f"proxy_hide_header {header};" in api
+        assert re.search(rf"add_header {header} .+ always;", api)
+    assert "default-src 'none'" in api
+
+
 def test_images_run_as_non_root() -> None:
     assert _final_user(ROOT / "backend" / "Dockerfile") == "10001"
     assert _final_user(ROOT / "frontend" / "Dockerfile.prod") == "101"

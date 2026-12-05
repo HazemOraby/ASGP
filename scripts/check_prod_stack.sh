@@ -26,11 +26,15 @@ redirect=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" "$HTTP/approva
 [[ $redirect == "301 https://localhost/approvals" ]] || fail "http redirect: $redirect"
 pass "http only redirects to https"
 
-headers=$(curl -skI "$HTTPS/")
-for header in Strict-Transport-Security X-Content-Type-Options X-Frame-Options Content-Security-Policy; do
-  grep -qi "^$header:" <<<"$headers" || fail "missing $header"
+# Exactly one copy of each on the dashboard and on the API (the backend sets them too).
+for path in / /api/v1/health; do
+  headers=$(curl -sk -D - -o /dev/null "$HTTPS$path")
+  for header in Strict-Transport-Security X-Content-Type-Options X-Frame-Options Content-Security-Policy Referrer-Policy; do
+    count=$(grep -ci "^$header:" <<<"$headers" || true)
+    [[ $count == 1 ]] || fail "$path: $count $header header(s), expected 1"
+  done
 done
-pass "security headers"
+pass "security headers, one of each"
 
 curl -sk "$HTTPS/api/v1/health" | grep -q '"asgp-backend"' || fail "API health through /api/"
 [[ $(code "$HTTPS/api/v1/sessions") == 401 ]] || fail "API without a key must be 401"
