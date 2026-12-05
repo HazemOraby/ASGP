@@ -355,12 +355,20 @@ class ToolGuard:
             key_b64: str | None
             if isinstance(public_key, IntentPublicKeyResult):
                 kid = payload.get("kid")
-                key_b64 = public_key.public_key if not isinstance(kid, str) or not kid else public_key.key_for(kid)
+                key_b64 = (
+                    public_key.public_key
+                    if not isinstance(kid, str) or not kid
+                    else public_key.key_for(kid)
+                )
                 if key_b64 is None:
                     return IntentCheck(False, "INTENT_TOKEN_UNKNOWN_KEY", False, expires_at)
             elif isinstance(public_key, Mapping):
                 kid = payload.get("kid")
-                key_b64 = next(iter(public_key.values()), None) if not isinstance(kid, str) or not kid else public_key.get(kid)
+                key_b64 = (
+                    next(iter(public_key.values()), None)
+                    if not isinstance(kid, str) or not kid
+                    else public_key.get(kid)
+                )
                 if not key_b64:
                     return IntentCheck(False, "INTENT_TOKEN_UNKNOWN_KEY", False, expires_at)
             else:

@@ -86,7 +86,9 @@ def test_sdk_require_intent_selects_public_key_by_kid_and_fails_closed() -> None
 
     # A legacy token signed by another key fails as an invalid signature.
     tok_legacy_wrong_key = _make_token(priv_retired, str(session_id), None)
-    guard_legacy_wrong_key = ToolGuard(client, session_id=session_id, intent_token=tok_legacy_wrong_key)
+    guard_legacy_wrong_key = ToolGuard(
+        client, session_id=session_id, intent_token=tok_legacy_wrong_key
+    )
     with pytest.raises(RunTerminated) as exc_invalid:
         guard_legacy_wrong_key.require_intent(pub_result)
     assert exc_invalid.value.reason_code == "INTENT_TOKEN_INVALID_SIGNATURE"
