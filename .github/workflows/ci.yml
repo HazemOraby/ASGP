@@ -265,6 +265,12 @@ jobs:
           E2E_DASHBOARD_URL: https://localhost:4174
         run: pnpm exec playwright test
 
+      - name: Check the unmodified plain HTTP Compose dashboard quick start
+        working-directory: frontend
+        env:
+          E2E_DASHBOARD_URL: http://127.0.0.1:4173
+        run: pnpm exec playwright test
+
       - name: Keep screenshots, traces and the report
         if: failure()
         uses: actions/upload-artifact@v7

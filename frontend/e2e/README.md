@@ -1,6 +1,6 @@
-> ASGP-61: browser authentication now requires trusted HTTPS for dashboard and API.
-> Follow `docs/DASHBOARD_SIGN_IN.md`; the former HTTP-only Compose browser recipe below
-> needs a trusted TLS reverse proxy before running. Do not bypass certificate validation.
+> ASGP-61: production requires trusted HTTPS. The loopback-only HTTP Compose development
+> dashboard works directly; set E2E_DASHBOARD_URL=http://127.0.0.1:4173 for that recipe.
+> See docs/DASHBOARD_SIGN_IN.md. CI tests both HTTP Compose and trusted HTTPS.
 
 # Dashboard end-to-end tests (Playwright)
 

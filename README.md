@@ -90,7 +90,7 @@ The same commands work in PowerShell, macOS Terminal and any Linux shell.
 
 | | |
 | --- | --- |
-| **Dashboard** | <http://localhost:4173>, then paste `dev-user-key-change-me` into *Dashboard API key* |
+| **Dashboard** | <http://localhost:4173>, then sign in with `dev-user-key-change-me` |
 | **API docs** | <http://localhost:8000/docs> |
 
 > [!WARNING]
@@ -296,6 +296,6 @@ ASGP is an integration-boundary control, not a sandbox. A valid signature proves
 [MIT](LICENSE) © 2026 ASGP team. ASGP is a graduation project.
 
 
-Dashboard authentication setup: [HTTPS browser sign-in](docs/DASHBOARD_SIGN_IN.md).
-The browser requires trusted HTTPS for the dashboard and API; an HTTP-only stack cannot
-create its Secure session cookie. SDK/gateway key authentication remains available.
+Dashboard authentication setup: [browser sign-in](docs/DASHBOARD_SIGN_IN.md).
+Production requires trusted HTTPS. Development also accepts HTTP on localhost,
+127.0.0.1 or ::1, including the one-command Compose dashboard.

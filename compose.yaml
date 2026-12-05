@@ -43,6 +43,8 @@ services:
 
   frontend:
     build: ./frontend
+    environment:
+      ASGP_API_PROXY_TARGET: http://backend:8000
     ports:
       - "4173:4173"
     depends_on:

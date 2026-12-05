@@ -15,7 +15,15 @@ retry message. Session expiry or revocation returns the UI to sign-in.
 ## HTTPS transport
 
 The `__Host-asgp-session` cookie always has Secure, HttpOnly, Path=/ and SameSite=Strict,
-with no Domain. Authentication rejects HTTP; do not disable Secure for development.
+with no Domain. Production rejects plain HTTP even on loopback.
+Outside production, HTTP is accepted only for the exact hosts localhost, 127.0.0.1
+or ::1. This development path uses asgp-session (HttpOnly, SameSite=Strict, Path=/,
+no Domain, not Secure), so browsers can send it on loopback HTTP. Other HTTP hosts
+are rejected. HTTPS always uses the Secure __Host- cookie.
+
+For the one-command development stack, run docker compose up --build and open
+http://127.0.0.1:4173; sign in with dev-user-key-change-me. The frontend service
+proxies /api/v1 to http://backend:8000, preserving the browser's loopback Host.
 Use the same HTTPS origin for dashboard and API. The default API path is `/api/v1`.
 Production must terminate HTTPS at a trusted reverse proxy, forward `/api` to the backend,
 and set X-Forwarded-Proto=https. Configure uvicorn trusted proxy IPs to that proxy only;
@@ -27,7 +35,7 @@ Vite serves HTTPS and proxies `/api` to the loopback backend at port 8000, setti
 forwarded protocol only when TLS is enabled. The same proxy is available with `pnpm preview`;
 ASGP_API_PROXY_TARGET optionally selects a different backend address. Uvicorn must trust loopback proxy headers (its
 default). Keep the backend bound to loopback in this setup. Certificate/private-key files are
-local configuration and must never be committed. Visiting Vite over HTTP cannot sign in.
+local configuration and must never be committed. Loopback HTTP is also supported for development.
 
 If using a separate API origin, build with VITE_API_URL pointing to its HTTPS `/api/v1`, use
 HTTPS on both origins within the same site (Strict cookies will not cross sites), and configure

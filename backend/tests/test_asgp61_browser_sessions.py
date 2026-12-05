@@ -110,6 +110,32 @@ def test_rejected_credentials_csrf_transport_and_key_removal():
     assert login(c).status_code == 400
 
 
+def test_loopback_http_development_login_logout_and_production_refusal():
+    from app.core.browser_sessions import DEV_COOKIE
+
+    for host in ["localhost", "127.0.0.1", "[::1]"]:
+        c = client()
+        c.base_url = f"http://{host}"
+        response = login(c)
+        assert response.status_code == 200
+        header = response.headers["set-cookie"]
+        assert "HttpOnly" in header and "SameSite=strict" in header
+        assert "Secure" not in header and "__Host-" not in header
+        token = c.cookies.get(DEV_COOKIE)
+        assert c.get("/api/v1/auth/session").json()["name"] == "alice"
+        assert c.get("/api/v1/sessions").status_code == 200
+        assert c.delete("/api/v1/auth/session", headers=HEADERS).status_code == 204
+        c.cookies.set(DEV_COOKIE, token)
+        assert c.get("/api/v1/sessions").status_code == 401
+        c.app.state.environment = "production"
+        assert login(c).status_code == 400
+        assert c.get("/api/v1/sessions").status_code == 400
+    for host in ["example.test", "192.168.1.10", "localhost.example.test"]:
+        c = client()
+        c.base_url = f"http://{host}"
+        assert login(c).status_code == 400
+
+
 def test_cookie_owner_isolation_admin_included():
     c = client()
     result = c.post(

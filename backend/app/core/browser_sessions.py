@@ -12,6 +12,7 @@ from app.core.auth import Principal, Role
 from app.db.models import BrowserSessionRecord
 
 COOKIE = "__Host-asgp-session"
+DEV_COOKIE = "asgp-session"
 TTL_SECONDS = 8 * 3600
 router = APIRouter(prefix="/auth", tags=["browser authentication"])
 
@@ -20,21 +21,33 @@ def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def cookie_settings(request: Request) -> tuple[str, bool]:
+    if request.url.scheme == "https":
+        return COOKIE, True
+    if (
+        request.url.scheme == "http"
+        and request.app.state.environment != "production"
+        and request.url.hostname in {"localhost", "127.0.0.1", "::1"}
+    ):
+        return DEV_COOKIE, False
+    raise HTTPException(400, "Dashboard authentication requires HTTPS")
+
+
 def check_browser_request(request: Request) -> None:
     # A custom header cannot be sent by cross-site HTML forms. Cross-origin JS must
     # pass the explicit CORS allowlist; SameSite=Strict is an additional boundary.
     if request.headers.get("X-ASGP-Browser") != "1":
         raise HTTPException(403, "Browser request header required")
-    if request.url.scheme != "https":
-        raise HTTPException(400, "Dashboard authentication requires HTTPS")
+    cookie_settings(request)
 
 
 def authenticate_browser(request: Request) -> Principal | None:
-    token = request.cookies.get(COOKIE)
+    if not request.cookies.get(COOKIE) and not request.cookies.get(DEV_COOKIE):
+        return None
+    cookie, _ = cookie_settings(request)
+    token = request.cookies.get(cookie)
     if not token:
         return None
-    if request.url.scheme != "https":
-        raise HTTPException(400, "Dashboard authentication requires HTTPS")
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         check_browser_request(request)
     with request.app.state.services.database.session() as db:
@@ -58,9 +71,10 @@ class SignIn(BaseModel):
 
 
 def revoke(request: Request, db) -> None:
-    token = request.cookies.get(COOKIE)
-    if token:
-        db.execute(delete(BrowserSessionRecord).where(BrowserSessionRecord.id == digest(token)))
+    for name in (COOKIE, DEV_COOKIE):
+        token = request.cookies.get(name)
+        if token:
+            db.execute(delete(BrowserSessionRecord).where(BrowserSessionRecord.id == digest(token)))
 
 
 @router.post("/session")
@@ -89,7 +103,13 @@ def sign_in(body: SignIn, request: Request, response: Response) -> dict:
         )
         db.commit()
     response.set_cookie(
-        COOKIE, token, max_age=TTL_SECONDS, secure=True, httponly=True, samesite="strict", path="/"
+        cookie_settings(request)[0],
+        token,
+        max_age=TTL_SECONDS,
+        secure=cookie_settings(request)[1],
+        httponly=True,
+        samesite="strict",
+        path="/",
     )
     response.headers["Cache-Control"] = "no-store"
     return {"name": principal.name, "expires_at": expires_at}
@@ -111,5 +131,6 @@ def sign_out(request: Request, response: Response) -> None:
     with request.app.state.services.database.session() as db:
         revoke(request, db)
         db.commit()
-    response.delete_cookie(COOKIE, secure=True, httponly=True, samesite="strict", path="/")
+    name, secure = cookie_settings(request)
+    response.delete_cookie(name, secure=secure, httponly=True, samesite="strict", path="/")
     response.headers["Cache-Control"] = "no-store"

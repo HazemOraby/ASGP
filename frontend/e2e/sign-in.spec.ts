@@ -20,9 +20,12 @@ test('browser sign-in persists, changes owner and revokes old cookies on logout'
   await expect(page.getByText('Account', { exact: true })).toBeVisible()
   await expect(page.getByLabel('API key')).toHaveCount(0)
   await capture('02-signed-in')
-  const cookie = (await page.context().cookies()).find(c => c.name === '__Host-asgp-session')!
+  const secure = page.url().startsWith('https:')
+  const cookieName = secure ? '__Host-asgp-session' : 'asgp-session'
+  const cookie = (await page.context().cookies()).find(c => c.name === cookieName)!
   expect(cookie).toBeTruthy()
-  expect(cookie.httpOnly && cookie.secure).toBe(true)
+  expect(cookie.httpOnly).toBe(true)
+  expect(cookie.secure).toBe(secure)
   expect(cookie.sameSite).toBe('Strict')
   expect(cookie.expires * 1000).toBeGreaterThan(Date.now())
   const stores = await page.evaluate("JSON.stringify([Object.values(localStorage),Object.values(sessionStorage)])") as string
@@ -43,7 +46,7 @@ test('browser sign-in persists, changes owner and revokes old cookies on logout'
   await expect(page.getByText('Account', { exact: true })).toBeVisible()
   await page.getByText('Account', { exact: true }).click()
   await capture('03-account-menu')
-  const changed = (await page.context().cookies()).find(c => c.name === '__Host-asgp-session')!
+  const changed = (await page.context().cookies()).find(c => c.name === cookieName)!
   expect(changed.value).not.toBe(cookie.value)
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in to ASGP' })).toBeVisible()

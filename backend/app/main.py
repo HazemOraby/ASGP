@@ -110,6 +110,7 @@ def create_app(
         redoc_url="/redoc" if docs else None,
         openapi_url="/openapi.json" if docs else None,
     )
+    application.state.environment = settings.environment
     application.state.services = build_container(
         database_url or settings.database_url,
         initialize_schema=initialize_schema,
