@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -95,6 +95,8 @@ class PolicyRecord(Base):
 
 class ActionRecord(Base):
     __tablename__ = "actions"
+    # A session's latest actions, newest first (recent_activity, recent_calls): ASGP-72.
+    __table_args__ = (Index("ix_actions_session_created", "session_id", "created_at"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     session_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
@@ -113,7 +115,8 @@ class DecisionRecord(Base):
     action_id: Mapped[str] = mapped_column(
         ForeignKey("actions.id", ondelete="CASCADE"), unique=True, nullable=False
     )
-    outcome: Mapped[str] = mapped_column(String(20), nullable=False)
+    # count_blocks looks up a session's BLOCK decisions on every verify (ASGP-72).
+    outcome: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     reason_codes: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     risk_before: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     risk_delta: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
