@@ -22,16 +22,18 @@ def _api_key_problems(spec: str) -> list[str]:
     entries = [entry.strip() for entry in spec.replace(";", ",").split(",") if entry.strip()]
     if not entries:
         return ["ASGP_API_KEYS is empty: no one could use the API."]
-    for entry in entries:
+    # Entries are named by position, never by anything read from the key spec, so these
+    # messages (also logged in development) carry no part of a credential.
+    for position, entry in enumerate(entries, start=1):
         parts = entry.split(":", 2)
         if len(parts) != 3:
             continue  # parse_api_keys reports malformed entries
-        name, key = parts[1].strip(), parts[2].strip()
+        key = parts[2].strip()
         if _PLACEHOLDER_KEY.match(key):
-            problems.append(f"ASGP_API_KEYS: the key for '{name}' is a placeholder value.")
+            problems.append(f"ASGP_API_KEYS: entry {position} has a placeholder key.")
         elif len(key) < MIN_PRODUCTION_KEY_LENGTH:
             problems.append(
-                f"ASGP_API_KEYS: the key for '{name}' is shorter than "
+                f"ASGP_API_KEYS: entry {position} has a key shorter than "
                 f"{MIN_PRODUCTION_KEY_LENGTH} characters."
             )
     return problems

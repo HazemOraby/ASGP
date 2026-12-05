@@ -49,15 +49,15 @@ def test_a_secure_production_configuration_starts(production) -> None:
     [
         (
             {"ASGP_API_KEYS": GOOD_KEYS + ",user:demo:dev-user-key-change-me"},
-            "the key for 'demo' is a placeholder",
+            "entry 4 has a placeholder key",
         ),
         (
             {"ASGP_API_KEYS": GOOD_KEYS + ",user:demo:replace-with-a-long-random-user-key"},
-            "the key for 'demo' is a placeholder",
+            "entry 4 has a placeholder key",
         ),
         (
             {"ASGP_API_KEYS": GOOD_KEYS + ",user:short:only-twenty-chars-xx"},
-            "the key for 'short' is shorter than 32 characters",
+            "entry 4 has a key shorter than 32 characters",
         ),
         ({"ASGP_API_KEYS": ""}, "ASGP_API_KEYS is empty"),
         ({"ASGP_INTENT_SIGNING_KEY": ""}, "ASGP_INTENT_SIGNING_KEY is not set"),
