@@ -4,9 +4,7 @@ from pathlib import Path
 import demo.evaluate as evaluation
 
 
-def test_evaluation_publishes_dashboard_research_artifact(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_evaluation_publishes_dashboard_research_artifact(tmp_path: Path, monkeypatch) -> None:
     frontend_report = tmp_path / "frontend" / "evaluation-results.json"
     monkeypatch.setattr(evaluation, "FRONTEND_REPORT_PATH", frontend_report)
     full, policy_only = evaluation.evaluate("full"), evaluation.evaluate("policy_only")

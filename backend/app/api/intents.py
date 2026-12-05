@@ -92,12 +92,18 @@ def get_draft(draft_id: UUID, services: Services, principal: AgentOrUser) -> Int
 
 @router.post("/drafts/{draft_id}/confirm", response_model=ConfirmedIntent, status_code=201)
 def confirm_draft(
-    draft_id: UUID, edits: IntentDraftConfirm, services: Services, principal: HumanUser
+    draft_id: UUID,
+    edits: IntentDraftConfirm,
+    services: Services,
+    principal: HumanUser,
+    http: Request,
 ) -> ConfirmedIntent:
     """Human confirmation by the draft's owner: creates the session and the signed intent token."""
-    _owned_draft(draft_id, services, principal)
+    draft = _owned_draft(draft_id, services, principal)
+    # The agent key that drafted the scope is the only one that may use the session (ASGP-74).
+    agent = draft.created_by if http.app.state.auth.is_agent(draft.created_by) else None
     try:
-        return services.intents.confirm(draft_id, edits, confirmed_by=principal.name)
+        return services.intents.confirm(draft_id, edits, confirmed_by=principal.name, agent=agent)
     except DraftNotFound as error:
         raise HTTPException(status_code=404, detail=DRAFT_NOT_FOUND) from error
     except ValidationError as error:

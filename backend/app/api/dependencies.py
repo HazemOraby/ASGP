@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
 
-from app.core.auth import HumanUser, Principal
+from app.core.auth import HumanUser, Principal, Role
 from app.domain.approvals import Approval
 from app.domain.sessions import Session
 from app.services.container import ServiceContainer
@@ -14,6 +14,16 @@ def get_container(request: Request) -> ServiceContainer:
 
 
 Services = Annotated[ServiceContainer, Depends(get_container)]
+
+
+def agent_may_use(session: Session | None, principal: Principal) -> bool:
+    """An agent key may use a session bound to it, or one not bound to any agent (ASGP-74).
+
+    Human keys are not judged here: their access is the owner rule.
+    """
+    if session is None or principal.role is not Role.AGENT:
+        return session is not None
+    return session.agent is None or session.agent == principal.name
 
 
 def is_owner(session: Session | None, principal: Principal) -> bool:

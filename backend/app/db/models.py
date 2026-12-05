@@ -21,6 +21,8 @@ class SessionRecord(Base):
     # Principal name of the user who created the session or confirmed its draft. NULL = no owner:
     # no caller matches it (legacy rows fail closed).
     owner: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    # Name of the agent API key bound to the session (ASGP-74). NULL = not bound: any agent key.
+    agent: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
 
 class IntentAnchorRecord(Base):

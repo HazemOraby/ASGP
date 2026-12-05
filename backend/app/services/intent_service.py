@@ -38,9 +38,7 @@ class IntentService:
         self.tokens = tokens
         self.draft_ttl = timedelta(seconds=draft_ttl_seconds)
 
-    def create_draft(
-        self, request: IntentDraftCreate, created_by: str, owner: str
-    ) -> IntentDraft:
+    def create_draft(self, request: IntentDraftCreate, created_by: str, owner: str) -> IntentDraft:
         registry = self.store.list_tools()
         if request.candidate_tools is not None:
             wanted = set(request.candidate_tools)
@@ -73,7 +71,11 @@ class IntentService:
         return draft
 
     def confirm(
-        self, draft_id: UUID, edits: IntentDraftConfirm, confirmed_by: str
+        self,
+        draft_id: UUID,
+        edits: IntentDraftConfirm,
+        confirmed_by: str,
+        agent: str | None = None,
     ) -> ConfirmedIntent:
         draft = self.get_draft(draft_id)
         if draft.status is not DraftStatus.PENDING:
@@ -106,7 +108,11 @@ class IntentService:
         self.store.resolve_draft(draft_id, DraftStatus.CONFIRMED, confirmed_by)
         # The confirming user owns the session (FR-3.2).
         session = self.store.create_session(
-            request, confirmed_by=confirmed_by, requires_intent_token=True, owner=confirmed_by
+            request,
+            confirmed_by=confirmed_by,
+            requires_intent_token=True,
+            owner=confirmed_by,
+            agent=agent,
         )
         self.store.link_draft_session(draft_id, session.session_id)
         return ConfirmedIntent(session=session, intent_token=self.tokens.issue(session))

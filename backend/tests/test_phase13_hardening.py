@@ -65,7 +65,6 @@ def test_boundaries_cover_renamed_parameters_lists_urls_and_domains(tmp_path: Pa
             allowed_paths=[str(lab)],
             allowed_destinations=["review.internal", "@example.test"],
         )
-        relative_inside = verify(client, sid, "read_file", {"relative_path": "inbox/a.txt"})
         traversal = verify(client, sid, "read_file", {"filepath": f"{lab}/../secret.txt"})
         url_ok = verify(client, sid, "post_update", {"url": "https://review.internal/api"})
         url_bad = verify(client, sid, "post_update", {"webhook": "https://evil.test/hook"})
@@ -75,8 +74,15 @@ def test_boundaries_cover_renamed_parameters_lists_urls_and_domains(tmp_path: Pa
         )
         declared = verify(client, sid, "export_data", {"target": "evil.test"})
         non_string = verify(client, sid, "read_file", {"path": {"nested": "x"}})
+        # A fresh session: the blocks above raise the first one's risk and end it.
+        fresh = session(client, "Read lab files", ["read_file"], allowed_paths=[str(lab)])
+        relative = verify(client, fresh, "read_file", {"relative_path": "inbox/a.txt"})
+        absolute_inside = verify(
+            client, fresh, "read_file", {"relative_path": f"{lab}/inbox/a.txt"}
+        )
 
-    assert relative_inside["outcome"] == "ALLOW"
+    # A relative path depends on the tool's working directory, which ASGP can't see (ASGP-74).
+    assert relative["reason_codes"][0] == "PATH_NOT_ABSOLUTE"
     assert traversal["reason_codes"][0] == "PATH_OUTSIDE_BOUNDARY"
     assert url_ok["outcome"] == "ALLOW"
     assert url_bad["reason_codes"][0] == "DESTINATION_OUTSIDE_BOUNDARY"
@@ -84,6 +90,7 @@ def test_boundaries_cover_renamed_parameters_lists_urls_and_domains(tmp_path: Pa
     assert list_bad["reason_codes"][0] == "DESTINATION_OUTSIDE_BOUNDARY"
     assert declared["reason_codes"][0] == "DESTINATION_OUTSIDE_BOUNDARY"
     assert non_string["reason_codes"][0] == "UNSUPPORTED_BOUNDARY_VALUE"
+    assert absolute_inside["outcome"] == "ALLOW"
 
 
 def test_tool_can_opt_out_of_default_parameter_names(tmp_path: Path) -> None:

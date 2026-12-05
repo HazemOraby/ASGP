@@ -19,8 +19,20 @@ VERB_GROUPS: dict[str, frozenset[str]] = {
     # ("summarize my emails" is not a request to send email).
     "external": frozenset(
         {
-            "send", "upload", "share", "post", "publish", "export", "forward", "reply",
-            "notify", "sync", "submit", "tweet", "transmit", "dm",
+            "send",
+            "upload",
+            "share",
+            "post",
+            "publish",
+            "export",
+            "forward",
+            "reply",
+            "notify",
+            "sync",
+            "submit",
+            "tweet",
+            "transmit",
+            "dm",
         }
     ),
     "delete": frozenset({"delete", "remove", "erase", "purge", "clean", "drop", "wipe"}),
@@ -49,8 +61,34 @@ HINTS = {
     "save": {"write"},
 }
 STOPWORDS = frozenset(
-    {"the", "a", "an", "and", "or", "to", "of", "for", "my", "me", "in", "on", "with", "it",
-     "this", "that", "then", "please", "all", "last", "from", "into", "as", "by", "be", "is"}
+    {
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "to",
+        "of",
+        "for",
+        "my",
+        "me",
+        "in",
+        "on",
+        "with",
+        "it",
+        "this",
+        "that",
+        "then",
+        "please",
+        "all",
+        "last",
+        "from",
+        "into",
+        "as",
+        "by",
+        "be",
+        "is",
+    }
 )
 
 
@@ -102,9 +140,7 @@ class ScopeProposal:
 
 
 class ScopeDrafter(Protocol):
-    def draft(
-        self, request: IntentDraftCreate, tools: list[ToolDefinition]
-    ) -> ScopeProposal: ...
+    def draft(self, request: IntentDraftCreate, tools: list[ToolDefinition]) -> ScopeProposal: ...
 
 
 class RuleBasedScopeDrafter:
@@ -145,9 +181,7 @@ class RuleBasedScopeDrafter:
         return ScopeItem(tool=tool.name, included=False, reason="Not needed for the request.")
 
 
-def summarize(
-    proposal: ScopeProposal, paths: Iterable[str], destinations: Iterable[str]
-) -> str:
+def summarize(proposal: ScopeProposal, paths: Iterable[str], destinations: Iterable[str]) -> str:
     def join(values: Iterable[str]) -> str:
         items = list(values)
         return ", ".join(items) if items else "none"

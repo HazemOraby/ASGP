@@ -64,9 +64,7 @@ async def list_policies(services: Services, principal: HumanUser) -> list[Policy
 
 
 @router.put("/{policy_id}/disable", response_model=Policy)
-async def disable_policy(
-    policy_id: UUID, services: Services, principal: HumanUser
-) -> Policy:
+async def disable_policy(policy_id: UUID, services: Services, principal: HumanUser) -> Policy:
     """Disable a global policy as an admin, or a caller-owned policy."""
     policy = services.store.set_policy_enabled(
         policy_id,

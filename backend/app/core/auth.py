@@ -70,6 +70,15 @@ class AuthConfig:
             for principal in self._keys.values()
         )
 
+    def is_agent(self, name: str) -> bool:
+        """True if ``name`` belongs to a configured ``agent`` key."""
+        if self.mode == "disabled":
+            return False
+        return any(
+            principal.name == name and principal.role is Role.AGENT
+            for principal in self._keys.values()
+        )
+
     def authenticate(self, presented: str | None) -> Principal | None:
         if self.mode == "disabled":
             return DEV_PRINCIPAL

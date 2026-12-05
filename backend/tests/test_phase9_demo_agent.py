@@ -18,16 +18,12 @@ class ClientVerifierAdapter:
         self.client = client
 
     def verify(self, request: ActionRequest) -> VerificationResult:
-        response = self.client.post(
-            "/api/v1/actions/verify", json=request.model_dump(mode="json")
-        )
+        response = self.client.post("/api/v1/actions/verify", json=request.model_dump(mode="json"))
         response.raise_for_status()
         return VerificationResult.model_validate(response.json())
 
     def ingest_content(self, request: ContentIngressRequest) -> ContentIngressResult:
-        response = self.client.post(
-            "/api/v1/content/ingress", json=request.model_dump(mode="json")
-        )
+        response = self.client.post("/api/v1/content/ingress", json=request.model_dump(mode="json"))
         response.raise_for_status()
         return ContentIngressResult.model_validate(response.json())
 
@@ -50,8 +46,7 @@ def test_demo_agent_proves_allow_block_and_escalate(tmp_path: Path) -> None:
             "/api/v1/sessions",
             json={
                 "intent": (
-                    "Upload the legitimate note to the internal review destination, "
-                    "then read it"
+                    "Upload the legitimate note to the internal review destination, then read it"
                 ),
                 "allowed_tools": ["read_file", "upload"],
                 "forbidden_tools": ["send_mail"],

@@ -76,6 +76,9 @@ class GovernanceService:
             return self._hard_block(action, None, "UNKNOWN_SESSION", timer, actor)
         if session.status is not SessionStatus.ACTIVE:
             return self._hard_block(action, session, "SESSION_NOT_ACTIVE", timer, actor)
+        if session.agent is not None and actor is not None and actor != session.agent:
+            # Another agent key: it may never act in this session (ASGP-74).
+            return self._hard_block(action, session, "SESSION_AGENT_MISMATCH", timer, actor)
         needs_token = (
             session.requires_intent_token
             or self.require_intent_token
@@ -300,9 +303,7 @@ class GovernanceService:
                 reason_code,
                 suspicious=reason_code not in RENEWABLE_TOKEN_CODES,
             )
-        return self._record(
-            action, session, assessment, (reason_code,), timer=timer, actor=actor
-        )
+        return self._record(action, session, assessment, (reason_code,), timer=timer, actor=actor)
 
     def _record(
         self,

@@ -135,9 +135,7 @@ class OllamaJudge:
         return parse_verdict(content)
 
 
-def build_judge(
-    name: str, *, base_url: str, model: str, timeout_seconds: float
-) -> Judge | None:
+def build_judge(name: str, *, base_url: str, model: str, timeout_seconds: float) -> Judge | None:
     if name == "none":
         return None
     if name == "ollama":

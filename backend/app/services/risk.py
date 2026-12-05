@@ -82,8 +82,10 @@ class RiskEngine:
     ) -> RiskAssessment:
         definition = tool if isinstance(tool, ToolDefinition) else None
         sensitivity = definition.sensitivity if definition else tool
-        high_impact = definition.is_high_impact if definition else (
-            sensitivity in {ToolSensitivity.HIGH, ToolSensitivity.CRITICAL}
+        high_impact = (
+            definition.is_high_impact
+            if definition
+            else (sensitivity in {ToolSensitivity.HIGH, ToolSensitivity.CRITICAL})
         )
         base = self.BASE_RISK[sensitivity]
         signals = max(0, signal_delta)

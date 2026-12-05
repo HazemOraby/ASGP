@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 
-from app.api.dependencies import OwnedApproval, Services, is_owner
+from app.api.dependencies import OwnedApproval, Services, agent_may_use, is_owner
 from app.core.auth import AgentOnly, AgentOrUser, HumanUser, Role
 from app.domain.approvals import Approval, ApprovalConsume, ApprovalResolve
 
@@ -16,14 +16,14 @@ async def list_pending_approvals(services: Services, principal: HumanUser) -> li
 
 
 @router.get("/{approval_id}", response_model=Approval)
-async def get_approval(
-    approval_id: UUID, services: Services, principal: AgentOrUser
-) -> Approval:
+async def get_approval(approval_id: UUID, services: Services, principal: AgentOrUser) -> Approval:
     """The agent polls this while it waits (FR-9.2). A human sees it only as the session owner."""
     approval = services.store.get_approval(approval_id)
-    if approval is None or (
-        principal.role is not Role.AGENT
-        and not is_owner(services.store.get_session(approval.session_id), principal)
+    session = services.store.get_session(approval.session_id) if approval else None
+    if approval is None or not (
+        agent_may_use(session, principal)
+        if principal.role is Role.AGENT
+        else is_owner(session, principal)
     ):
         raise HTTPException(status_code=404, detail="Approval not found")
     return approval
@@ -47,8 +47,13 @@ async def resolve_approval(
 
 @router.post("/{approval_id}/consume", response_model=Approval)
 async def consume_approval(
-    approval_id: UUID, request: ApprovalConsume, services: Services, _: AgentOnly
+    approval_id: UUID, request: ApprovalConsume, services: Services, principal: AgentOnly
 ) -> Approval:
+    approval = services.store.get_approval(approval_id)
+    if approval is None or not agent_may_use(
+        services.store.get_session(approval.session_id), principal
+    ):  # another agent's session: the same 404 as a missing approval (ASGP-74)
+        raise HTTPException(status_code=404, detail="Approval not found")
     try:
         return services.store.consume_approval(approval_id, request.action_id)
     except LookupError as error:

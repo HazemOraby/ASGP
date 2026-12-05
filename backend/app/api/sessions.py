@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.api.dependencies import OwnedSession, Services
 from app.core.auth import HumanUser
@@ -10,11 +10,16 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
 
 @router.post("", response_model=Session, status_code=201)
 async def create_session(
-    request: SessionCreate, services: Services, principal: HumanUser
+    request: SessionCreate, services: Services, principal: HumanUser, http: Request
 ) -> Session:
-    """Direct session creation by a human (scope expressed by the human, not drafted)."""
+    """Direct session creation by a human (scope expressed by the human, not drafted).
+
+    ``agent`` binds the session to one agent key (ASGP-74); without it any agent key may use it.
+    """
+    if request.agent is not None and not http.app.state.auth.is_agent(request.agent):
+        raise HTTPException(status_code=422, detail="agent must name a configured agent key")
     return services.store.create_session(
-        request, confirmed_by=principal.name, owner=principal.name
+        request, confirmed_by=principal.name, owner=principal.name, agent=request.agent
     )
 
 
