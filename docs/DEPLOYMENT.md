@@ -36,6 +36,30 @@ pnpm dev
 
 Open `http://127.0.0.1:5173`. For a non-default API location set `VITE_API_URL` before building the frontend. Never expose the prototype directly to the public internet; production authentication and hardened secret management are intentionally outside MVP scope.
 
+## Production mode
+
+`ASGP_ENVIRONMENT` is `development` by default. Set `ASGP_ENVIRONMENT=production` for any shared or exposed deployment. The backend then refuses to start while an insecure default is set, and prints every problem it found:
+
+| Setting | Refused in production |
+|---|---|
+| `ASGP_API_KEYS` | empty; any `dev-*-key-change-me` or `replace-with-*` placeholder; any key shorter than 32 characters |
+| `ASGP_INTENT_SIGNING_KEY` | missing (an ephemeral key would invalidate every intent token on restart) |
+| `ASGP_DATABASE_URL` | SQLite; the default password `change-me` |
+| `ASGP_ALLOWED_ORIGINS` | `*` or any wildcard; plain `http://` except `localhost`, `127.0.0.1` and `[::1]` |
+| `ASGP_AUTH_MODE` | `disabled` |
+| `ASGP_REQUIRE_INTENT_TOKEN` | `false` (it is `true` by default in production) |
+
+Generate the secrets with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"                 # one per API key
+python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"  # ASGP_INTENT_SIGNING_KEY
+```
+
+In production the interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are off. Set `ASGP_EXPOSE_DOCS=true` to serve them anyway.
+
+In development nothing changes: the same problems are logged as warnings and the backend starts. The bundled `compose.yaml` is a development stack and keeps its development keys.
+
 ## Running behind a reverse proxy
 
 API rate limiting (`ASGP_RATE_LIMIT_*`) keys its failed-authentication limit on the **client IP**, taken from the address that connects to uvicorn. ASGP itself never reads `X-Forwarded-For`, because any client can send that header.
