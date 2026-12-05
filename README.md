@@ -129,7 +129,7 @@ After pulling new code, rebuild the demo image with `docker compose --profile de
 <summary><b>Run without Docker</b></summary>
 <br>
 
-The [deployment guide](docs/DEPLOYMENT.md) covers a native Python and Node.js setup, production mode (`ASGP_ENVIRONMENT=production` refuses insecure defaults), PostgreSQL, Redis for multi-worker rate limiting, backups with a tested restore and a scheduled audit-chain check with signed checkpoints, and running behind a reverse proxy.
+The [deployment guide](docs/DEPLOYMENT.md) covers the production Compose stack (`compose.prod.yaml`: one TLS nginx entry point, non-root containers, a private database), a native Python and Node.js setup, production mode (`ASGP_ENVIRONMENT=production` refuses insecure defaults), PostgreSQL, Redis for multi-worker rate limiting, backups with a tested restore and a scheduled audit-chain check with signed checkpoints, and running behind a reverse proxy.
 </details>
 
 ## How it works
