@@ -97,14 +97,20 @@ The same commands work in PowerShell, macOS Terminal and any Linux shell.
 > `compose.yaml` ships **development keys** (`dev-*-key-change-me`). Set your own `ASGP_API_KEYS` (see [`.env.example`](.env.example)) before you share the stack with anyone.
 
 <details>
-<summary><b>Drive the demo with a local LLM (Ollama)</b></summary>
+<summary><b>Run with the local LLM judge or drive the demo with Ollama</b></summary>
 <br>
 
-Ollama runs in its own container, so nothing needs to be installed on your machine. The model (about 2 GB) is downloaded once and kept in a Docker volume.
+Ollama runs in its own container, so nothing needs to be installed on your machine. With `--profile judge`, Compose starts Ollama, pulls `ASGP_JUDGE_MODEL` (default `qwen2.5:3b`, about 2 GB) once into the `asgp_ollama_models` Docker volume (never baked into an image), and starts the backend with the local judge enabled automatically once the model is ready:
 
 ```bash
-docker compose --profile judge up --detach ollama
-docker compose exec ollama ollama pull qwen2.5:3b
+docker compose --profile judge up --build --detach
+```
+
+Without `--profile judge`, nothing changes — ASGP runs with no model (`docker compose up --build --detach --wait`). If the model pull fails (for example offline or an invalid model name), the init service and backend logs explain why and the backend stays fail-closed (`ESCALATE` with `JUDGE_UNAVAILABLE`, never `ALLOW`).
+
+To also drive the demo agent itself with that local model:
+
+```bash
 ASGP_DEMO_LLM=ollama docker compose --profile demo run --rm demo-agent
 ```
 

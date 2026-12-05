@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 AlignmentProviderName = Literal["lexical", "hashing", "sentence-transformers"]
-JudgeName = Literal["none", "ollama"]
+JudgeName = Literal["none", "ollama", "auto"]
 
 
 class Settings(BaseModel):
