@@ -15,6 +15,29 @@ docker-compose up --build
 
 Wait for PostgreSQL to become healthy, then open `http://127.0.0.1:4173`. API documentation is at `http://127.0.0.1:8000/docs`. Stop with `docker-compose down`; add `-v` only when deliberately deleting the demo database.
 
+## Production stack
+
+`compose.yaml` is the development stack: it publishes PostgreSQL, the backend and the dashboard, and uses development keys. For a shared or exposed host use `compose.prod.yaml`:
+
+```bash
+python scripts/prod_setup.py env --origin https://asgp.example.org   # deploy/prod.env, random secrets
+python scripts/prod_setup.py cert --host asgp.example.org            # or put your own certificate in deploy/certs/
+docker compose -f compose.prod.yaml --env-file deploy/prod.env up --build --detach --wait
+bash scripts/check_prod_stack.sh                                     # optional: check the running stack
+```
+
+What it changes:
+
+- **One entry point.** An nginx container (`edge`, the unprivileged nginx image) serves the built dashboard and terminates TLS (1.2 and 1.3) on `ASGP_HTTPS_PORT` (443). It proxies `/api/` to the backend on the same origin, so agents and the SDK use `https://<host>/api/v1`. Plain http on `ASGP_HTTP_PORT` (80) only redirects to https on 443. It sends HSTS, CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options` and `Referrer-Policy` headers.
+- **Nothing else is published.** The backend and PostgreSQL have no host ports. PostgreSQL sits on an internal Docker network (`data`) that has no route in or out; only the backend joins both networks.
+- **Non-root, locked-down containers.** PostgreSQL runs as uid 70, the backend as uid 10001 and nginx as uid 101. Every container has a read-only root filesystem (writable `tmpfs` only where needed), no Linux capabilities and `no-new-privileges`.
+- **Secrets are required.** `POSTGRES_PASSWORD`, `ASGP_API_KEYS`, `ASGP_INTENT_SIGNING_KEY` and `ASGP_PUBLIC_ORIGIN` have no defaults, so Compose refuses to start without them. `deploy/prod.env` and `deploy/certs/` are git-ignored. The backend runs with `ASGP_ENVIRONMENT=production` (see Production mode).
+- **Real client addresses.** uvicorn trusts `X-Forwarded-For` only from the edge network's subnet (`FORWARDED_ALLOW_IPS=172.30.10.0/24`), never `*`. See "Running behind a reverse proxy".
+
+Certificates: `deploy/certs/fullchain.pem` and `privkey.pem` are mounted read-only into nginx, which runs as uid 101 and must be able to read the key. `prod_setup.py cert` writes a self-signed certificate for local tests (browsers warn about it). For a real host, use a certificate from your CA or Let's Encrypt, and `sudo chown 101 deploy/certs/privkey.pem && chmod 600 deploy/certs/privkey.pem`. Restart `edge` after renewing it.
+
+Not included: the Ollama judge (add the `ollama` service from `compose.yaml` on the `data` network if needed), and backups (ASGP-66). The production stack is checked in CI by the `Production stack` job (on `main`, and on pull requests labelled `run-compose`).
+
 ## Native developer path
 
 ```powershell
