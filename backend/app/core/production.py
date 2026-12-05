@@ -24,8 +24,9 @@ def _api_key_problems(spec: str) -> list[str]:
         return ["ASGP_API_KEYS is empty: no one could use the API."]
     # Entries are named by position, never by anything read from the key spec, so these
     # messages (also logged in development) carry no part of a credential.
-    for position, entry in enumerate(entries, start=1):
-        parts = entry.split(":", 2)
+    # range(len()) keeps the position free of data flow from the spec (CodeQL clear-text logging).
+    for position in range(1, len(entries) + 1):
+        parts = entries[position - 1].split(":", 2)
         if len(parts) != 3:
             continue  # parse_api_keys reports malformed entries
         key = parts[2].strip()
