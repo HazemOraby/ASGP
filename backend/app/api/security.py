@@ -44,9 +44,7 @@ async def guard_content_ingress(
     if session is None or not allowed:
         raise HTTPException(status_code=404, detail="Session not found")
     scan = InjectionDetector().scan_text(request.content)
-    disposition = (
-        ContentDisposition.QUARANTINED if scan.suspicious else ContentDisposition.CLEAN
-    )
+    disposition = ContentDisposition.QUARANTINED if scan.suspicious else ContentDisposition.CLEAN
     safe_source = request.source.replace("\r", "").replace("\n", "")
     logger.info(
         "Content ingress evaluated: disposition=%s source=%s",

@@ -149,6 +149,8 @@ Both `GET /api/v1/metrics` and `GET /metrics` expose Prometheus text format (`te
 | `asgp_rate_limit_rejections_total` | Counter | `bucket` (`verify`, `auth_fail`) | Total HTTP 429 rejections by limiter bucket |
 | `asgp_audit_check_failures_total` | Counter | — | Total failed audit hash-chain verification checks |
 
+`asgp_rate_limit_rejections_total` and `asgp_audit_check_failures_total` are counted in each backend process and start at zero when it restarts; with several workers, sum them across the scrape targets. The other metrics come from the database.
+
 ### Suggested alerts
 
 - **Audit chain integrity failure (Critical / Page):** `increase(asgp_audit_check_failures_total[5m]) > 0` — indicates possible tampering or corruption in the append-only audit log.

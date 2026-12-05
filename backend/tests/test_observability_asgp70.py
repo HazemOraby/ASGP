@@ -70,9 +70,7 @@ def test_json_logs_include_fields_and_never_leak_secrets(tmp_path: Path, monkeyp
                 f"/api/v1/intents/sessions/{session_id}/token",
                 headers=_headers(USER_KEY, request_id="req-token-1"),
             )
-            intent_token = (
-                token_resp.json().get("token") if token_resp.status_code == 200 else None
-            )
+            intent_token = token_resp.json().get("token") if token_resp.status_code == 200 else None
 
             secret_arg = "SECRET_TOOL_ARG_VALUE_XYZ"
             scanned_secret = "CONFIDENTIAL_SCANNED_PAYLOAD_ABC"
@@ -294,3 +292,49 @@ def test_prometheus_metrics_endpoint_is_admin_only_and_complete(tmp_path: Path) 
         root_metrics = client.get("/metrics", headers=_headers(ADMIN_KEY))
         assert root_metrics.status_code == 200
         assert "asgp_decisions_total" in root_metrics.text
+
+
+def test_redis_limiter_counts_its_429_answers() -> None:
+    """The Redis backend answers 429 and counts it like the in-memory one (no crash)."""
+    import anyio
+    from app.core.ratelimit import RateLimitDecision, RateLimitMiddleware, RedisRateLimiter
+
+    class FullRedis(RedisRateLimiter):
+        def __init__(self) -> None:  # no Redis server: every window is already full
+            self._init_rejections()
+
+        def _evaluate(self, bucket, subject, *, limit, window_seconds, action):
+            return RateLimitDecision(False, limit, 0, 30)
+
+    limiter = FullRedis()
+
+    async def app(scope, receive, send):
+        raise AssertionError("a rate-limited request must not reach the app")
+
+    middleware = RateLimitMiddleware(
+        app,
+        limiter=limiter,
+        api_prefix="/api/v1",
+        verify_limit=2,
+        auth_limit=2,
+        window_seconds=60,
+        authenticator=lambda key: True,
+    )
+    messages: list[dict] = []
+
+    async def receive():
+        return {"type": "http.request", "body": b""}
+
+    async def send(message):
+        messages.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/v1/actions/verify",
+        "headers": [(b"x-asgp-key", b"agent-key")],
+        "client": ("10.0.0.1", 1234),
+    }
+    anyio.run(middleware, scope, receive, send)
+    assert messages[0]["status"] == 429
+    assert limiter.rejection_counts()["verify"] + limiter.rejection_counts()["auth_fail"] == 1

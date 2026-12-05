@@ -92,8 +92,7 @@ class JsonLogFormatter(logging.Formatter):
             "request_id": getattr(record, "request_id", None) or _request_id_var.get(),
             "session_id": getattr(record, "session_id", None) or _session_id_var.get(),
             "decision": getattr(record, "decision", None) or _decision_var.get(),
-            "deciding_layer": getattr(record, "deciding_layer", None)
-            or _deciding_layer_var.get(),
+            "deciding_layer": getattr(record, "deciding_layer", None) or _deciding_layer_var.get(),
         }
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
@@ -140,9 +139,7 @@ class RequestIDMiddleware:
         async def send_wrapper(message: dict[str, Any]) -> None:
             if message["type"] == "http.response.start":
                 headers = [
-                    (k, v)
-                    for k, v in message.get("headers", ())
-                    if k.lower() != b"x-request-id"
+                    (k, v) for k, v in message.get("headers", ()) if k.lower() != b"x-request-id"
                 ]
                 headers.append((b"x-request-id", request_id.encode("ascii")))
                 message = {**message, "headers": headers}

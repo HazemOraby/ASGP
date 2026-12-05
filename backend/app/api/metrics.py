@@ -74,9 +74,7 @@ async def prometheus_metrics(
     snapshot = services.store.prometheus_metrics_snapshot()
     limiter = getattr(request.app.state, "rate_limiter", None)
     rejections = (
-        limiter.rejection_counts()
-        if limiter is not None
-        else {"verify": 0, "auth_fail": 0}
+        limiter.rejection_counts() if limiter is not None else {"verify": 0, "auth_fail": 0}
     )
     body = format_prometheus_metrics(snapshot, rejections)
     return PlainTextResponse(content=body, media_type=PROMETHEUS_CONTENT_TYPE)

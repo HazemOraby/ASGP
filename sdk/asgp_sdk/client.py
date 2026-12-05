@@ -348,7 +348,7 @@ class ASGPClient(_ClientPolicy):
                     )
                     raise
             if not isinstance(step, _Retry):  # any response object, whatever httpx build
-                logger.info(
+                logger.debug(
                     "%s completed: request_id=%s path=%s status=%s",
                     what,
                     step.headers.get(REQUEST_ID_HEADER, req_id),
@@ -614,7 +614,7 @@ class AsyncASGPClient(_ClientPolicy):
                     )
                     raise
             if not isinstance(step, _Retry):  # any response object, whatever httpx build
-                logger.info(
+                logger.debug(
                     "%s completed: request_id=%s path=%s status=%s",
                     what,
                     step.headers.get(REQUEST_ID_HEADER, req_id),

@@ -46,7 +46,7 @@ def test_sdk_client_sends_and_logs_x_request_id_without_leaking_secrets(caplog) 
     )
     session_id = uuid4()
 
-    with caplog.at_level(logging.INFO, logger="asgp_sdk.client"):
+    with caplog.at_level(logging.DEBUG, logger="asgp_sdk.client"):
         client.verify(
             ActionRequest(
                 action_id=uuid4(),

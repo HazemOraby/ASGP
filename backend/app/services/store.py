@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
 from app.db.models import (
@@ -991,49 +991,53 @@ class DatabaseStore:
         }
 
     def prometheus_metrics_snapshot(self) -> dict[str, object]:
+        """Aggregates for /metrics, counted in the database so a scrape reads no rows."""
         now = datetime.now(UTC)
+        latency = DecisionRecord.total_latency_ms
+        bucket_columns = [
+            func.count().filter(latency <= bound * 1000.0) for bound in LATENCY_BUCKETS_SECONDS
+        ]
+        live = (ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value)
         with self.database.session() as db:
-            decision_rows = db.execute(
-                select(DecisionRecord.outcome, DecisionRecord.total_latency_ms)
+            outcome_rows = db.execute(
+                select(DecisionRecord.outcome, func.count()).group_by(DecisionRecord.outcome)
             ).all()
-            approval_rows = db.execute(
-                select(ApprovalRecord.status, ApprovalRecord.expires_at)
-            ).all()
+            totals = db.execute(
+                select(func.count(), func.coalesce(func.sum(latency), 0.0), *bucket_columns)
+            ).one()
+            pending, expired = db.execute(
+                select(
+                    func.count().filter(
+                        ApprovalRecord.status == ApprovalStatus.PENDING.value,
+                        ApprovalRecord.expires_at > now,
+                    ),
+                    func.count().filter(
+                        or_(
+                            ApprovalRecord.status == ApprovalStatus.EXPIRED.value,
+                            and_(
+                                ApprovalRecord.status.in_(live),
+                                ApprovalRecord.expires_at <= now,
+                            ),
+                        )
+                    ),
+                )
+            ).one()
 
         decisions_by_outcome: dict[str, int] = {"allow": 0, "block": 0, "escalate": 0}
-        bucket_counts: dict[float, int] = {bound: 0 for bound in LATENCY_BUCKETS_SECONDS}
-        latency_sum_seconds = 0.0
-        latency_count = 0
-
-        for outcome, latency_ms in decision_rows:
+        for outcome, count in outcome_rows:
             key = str(outcome).lower()
-            decisions_by_outcome[key] = decisions_by_outcome.get(key, 0) + 1
-            seconds = max(0.0, float(latency_ms or 0.0) / 1000.0)
-            latency_sum_seconds += seconds
-            latency_count += 1
-            for bound in LATENCY_BUCKETS_SECONDS:
-                if seconds <= bound:
-                    bucket_counts[bound] += 1
-
-        pending_approvals = 0
-        expired_approvals = 0
-        live = {ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value}
-        for status, expires_at in approval_rows:
-            exp = expires_at.replace(tzinfo=UTC) if expires_at.tzinfo is None else expires_at
-            if status in live and exp <= now:
-                expired_approvals += 1
-            elif status == ApprovalStatus.EXPIRED.value:
-                expired_approvals += 1
-            elif status == ApprovalStatus.PENDING.value:
-                pending_approvals += 1
-
+            decisions_by_outcome[key] = decisions_by_outcome.get(key, 0) + int(count)
+        latency_count, latency_sum_ms, *bucket_values = totals
         return {
             "decisions_by_outcome": decisions_by_outcome,
-            "latency_buckets": bucket_counts,
-            "latency_sum_seconds": latency_sum_seconds,
-            "latency_count": latency_count,
-            "pending_approvals": pending_approvals,
-            "expired_approvals": expired_approvals,
+            "latency_buckets": {
+                bound: int(value)
+                for bound, value in zip(LATENCY_BUCKETS_SECONDS, bucket_values, strict=True)
+            },
+            "latency_sum_seconds": max(0.0, float(latency_sum_ms)) / 1000.0,
+            "latency_count": int(latency_count),
+            "pending_approvals": int(pending),
+            "expired_approvals": int(expired),
             "audit_check_failures": self.audit_check_failures(),
         }
 
