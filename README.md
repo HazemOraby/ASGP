@@ -238,6 +238,8 @@ Setup, tested hosts, and HTTP mode with OAuth: [gateway/README.md](gateway/READM
 
 **Overhead** (`python -m demo.bench_overhead`, measured on one machine): the SDK adds a median of **8.4 ms** per decision round trip, and the MCP gateway adds a median of **15.3 ms** per tool call with result scanning on. Details: [evaluation/latest/OVERHEAD.md](evaluation/latest/OVERHEAD.md).
 
+**Load** (`python -m demo.load_test`, Locust against the Compose stack with one uvicorn worker): up to 50 concurrent sessions with no errors and every audit chain verified. Throughput levels off near 40 requests/s on the test machine, where one backend process is CPU-bound. Details: [evaluation/latest/LOAD.md](evaluation/latest/LOAD.md).
+
 ## Repository layout
 
 ```text

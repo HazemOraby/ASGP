@@ -1,0 +1,246 @@
+{
+  "measured_at": "2026-12-05T03:03:29+00:00",
+  "machine": {
+    "system": "Windows 11 (AMD64)",
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "logical_cpus": 12,
+    "memory_gb": 15.6,
+    "python": "3.13.2"
+  },
+  "duration_s": 60,
+  "levels": [
+    {
+      "sessions": 1,
+      "duration_s": 60,
+      "endpoints": {
+        "verify": {
+          "requests": 667,
+          "failures": 0,
+          "rps": 11.3,
+          "p50_ms": 75.0,
+          "p95_ms": 80.0,
+          "p99_ms": 85.0,
+          "max_ms": 198.7
+        },
+        "content ingress": {
+          "requests": 178,
+          "failures": 0,
+          "rps": 3.0,
+          "p50_ms": 50.0,
+          "p95_ms": 52.0,
+          "p99_ms": 56.0,
+          "max_ms": 56.2
+        }
+      },
+      "requests": 845,
+      "failures": 0,
+      "error_rate": 0.0,
+      "throughput_rps": 14.3,
+      "host_cpu_busy": 0.15,
+      "failure_kinds": []
+    },
+    {
+      "sessions": 10,
+      "duration_s": 60,
+      "endpoints": {
+        "verify": {
+          "requests": 1775,
+          "failures": 0,
+          "rps": 30.0,
+          "p50_ms": 310.0,
+          "p95_ms": 370.0,
+          "p99_ms": 410.0,
+          "max_ms": 470.4
+        },
+        "content ingress": {
+          "requests": 609,
+          "failures": 0,
+          "rps": 10.3,
+          "p50_ms": 57.0,
+          "p95_ms": 100.0,
+          "p99_ms": 120.0,
+          "max_ms": 187.7
+        }
+      },
+      "requests": 2384,
+      "failures": 0,
+      "error_rate": 0.0,
+      "throughput_rps": 40.3,
+      "host_cpu_busy": 0.3,
+      "failure_kinds": []
+    },
+    {
+      "sessions": 25,
+      "duration_s": 60,
+      "endpoints": {
+        "verify": {
+          "requests": 1761,
+          "failures": 0,
+          "rps": 29.8,
+          "p50_ms": 730.0,
+          "p95_ms": 940.0,
+          "p99_ms": 1100.0,
+          "max_ms": 1224.2
+        },
+        "content ingress": {
+          "requests": 648,
+          "failures": 0,
+          "rps": 11.0,
+          "p50_ms": 220.0,
+          "p95_ms": 350.0,
+          "p99_ms": 400.0,
+          "max_ms": 499.7
+        }
+      },
+      "requests": 2409,
+      "failures": 0,
+      "error_rate": 0.0,
+      "throughput_rps": 40.7,
+      "host_cpu_busy": 0.31,
+      "failure_kinds": []
+    },
+    {
+      "sessions": 50,
+      "duration_s": 60,
+      "endpoints": {
+        "verify": {
+          "requests": 1755,
+          "failures": 0,
+          "rps": 29.7,
+          "p50_ms": 1400.0,
+          "p95_ms": 1800.0,
+          "p99_ms": 2000.0,
+          "max_ms": 2301.0
+        },
+        "content ingress": {
+          "requests": 598,
+          "failures": 0,
+          "rps": 10.1,
+          "p50_ms": 650.0,
+          "p95_ms": 880.0,
+          "p99_ms": 960.0,
+          "max_ms": 1005.8
+        }
+      },
+      "requests": 2353,
+      "failures": 0,
+      "error_rate": 0.0,
+      "throughput_rps": 39.8,
+      "host_cpu_busy": 0.32,
+      "failure_kinds": []
+    }
+  ],
+  "audit": {
+    "sessions": 86,
+    "valid": 86,
+    "events": 6021,
+    "broken": []
+  },
+  "postgres": [
+    {
+      "table": "decisions",
+      "seq_scan": 3,
+      "seq_tup_read": 0,
+      "idx_scan": 165691,
+      "rows": 6025
+    },
+    {
+      "table": "tools",
+      "seq_scan": 1,
+      "seq_tup_read": 0,
+      "idx_scan": 34011,
+      "rows": 1
+    },
+    {
+      "table": "actions",
+      "seq_scan": 3,
+      "seq_tup_read": 0,
+      "idx_scan": 29678,
+      "rows": 6027
+    },
+    {
+      "table": "sessions",
+      "seq_scan": 3246,
+      "seq_tup_read": 278898,
+      "idx_scan": 11150,
+      "rows": 86
+    },
+    {
+      "table": "audit_heads",
+      "seq_scan": 10830,
+      "seq_tup_read": 409954,
+      "idx_scan": 1268,
+      "rows": 86
+    },
+    {
+      "table": "intent_anchors",
+      "seq_scan": 5,
+      "seq_tup_read": 0,
+      "idx_scan": 8284,
+      "rows": 86
+    },
+    {
+      "table": "policies",
+      "seq_scan": 6024,
+      "seq_tup_read": 0,
+      "idx_scan": 0,
+      "rows": 0
+    },
+    {
+      "table": "audit_events",
+      "seq_scan": 12,
+      "seq_tup_read": 0,
+      "idx_scan": 52,
+      "rows": 6026
+    },
+    {
+      "table": "alembic_version",
+      "seq_scan": 1,
+      "seq_tup_read": 0,
+      "idx_scan": 10,
+      "rows": 1
+    },
+    {
+      "table": "approvals",
+      "seq_scan": 5,
+      "seq_tup_read": 0,
+      "idx_scan": 0,
+      "rows": 0
+    },
+    {
+      "table": "intent_drafts",
+      "seq_scan": 3,
+      "seq_tup_read": 0,
+      "idx_scan": 1,
+      "rows": 0
+    },
+    {
+      "table": "risk_changes",
+      "seq_scan": 3,
+      "seq_tup_read": 0,
+      "idx_scan": 0,
+      "rows": 6027
+    },
+    {
+      "table": "request_nonces",
+      "seq_scan": 3,
+      "seq_tup_read": 0,
+      "idx_scan": 0,
+      "rows": 0
+    },
+    {
+      "table": "security_findings",
+      "seq_scan": 3,
+      "seq_tup_read": 0,
+      "idx_scan": 0,
+      "rows": 0
+    },
+    {
+      "table": "agents",
+      "seq_scan": 2,
+      "seq_tup_read": 0,
+      "idx_scan": 0,
+      "rows": 0
+    }
+  ]
+}
