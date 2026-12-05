@@ -19,3 +19,7 @@ tmp/
 /sdk/LICENSE
 /gateway/LICENSE
 demo/lab_data/output/
+
+# ASGP-66: local backups and audit checkpoints (compose.yaml, profile ops)
+/backups/
+/audit-checkpoints/
