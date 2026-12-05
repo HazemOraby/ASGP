@@ -55,8 +55,12 @@ class DemoAgent {
 }
 
 async function signIn(page: Page, key: string) {
-  await page.getByLabel('Dashboard API key').fill(key)
-  await page.getByRole('button', { name: 'Save key' }).click()
+  if(await page.getByText('Account',{exact:true}).isVisible()){
+    await page.getByText('Account',{exact:true}).click()
+    await page.getByRole('button',{name:'Change key'}).click()
+  }
+  await page.getByLabel('API key').fill(key)
+  await page.getByRole('button', { name: 'Sign in', exact:true }).click()
 }
 
 async function api(path: string, key: string) {

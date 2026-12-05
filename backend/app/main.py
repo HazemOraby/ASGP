@@ -19,6 +19,7 @@ from app.api.security import router as security_router
 from app.api.sessions import router as sessions_router
 from app.api.tools import router as tools_router
 from app.core.auth import API_KEY_HEADER, AuthConfig, AuthMode
+from app.core.browser_sessions import router as browser_auth_router
 from app.core.config import get_settings
 from app.core.http_hardening import RequestLimitMiddleware, SecurityHeadersMiddleware
 from app.core.logging import REQUEST_ID_HEADER, RequestIDMiddleware, configure_logging
@@ -178,9 +179,15 @@ def create_app(
     application.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),
-        allow_credentials=False,
+        allow_credentials=True,
         allow_methods=["DELETE", "GET", "POST", "PUT"],
-        allow_headers=["Content-Type", "Authorization", API_KEY_HEADER, REQUEST_ID_HEADER],
+        allow_headers=[
+            "Content-Type",
+            "X-ASGP-Browser",
+            "Authorization",
+            API_KEY_HEADER,
+            REQUEST_ID_HEADER,
+        ],
         expose_headers=[REQUEST_ID_HEADER],
     )
     application.add_middleware(
@@ -189,6 +196,7 @@ def create_app(
     )
     # Outermost, so every answer (413, 504 and 429 included) carries X-Request-ID.
     application.add_middleware(RequestIDMiddleware)
+    application.include_router(browser_auth_router, prefix=settings.api_prefix)
     application.include_router(health_router, prefix=settings.api_prefix)
     application.include_router(sessions_router, prefix=settings.api_prefix)
     application.include_router(intents_router, prefix=settings.api_prefix)

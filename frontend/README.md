@@ -9,7 +9,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Start the ASGP backend on port 8000 and enter a human user API key in the sidebar. The dashboard stores the key in this browser's local storage. `VITE_API_URL` can override the default `http://127.0.0.1:8000/api/v1` endpoint.
+Start the backend on loopback port 8000. Configure a locally trusted HTTPS certificate with `ASGP_TLS_CERT` and `ASGP_TLS_KEY` before `pnpm dev`, then sign in with your own user/admin key. The browser stores only an expiring HttpOnly session cookie; it never saves the API key in web storage. Account offers Change key and Sign out, which revoke the session server-side. The default API path is `/api/v1` through the local proxy. See [HTTPS transport and production setup](../docs/DASHBOARD_SIGN_IN.md), including optional `VITE_API_URL` and `ASGP_API_PROXY_TARGET` settings.
 
 ## Navigation and states
 

@@ -288,3 +288,8 @@ ASGP is an integration-boundary control, not a sandbox. A valid signature proves
 ## License
 
 [MIT](LICENSE) © 2026 ASGP team. ASGP is a graduation project.
+
+
+Dashboard authentication setup: [HTTPS browser sign-in](docs/DASHBOARD_SIGN_IN.md).
+The browser requires trusted HTTPS for the dashboard and API; an HTTP-only stack cannot
+create its Secure session cookie. SDK/gateway key authentication remains available.

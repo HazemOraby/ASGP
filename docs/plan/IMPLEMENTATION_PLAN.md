@@ -143,3 +143,42 @@ environment); the Ollama judge and drafter paths were not run.
 
 Not done here (follow-ups): dashboard pages for intent drafts, policies and pre-approvals; the
 false-positive fix L03; anything from `judge-release-injection-signal`.
+
+
+## ASGP-61 — dashboard browser sessions (work in progress)
+
+- [x] Implement opaque database sessions, fixed 8-hour expiry, key-removal invalidation,
+  Secure/HttpOnly/SameSite=Strict host-only cookie, server-side revocation and rotation.
+- [x] Replace sidebar key storage with sign-in and Account actions; erase legacy browser keys.
+- [x] Add migration 0012 and backend security regression tests (5 feature tests passed locally; 22 authentication/ownership tests passed together).
+- [ ] Frontend test/build/lint and actual HTTPS browser flows: frozen dependency installation
+  blocked by registry.npmjs.org DNS (ENOTFOUND). Added tests have not run.
+- [ ] Full-suite verification, HTTPS browser CI setup, final review, commit/push/PR and latest-commit CI.
+- [ ] Re-record README GIF after ASGP-68 lands (PR #110 still open at last inspection).
+
+This item is not complete. Local changes are not a validated release.
+
+ASGP-61 validation note (5 Dec 2026, 17:55 Africa/Cairo): 22 targeted authentication/ownership
+and session tests passed on the final backend changes, including five new feature tests.
+Ruff check, scoped format check, git diff --check and CI YAML parsing passed. An earlier
+full run (before the final cookie-test fix) returned 631 passed, 26 failed, 2 skipped.
+Rechecking those failures after removing the inaccessible SSLKEYLOGFILE setting from the
+child test process returned 20 passed and 6 failed: the known Windows demo path expectation,
+four HTTP gateway progress/cancellation tests (deadline/protocol failures), and the HTTP
+CLI startup test (readiness polling receives 401). These remaining gateway failures have not
+been proven baseline or fixed. No TLS verification was disabled. The frontend dependency
+install failed with ENOTFOUND; no frontend checks or browser flows have run. The HTTPS browser
+CI setup is drafted but unverified. Git fetch is denied because the current sandbox exposes
+Git metadata read-only; no commit, push or PR was made. No Linear status change. The final
+README GIF remains dependent on ASGP-68 PR #110 merging. Automation memory is read-only in
+this resumed session; this note records the run instead.
+
+ASGP-61 publishing attempt (2026-12-05 17:59 Africa/Cairo): GitHub confirms main is still ea28bf0.
+PR #110 is still open. A normalized three-way file merge against its exact head found
+an App.tsx conflict (adjacent sidebar/header edits); the modified App.test.tsx merges cleanly.
+The dashboard function signature was preserved using a sign-out context to reduce conflicts;
+the final combined browser behavior remains unverified. No ASGP-68 changes were copied.
+Git push failed DNS. GitHub create_tree then explicitly rejected the scoped upload:
+"MCP tool call requires approval, but approval policy is never". No remote commit, branch
+update or PR was created. Publishing requires an environment whose approval policy permits
+the authorized GitHub write. Do not treat the issue as complete or merge-ready.

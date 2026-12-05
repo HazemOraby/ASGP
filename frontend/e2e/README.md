@@ -1,3 +1,7 @@
+> ASGP-61: browser authentication now requires trusted HTTPS for dashboard and API.
+> Follow `docs/DASHBOARD_SIGN_IN.md`; the former HTTP-only Compose browser recipe below
+> needs a trusted TLS reverse proxy before running. Do not bypass certificate validation.
+
 # Dashboard end-to-end tests (Playwright)
 
 `dashboard.spec.ts` drives the real dashboard in Chromium against the Compose stack (ASGP-69).

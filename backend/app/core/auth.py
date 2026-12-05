@@ -131,7 +131,13 @@ def _presented_key(request: Request) -> str | None:
 
 def current_principal(request: Request) -> Principal:
     config: AuthConfig = request.app.state.auth
-    principal = config.authenticate(_presented_key(request))
+    key = _presented_key(request)
+    if key or config.mode == "disabled":
+        principal = config.authenticate(key)
+    else:
+        from app.core.browser_sessions import authenticate_browser
+
+        principal = authenticate_browser(request)
     if principal is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
