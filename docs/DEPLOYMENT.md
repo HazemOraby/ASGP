@@ -108,11 +108,13 @@ To rotate without invalidating active sessions:
 
 1. **Add the new key** as a verify-only key while leaving the existing bare key unchanged (`ASGP_INTENT_SIGNING_KEY=<old_seed>` and `ASGP_INTENT_PREVIOUS_SIGNING_KEYS=k2:<new_seed>`), then roll the backend. Legacy tokens and tokens issued with the derived old key ID keep verifying.
 2. **Switch signing** by putting the new key first and keeping the old key active (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>,<old_seed>`). New tokens are signed with `k2`; active old tokens keep verifying under their derived key ID.
-3. **Retire the old key** once at least `ASGP_INTENT_TOKEN_TTL_SECONDS` (default 3600s) has elapsed: remove `k1` (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>`). Any token referencing `k1` is refused from that point on.
+3. **Retire the old key** once the maximum TTL of tokens issued by that key has elapsed since the last instance stopped signing with it: remove the bare old seed and clear previous-key settings (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>`). Tokens referencing the old derived ID are refused. Refresh SDK public-key results after configuration changes.
+
+Before switching signing keys on a pre-kid deployment, wait for legacy tokens to expire or have their owners reissue them while the old key is still current. Legacy tokens have no key ID and verify against the current key only. Keep an already named old key's ID unchanged throughout overlap.
 
 ### Rotating API keys
 
-`ASGP_API_KEYS` is loaded at startup. To rotate an API key without breaking callers:
+`ASGP_API_KEYS` is loaded at startup. Names identify principals; changing a name creates a new identity, not a credential alias.
 
 Rotating an API key changes the principal identity because sessions, approvals and audit records belong to the configured `name`. Finish or close that principal's active sessions before changing its name, then update callers and restart/roll the backend with the new `role:new-name:<new_key>` entry. Removing the old entry invalidates the old credential; it does not transfer existing data to the new name.
 
