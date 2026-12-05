@@ -36,6 +36,8 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ### asgp-gateway
 
+- Security (ASGP-73): in per-client HTTP mode a guard is now keyed by session, intent token and OAuth client. Before, any authenticated client that knew another client's session ID could send a forged token with it, replacing that client's token, ending its run through blocks, or racing it for its valid token. A renewed token on the same MCP session keeps the guard.
+
 - Upstream resources and prompts are proxied (`resources/list`, `resources/templates/list`,
   `resources/read`, `prompts/list`, `prompts/get`). Every resource read is checked by ASGP as
   the tool `read_resource` with `{"uri": ...}`, so reads stay blocked until an administrator

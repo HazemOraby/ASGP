@@ -99,6 +99,17 @@ class UpstreamUnavailable(Exception):
         self.outcome_unknown = outcome_unknown
 
 
+def _client_principal(request: Any) -> str | None:
+    """The OAuth client behind this request (subject, else client ID), or None without OAuth."""
+    scope = getattr(request, "scope", None)
+    user = scope.get("user") if isinstance(scope, dict) else None
+    access_token = getattr(user, "access_token", None)
+    if access_token is None:
+        return None
+    identity = getattr(access_token, "subject", None) or getattr(access_token, "client_id", None)
+    return str(identity) if identity else None
+
+
 class _ExactASGIRoute(BaseRoute):
     """Route an exact MCP endpoint path directly to its ASGI request handler."""
 
@@ -1104,7 +1115,9 @@ class ASGPGateway:
         headers = getattr(request, "headers", None)
         if headers is None:
             return self.client_guards.resolve(None)
-        return self.client_guards.resolve(dict(headers), headers.get(MCP_SESSION_ID_HEADER))
+        return self.client_guards.resolve(
+            dict(headers), headers.get(MCP_SESSION_ID_HEADER), _client_principal(request)
+        )
 
     def build_http_app(
         self,

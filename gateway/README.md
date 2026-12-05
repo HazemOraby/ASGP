@@ -229,7 +229,7 @@ With `"transport": "streamable-http"` and `"per_client_sessions": true`, each MC
 | `X-ASGP-Session` | the ASGP session ID |
 | `X-ASGP-Intent-Token` | that session's intent token |
 
-The gateway keeps one guard per ASGP session, so each client has its own block counter, run termination, approvals and audit trail. `ASGP_SESSION_ID` and `ASGP_INTENT_TOKEN` are not used in this mode; the agent key (`ASGP_AGENT_KEY`) and, off loopback, the bearer token are shared.
+The gateway keeps one guard per client: per ASGP session, intent token and, with OAuth, authenticated client. Each client has its own block counter, run termination, approvals and audit trail, and a client that sends another token for the same session ID (for example a forged one) gets a separate guard: it can't change, exhaust or borrow the guard of the client that holds the real token. `ASGP_SESSION_ID` and `ASGP_INTENT_TOKEN` are not used in this mode; the agent key (`ASGP_AGENT_KEY`) and, off loopback, the bearer token are shared.
 
 | The request | The client sees |
 |---|---|
@@ -239,7 +239,7 @@ The gateway keeps one guard per ASGP session, so each client has its own block c
 | a token that can't be read, or belongs to another session | `Blocked by ASGP: INTENT_TOKEN_MALFORMED` / `INTENT_TOKEN_SESSION_MISMATCH` |
 | another ASGP session on an MCP session already bound to one | `Blocked by ASGP: ASGP_CLIENT_SESSION_CHANGED` |
 
-These are checked by the gateway before anything is sent to ASGP or the upstream. The token's signature, expiry and match with the current intent are still checked by ASGP on every call. A client renews an expired or stale token by sending the new one in the header; it doesn't need to reconnect.
+These are checked by the gateway before anything is sent to ASGP or the upstream. The token's signature, expiry and match with the current intent are still checked by ASGP on every call. A client renews an expired or stale token by sending the new one in the header on its MCP session; it doesn't need to reconnect, and its guard (with its block counter) moves to the new token. Without MCP sessions (the 2026-07-28 protocol, or stateless HTTP) a renewed token starts a new guard.
 
 A client's guard is released when its MCP session ends (`DELETE`, 2025 protocol versions), after `client_session_idle_seconds` (default 1800) without a tool call, or, beyond `max_client_sessions` (default 1000), least recently used first. The 2026-07-28 protocol has no MCP sessions, so there only the idle timeout and the cap apply. A released guard starts a fresh block counter if the client comes back; ASGP's own per-session block limit (`ASGP_MAX_BLOCKS_PER_SESSION`) is not affected.
 

@@ -170,6 +170,42 @@ def test_a_client_without_usable_session_data_is_blocked(tmp_path: Path) -> None
     assert calls == []  # nothing reached the upstream
 
 
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+def test_a_forged_token_for_another_clients_session_cannot_end_or_borrow_it(
+    tmp_path: Path, mode: str
+) -> None:
+    """ASGP-73: a client that knows another client's session ID and sends a forged token with it
+    is blocked on its own guard; the victim's guard, token and block count are untouched."""
+    calls: list[str] = []
+    with gateway(tmp_path) as backend:
+        register_tools(backend)
+        session_id, token = confirmed_session(backend)
+        forged = token.rsplit(".", 1)[0] + ".forged-signature"
+
+        async def script(app, clients):
+            http_v, victim = await open_client(app, clients[0], mode)
+            http_a, attacker = await open_client(app, clients[1], mode)
+            async with http_v, http_a, victim as v, attacker as a:
+                before = await v.call_tool("read_email", {"limit": 1})
+                attacked = await a.call_tool("read_email", {"limit": 3})
+                after = await v.call_tool("read_email", {"limit": 2})
+                return before, attacked, after
+
+        (before, attacked, after), guards = anyio.run(
+            serve,
+            backend,
+            calls,
+            [headers_for(session_id, token), headers_for(session_id, forged)],
+            script,
+        )
+
+    assert not before.is_error and text(before) == "1 email(s)"
+    assert attacked.is_error and text(attacked).startswith("Blocked by ASGP: INTENT_TOKEN")
+    # max_blocks=1: had the attacker shared the victim's guard, the victim's run would be over.
+    assert not after.is_error and text(after) == "2 email(s)"
+    assert calls == ["read_email", "read_email"]  # the attacker's call never reached upstream
+
+
 # --- ClientGuards on its own ------------------------------------------------------------------
 
 
@@ -266,3 +302,57 @@ def test_cli_builds_per_client_guards_and_refuses_stdio(monkeypatch) -> None:
     stdio = GatewayConfig.model_validate({**base, "per_client_sessions": True})
     with pytest.raises(SystemExit, match="streamable-http"):
         anyio.run(serve, stdio)
+
+
+def test_another_token_for_the_same_session_gets_its_own_guard() -> None:
+    """ASGP-73: the victim's guard never sends, or is changed to, another client's token."""
+    guards = ClientGuards(FakeGuard)
+    victim = guards.resolve(headers_for(SID_A, token_for(SID_A, "valid")), "mcp-victim")
+    attacker = guards.resolve(headers_for(SID_A, token_for(SID_A, "forged")), "mcp-attacker")
+    assert attacker is not victim
+    assert victim.token() == token_for(SID_A, "valid")
+    # The victim's next request does not hand its token to the attacker's guard (no race).
+    guards.resolve(headers_for(SID_A, token_for(SID_A, "valid")), "mcp-victim")
+    assert attacker.token() == token_for(SID_A, "forged")
+    # Without MCP sessions (stateless HTTP) the tokens stay apart too.
+    stateless = guards.resolve(headers_for(SID_A, token_for(SID_A, "forged-2")), None)
+    assert stateless is not victim and victim.token() == token_for(SID_A, "valid")
+
+
+def test_oauth_clients_never_share_a_guard() -> None:
+    guards = ClientGuards(FakeGuard)
+    alice = guards.resolve(headers_for(SID_A, token_for(SID_A)), "mcp-1", principal="alice")
+    mallory = guards.resolve(headers_for(SID_A, token_for(SID_A)), "mcp-2", principal="mallory")
+    assert mallory is not alice
+    # Another OAuth client cannot reuse Alice's MCP session either.
+    taken = guards.resolve(headers_for(SID_A, token_for(SID_A)), "mcp-1", principal="mallory")
+    assert taken == "ASGP_CLIENT_SESSION_CHANGED"
+    assert guards.resolve(headers_for(SID_A, token_for(SID_A)), "mcp-1", principal="alice") is alice
+
+
+def test_a_renewal_keeps_the_guard_for_every_mcp_session_of_that_client() -> None:
+    guards = ClientGuards(FakeGuard)
+    guard = guards.resolve(headers_for(SID_A, token_for(SID_A, "old")), "mcp-1")
+    assert guards.resolve(headers_for(SID_A, token_for(SID_A, "old")), "mcp-2") is guard
+    assert guards.resolve(headers_for(SID_A, token_for(SID_A, "new")), "mcp-1") is guard
+    assert guards.resolve(headers_for(SID_A, token_for(SID_A, "new")), "mcp-2") is guard
+    assert guard.token() == token_for(SID_A, "new") and len(guards) == 1
+    guards.release("mcp-1")
+    guards.release("mcp-2")
+    assert len(guards) == 0
+
+
+def test_the_oauth_client_is_taken_from_the_authenticated_request() -> None:
+    from types import SimpleNamespace
+
+    from asgp_gateway.gateway import _client_principal
+
+    def request(user):
+        return SimpleNamespace(scope={"user": user} if user is not None else {})
+
+    token = SimpleNamespace(subject="user-1", client_id="app-1")
+    assert _client_principal(request(SimpleNamespace(access_token=token))) == "user-1"
+    no_subject = SimpleNamespace(subject=None, client_id="app-1")
+    assert _client_principal(request(SimpleNamespace(access_token=no_subject))) == "app-1"
+    assert _client_principal(request(None)) is None  # static bearer token: no OAuth identity
+    assert _client_principal(SimpleNamespace()) is None
