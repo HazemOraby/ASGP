@@ -23,3 +23,7 @@ demo/lab_data/output/
 # production stack secrets and certificates (scripts/prod_setup.py)
 /deploy/prod.env
 /deploy/certs/
+
+# ASGP-66: local backups and audit checkpoints (compose.yaml, profile ops)
+/backups/
+/audit-checkpoints/

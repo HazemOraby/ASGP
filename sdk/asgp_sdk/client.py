@@ -26,16 +26,18 @@ version is outside ``SUPPORTED_BACKEND_VERSIONS``; the MCP gateway calls it befo
 """
 
 import asyncio
+import logging
 import math
 import random
 import re
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from pydantic import ValidationError
@@ -84,6 +86,23 @@ def _version_tuple(version: str) -> tuple[int, int, int] | None:
         return None
     major, minor, patch = (int(part) for part in match.groups())
     return major, minor, patch
+
+
+logger = logging.getLogger(__name__)
+REQUEST_ID_HEADER = "X-Request-ID"
+_request_id_var: ContextVar[str | None] = ContextVar("asgp_sdk_request_id", default=None)
+
+
+def get_request_id() -> str | None:
+    return _request_id_var.get()
+
+
+def set_request_id(request_id: str | None) -> Token[str | None]:
+    return _request_id_var.set(request_id)
+
+
+def reset_request_id(token: Token[str | None]) -> None:
+    _request_id_var.reset(token)
 
 
 class Verifier(Protocol):
@@ -174,6 +193,10 @@ class _ClientPolicy:
     @property
     def headers(self) -> dict[str, str]:
         return {"X-ASGP-Key": self.api_key} if self.api_key else {}
+
+    def _request_headers(self, request_id: str | None = None) -> tuple[dict[str, str], str]:
+        req_id = request_id or _request_id_var.get() or str(uuid4())
+        return {**self.headers, REQUEST_ID_HEADER: req_id}, req_id
 
     def _backoff(self, attempt: int) -> float:
         ceiling = min(self.max_backoff_seconds, self.backoff_seconds * 2**attempt)
@@ -273,11 +296,20 @@ class ASGPClient(_ClientPolicy):
 
     # --- transport with retries -------------------------------------------------------
 
-    def _send(self, method: str, path: str, what: str, *, body: Body = None) -> httpx.Response:
+    def _send(
+        self,
+        method: str,
+        path: str,
+        what: str,
+        *,
+        body: Body = None,
+        request_id: str | None = None,
+    ) -> httpx.Response:
         """Send one request, retrying transient failures. Raises on anything but ``2xx``/``3xx``.
 
         ``body`` may be a callable so each attempt gets a fresh payload (a new signature/nonce).
         """
+        headers, req_id = self._request_headers(request_id)
         attempt = 0
         while True:
             payload = body() if callable(body) else body
@@ -286,37 +318,75 @@ class ASGPClient(_ClientPolicy):
                     method,
                     f"{self.base_url}{path}",
                     json=payload,
-                    headers=self.headers,
+                    headers=headers,
                     timeout=self.timeout_seconds,
                 )
             except httpx.TransportError as error:
-                step: httpx.Response | _Retry = self._after_transport_error(error, attempt, what)
+                try:
+                    step: httpx.Response | _Retry = self._after_transport_error(
+                        error, attempt, what
+                    )
+                except Exception:
+                    logger.info(
+                        "%s failed: request_id=%s path=%s error=%s",
+                        what,
+                        req_id,
+                        path,
+                        type(error).__name__,
+                    )
+                    raise
             else:
-                step = self._after_response(response, attempt, what)
+                try:
+                    step = self._after_response(response, attempt, what)
+                except Exception as error:
+                    logger.info(
+                        "%s rejected: request_id=%s path=%s error=%s",
+                        what,
+                        response.headers.get(REQUEST_ID_HEADER, req_id),
+                        path,
+                        type(error).__name__,
+                    )
+                    raise
             if not isinstance(step, _Retry):  # any response object, whatever httpx build
+                logger.debug(
+                    "%s completed: request_id=%s path=%s status=%s",
+                    what,
+                    step.headers.get(REQUEST_ID_HEADER, req_id),
+                    path,
+                    step.status_code,
+                )
                 return step
             self._sleep(step.delay)
             attempt += 1
 
     # --- API --------------------------------------------------------------------------
 
-    def verify(self, request: ActionRequest) -> VerificationResult:
+    def verify(
+        self, request: ActionRequest, *, request_id: str | None = None
+    ) -> VerificationResult:
         payload = self._verify_payload(request)
         try:
             response = self._send(
-                "POST", "/api/v1/actions/verify", "ASGP verification", body=payload
+                "POST",
+                "/api/v1/actions/verify",
+                "ASGP verification",
+                body=payload,
+                request_id=request_id,
             )
             return VerificationResult.model_validate(response.json())
         except (httpx.HTTPError, ValidationError, ValueError) as error:
             raise VerificationUnavailable("ASGP verification failed closed") from error
 
-    def ingest_content(self, request: ContentIngressRequest) -> ContentIngressResult:
+    def ingest_content(
+        self, request: ContentIngressRequest, *, request_id: str | None = None
+    ) -> ContentIngressResult:
         try:
             response = self._send(
                 "POST",
                 "/api/v1/content/ingress",
                 "ASGP content ingress",
                 body=request.model_dump(mode="json"),
+                request_id=request_id,
             )
             return ContentIngressResult.model_validate(response.json())
         except (httpx.HTTPError, ValidationError, ValueError) as error:
@@ -497,8 +567,15 @@ class AsyncASGPClient(_ClientPolicy):
     # --- transport with retries -------------------------------------------------------
 
     async def _send(
-        self, method: str, path: str, what: str, *, body: Body = None
+        self,
+        method: str,
+        path: str,
+        what: str,
+        *,
+        body: Body = None,
+        request_id: str | None = None,
     ) -> httpx.Response:
+        headers, req_id = self._request_headers(request_id)
         attempt = 0
         while True:
             payload = body() if callable(body) else body
@@ -507,37 +584,75 @@ class AsyncASGPClient(_ClientPolicy):
                     method,
                     f"{self.base_url}{path}",
                     json=payload,
-                    headers=self.headers,
+                    headers=headers,
                     timeout=self.timeout_seconds,
                 )
             except httpx.TransportError as error:
-                step: httpx.Response | _Retry = self._after_transport_error(error, attempt, what)
+                try:
+                    step: httpx.Response | _Retry = self._after_transport_error(
+                        error, attempt, what
+                    )
+                except Exception:
+                    logger.info(
+                        "%s failed: request_id=%s path=%s error=%s",
+                        what,
+                        req_id,
+                        path,
+                        type(error).__name__,
+                    )
+                    raise
             else:
-                step = self._after_response(response, attempt, what)
+                try:
+                    step = self._after_response(response, attempt, what)
+                except Exception as error:
+                    logger.info(
+                        "%s rejected: request_id=%s path=%s error=%s",
+                        what,
+                        response.headers.get(REQUEST_ID_HEADER, req_id),
+                        path,
+                        type(error).__name__,
+                    )
+                    raise
             if not isinstance(step, _Retry):  # any response object, whatever httpx build
+                logger.debug(
+                    "%s completed: request_id=%s path=%s status=%s",
+                    what,
+                    step.headers.get(REQUEST_ID_HEADER, req_id),
+                    path,
+                    step.status_code,
+                )
                 return step
             await self._sleep(step.delay)
             attempt += 1
 
     # --- API --------------------------------------------------------------------------
 
-    async def verify(self, request: ActionRequest) -> VerificationResult:
+    async def verify(
+        self, request: ActionRequest, *, request_id: str | None = None
+    ) -> VerificationResult:
         payload = self._verify_payload(request)
         try:
             response = await self._send(
-                "POST", "/api/v1/actions/verify", "ASGP verification", body=payload
+                "POST",
+                "/api/v1/actions/verify",
+                "ASGP verification",
+                body=payload,
+                request_id=request_id,
             )
             return VerificationResult.model_validate(response.json())
         except (httpx.HTTPError, ValidationError, ValueError) as error:
             raise VerificationUnavailable("ASGP verification failed closed") from error
 
-    async def ingest_content(self, request: ContentIngressRequest) -> ContentIngressResult:
+    async def ingest_content(
+        self, request: ContentIngressRequest, *, request_id: str | None = None
+    ) -> ContentIngressResult:
         try:
             response = await self._send(
                 "POST",
                 "/api/v1/content/ingress",
                 "ASGP content ingress",
                 body=request.model_dump(mode="json"),
+                request_id=request_id,
             )
             return ContentIngressResult.model_validate(response.json())
         except (httpx.HTTPError, ValidationError, ValueError) as error:

@@ -32,3 +32,5 @@ pnpm test
 ```
 
 `pnpm test` runs the Vitest suite (`src/**/*.test.tsx`, jsdom, the API mocked at `fetch`). It covers the behaviour that is part of the security model: Approve stays disabled until the action details load, only redacted arguments are shown, decisions go to the exact approval, unauthorized answers are shown, and the approval queue refreshes every 5 s. CI runs it in the frontend job.
+
+`pnpm exec playwright test` runs the end-to-end suite in a real browser against the Compose stack: sign in, confirm the demo's draft, approve the upload, check the command center's blocks and audit chain, and check that another user's key sees none of it. See [e2e/README.md](e2e/README.md). CI runs it in the `dashboard-e2e` job.

@@ -13,3 +13,4 @@ mcp>=2.3,<3
 packaging>=26.4
 build>=1.6.1,<2
 twine>=7.0.0,<8
+locust>=2.48,<3  # load test (python -m demo.load_test); brings psutil

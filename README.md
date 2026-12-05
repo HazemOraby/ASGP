@@ -123,7 +123,7 @@ After pulling new code, rebuild the demo image with `docker compose --profile de
 <summary><b>Run without Docker</b></summary>
 <br>
 
-The [deployment guide](docs/DEPLOYMENT.md) covers the production Compose stack (`compose.prod.yaml`: one TLS nginx entry point, non-root containers, a private database), a native Python and Node.js setup, PostgreSQL, Redis for multi-worker rate limiting, and running behind a reverse proxy.
+The [deployment guide](docs/DEPLOYMENT.md) covers the production Compose stack (`compose.prod.yaml`: one TLS nginx entry point, non-root containers, a private database), a native Python and Node.js setup, production mode (`ASGP_ENVIRONMENT=production` refuses insecure defaults), PostgreSQL, Redis for multi-worker rate limiting, backups with a tested restore and a scheduled audit-chain check with signed checkpoints, and running behind a reverse proxy.
 </details>
 
 ## How it works
@@ -237,6 +237,8 @@ Setup, tested hosts, and HTTP mode with OAuth: [gateway/README.md](gateway/READM
 > These numbers describe this small controlled dataset only. 7 of the 19 seeds were written after the hardening they test, so they are not an independent test set. Full report, confusion matrix and ablation: [evaluation/latest/REPORT.md](evaluation/latest/REPORT.md). An evaluation on public benchmarks (InjecAgent, AgentDojo) is planned.
 
 **Overhead** (`python -m demo.bench_overhead`, measured on one machine): the SDK adds a median of **8.4 ms** per decision round trip, and the MCP gateway adds a median of **15.3 ms** per tool call with result scanning on. Details: [evaluation/latest/OVERHEAD.md](evaluation/latest/OVERHEAD.md).
+
+**Load** (`python -m demo.load_test`, Locust against the Compose stack with one uvicorn worker): up to 50 concurrent sessions with no errors and every audit chain verified. Throughput levels off near 40 requests/s on the test machine, where one backend process is CPU-bound. Details: [evaluation/latest/LOAD.md](evaluation/latest/LOAD.md).
 
 ## Repository layout
 
