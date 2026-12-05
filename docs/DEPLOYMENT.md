@@ -134,6 +134,38 @@ $env:ASGP_RATE_LIMIT_REDIS_URL = "redis://redis.internal:6379/0"
 
 Redis makes the sliding window atomic across workers and uses Redis server time, so host clock skew does not change a limit. If Redis is unavailable, protected requests fail closed with `503`; an already-rejected login still returns its original `401`. Keep Redis reachable only on a private network and monitor its availability.
 
+## Observability, metrics, and alerts
+
+### Structured logging and request IDs
+
+- Set `ASGP_LOG_FORMAT=json` (default: `text`) to emit single-line JSON logs containing `timestamp`, `level`, `logger`, `message`, `request_id`, `session_id`, `decision`, and `deciding_layer`.
+- Logs never include API keys, intent tokens, tool arguments, or scanned content.
+- Every HTTP response includes `X-Request-ID` (echoing a valid incoming `X-Request-ID` or generating a UUIDv4). Both `asgp_sdk.ASGPClient` and `asgp_gateway.ASGPGateway` send and log `X-Request-ID` so a single tool call can be traced from the gateway through the SDK to the backend.
+
+### Prometheus metrics
+
+Both `GET /api/v1/metrics` and `GET /metrics` expose Prometheus text format (`text/plain; version=0.0.4; charset=utf-8`) and require an **admin** API key (`X-ASGP-Key`).
+
+| Metric | Type | Labels | Description |
+| :--- | :--- | :--- | :--- |
+| `asgp_decisions_total` | Counter | `outcome` (`allow`, `block`, `escalate`) | Total verification decisions by outcome |
+| `asgp_pipeline_latency_seconds` | Histogram | `le` | Verification pipeline latency in seconds |
+| `asgp_approvals_pending` | Gauge | — | Current number of active pending approvals |
+| `asgp_approvals_expired` | Gauge | — | Current number of expired approvals |
+| `asgp_rate_limit_rejections_total` | Counter | `bucket` (`verify`, `auth_fail`) | Total HTTP 429 rejections by limiter bucket |
+| `asgp_audit_check_failures_total` | Counter | — | Total failed audit hash-chain verification checks |
+
+`asgp_rate_limit_rejections_total` and `asgp_audit_check_failures_total` are counted in each backend process and start at zero when it restarts; with several workers, sum them across the scrape targets. The other metrics come from the database.
+
+### Suggested alerts
+
+- **Audit chain integrity failure (Critical / Page):** `increase(asgp_audit_check_failures_total[5m]) > 0` — indicates possible tampering or corruption in the append-only audit log.
+- **Auth-failure rate-limit spike (High):** `rate(asgp_rate_limit_rejections_total{bucket="auth_fail"}[5m]) > 1` — indicates credential guessing or misconfigured client keys.
+- **Action rate-limit rejections (Warning):** `rate(asgp_rate_limit_rejections_total{bucket="verify"}[5m]) > 0` — an agent may be looping or hitting configured verify quotas.
+- **High block ratio (Warning):** `rate(asgp_decisions_total{outcome="block"}[10m]) / clamp_min(rate(asgp_decisions_total[10m]), 1) > 0.25` — indicates elevated policy violations or prompt-injection attempts.
+- **Approval backlog / expirations (Warning):** `asgp_approvals_pending > 20` or `increase(asgp_approvals_expired[15m]) > 5` — human approvers are not resolving escalations in time.
+- **Pipeline p95 latency (Warning):** `histogram_quantile(0.95, sum(rate(asgp_pipeline_latency_seconds_bucket[5m])) by (le)) > 2.0` — check local embedding/Ollama judge health and DB latency.
+
 ## Verification
 
 ```powershell

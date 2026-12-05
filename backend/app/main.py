@@ -11,6 +11,7 @@ from app.api.approvals import router as approvals_router
 from app.api.audit import router as audit_router
 from app.api.health import router as health_router
 from app.api.intents import router as intents_router
+from app.api.metrics import prometheus_metrics
 from app.api.metrics import router as metrics_router
 from app.api.policies import router as policies_router
 from app.api.risk import router as risk_router
@@ -20,7 +21,7 @@ from app.api.tools import router as tools_router
 from app.core.auth import API_KEY_HEADER, AuthConfig, AuthMode
 from app.core.config import get_settings
 from app.core.http_hardening import RequestLimitMiddleware, SecurityHeadersMiddleware
-from app.core.logging import configure_logging
+from app.core.logging import REQUEST_ID_HEADER, RequestIDMiddleware, configure_logging
 from app.core.production import insecure_settings, refusal_message
 from app.core.ratelimit import LimiterBackend, RateLimiter, RateLimitMiddleware, RedisRateLimiter
 from app.services.ai import AIProvider
@@ -32,7 +33,7 @@ from app.services.judge import Judge
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, log_format=settings.log_format)
     yield
 
 
@@ -179,12 +180,15 @@ def create_app(
         allow_origins=list(settings.allowed_origins),
         allow_credentials=False,
         allow_methods=["DELETE", "GET", "POST", "PUT"],
-        allow_headers=["Content-Type", "Authorization", API_KEY_HEADER],
+        allow_headers=["Content-Type", "Authorization", API_KEY_HEADER, REQUEST_ID_HEADER],
+        expose_headers=[REQUEST_ID_HEADER],
     )
     application.add_middleware(
         SecurityHeadersMiddleware,
         hsts_enabled=hsts,
     )
+    # Outermost, so every answer (413, 504 and 429 included) carries X-Request-ID.
+    application.add_middleware(RequestIDMiddleware)
     application.include_router(health_router, prefix=settings.api_prefix)
     application.include_router(sessions_router, prefix=settings.api_prefix)
     application.include_router(intents_router, prefix=settings.api_prefix)
@@ -197,6 +201,7 @@ def create_app(
     application.include_router(risk_router, prefix=settings.api_prefix)
     application.include_router(security_router, prefix=settings.api_prefix)
     application.include_router(metrics_router, prefix=settings.api_prefix)
+    application.add_api_route("/metrics", prometheus_metrics, methods=["GET"], tags=["metrics"])
     return application
 
 
