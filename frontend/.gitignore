@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright (ASGP-69)
+/e2e-results/
+/playwright-report/

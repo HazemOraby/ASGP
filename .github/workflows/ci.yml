@@ -194,6 +194,64 @@ jobs:
         if: always()
         run: docker compose --profile demo down --volumes
 
+  dashboard-e2e:
+    name: Dashboard end to end in a real browser (Playwright)
+    # Like the compose job: on main and manual runs, and on pull requests labelled run-compose.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-compose')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # The Compose defaults plus a second user, for the owner-only check.
+      ASGP_API_KEYS: admin:ops:dev-admin-key-change-me,user:reviewer:dev-user-key-change-me,user:other:dev-other-key-change-me,agent:demo-agent:dev-agent-key-change-me
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build and start PostgreSQL, the backend and the dashboard
+        run: |
+          docker compose up --build --detach --wait
+          docker compose --profile demo build demo-agent
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies and Chromium
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Sign in, confirm the draft, approve the upload, check blocks, audit and owner-only access
+        working-directory: frontend
+        run: pnpm exec playwright test
+
+      - name: Keep screenshots, traces and the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-e2e
+          path: |
+            frontend/e2e-results/
+            frontend/playwright-report/
+          retention-days: 14
+
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose --profile demo logs --no-color
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose --profile demo down --volumes
+
   frontend:
     name: Frontend build, lint and tests
     runs-on: ubuntu-latest
