@@ -54,6 +54,7 @@ from asgp_sdk.contracts import (
     ContentIngressRequest,
     ContentIngressResult,
     DecisionOutcome,
+    IntentPublicKeyResult,
     VerificationResult,
 )
 from asgp_sdk.exceptions import (
@@ -314,14 +315,19 @@ class ToolGuard:
     # --- start of a run ---------------------------------------------------------------------
 
     def check_intent(
-        self, public_key: str | None = None, *, now: float | None = None
+        self,
+        public_key: str | IntentPublicKeyResult | Mapping[str, str] | None = None,
+        *,
+        now: float | None = None,
     ) -> IntentCheck:
         """Check, without calling ASGP, that the intent token can authorize calls (ASGP-47).
 
         Catches a missing, unreadable, expired or other-session token before the model starts,
-        instead of one blocked call at a time. With ``public_key`` (base64, from
-        ``GET /intents/public-key``) the Ed25519 signature is verified as well. The backend still
-        checks every call, including whether the token matches the session's current intent.
+        instead of one blocked call at a time. With ``public_key`` (base64, a ``kid`` mapping, or
+        ``IntentPublicKeyResult`` from ``GET /intents/public-key``) the Ed25519 signature is
+        verified as well, selecting the key by ``kid`` when multiple keys are supplied. The
+        backend still checks every call, including whether the token matches the session's
+        current intent.
         """
         try:
             token = resolve_intent_token(self.intent_token)  # a fixed token or a provider
@@ -346,8 +352,30 @@ class ToolGuard:
             from cryptography.exceptions import InvalidSignature
             from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+            key_b64: str | None
+            if isinstance(public_key, IntentPublicKeyResult):
+                kid = payload.get("kid")
+                key_b64 = (
+                    public_key.public_key
+                    if not isinstance(kid, str) or not kid
+                    else public_key.key_for(kid)
+                )
+                if key_b64 is None:
+                    return IntentCheck(False, "INTENT_TOKEN_UNKNOWN_KEY", False, expires_at)
+            elif isinstance(public_key, Mapping):
+                kid = payload.get("kid")
+                key_b64 = (
+                    next(iter(public_key.values()), None)
+                    if not isinstance(kid, str) or not kid
+                    else public_key.get(kid)
+                )
+                if not key_b64:
+                    return IntentCheck(False, "INTENT_TOKEN_UNKNOWN_KEY", False, expires_at)
+            else:
+                key_b64 = public_key
+
             try:
-                key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key))
+                key = Ed25519PublicKey.from_public_bytes(base64.b64decode(key_b64))
                 key.verify(signature, b"v1." + body)
             except (InvalidSignature, ValueError, binascii.Error):
                 return IntentCheck(False, "INTENT_TOKEN_INVALID_SIGNATURE", False, expires_at)
@@ -359,7 +387,9 @@ class ToolGuard:
             return IntentCheck(False, "INTENT_TOKEN_EXPIRED", checked, expires_at)
         return IntentCheck(True, "INTENT_TOKEN_VALID", checked, expires_at)
 
-    def require_intent(self, public_key: str | None = None) -> IntentCheck:
+    def require_intent(
+        self, public_key: str | IntentPublicKeyResult | Mapping[str, str] | None = None
+    ) -> IntentCheck:
         """``check_intent``, raising ``RunTerminated`` (with the reason code) if not usable.
 
         Call it before starting an agent run; the LangChain middleware does this for you with

@@ -283,6 +283,53 @@ jobs:
         if: always()
         run: docker compose --profile demo down --volumes
 
+  prod-stack:
+    name: Production Compose stack (TLS edge, non-root, private database)
+    # Like the compose job: on main and manual runs, and on pull requests labelled run-compose.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-compose')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE: docker compose -f compose.prod.yaml --env-file deploy/prod.env
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Random secrets and a self-signed certificate
+        run: |
+          python -m pip install --quiet "cryptography>=44"
+          python scripts/prod_setup.py env --origin https://localhost:8443 --http-port 8080
+          python scripts/prod_setup.py cert
+
+      - name: Build and start the production stack
+        run: $COMPOSE up --build --detach --wait
+
+      - name: Check TLS, redirects, headers, closed ports, internal network and non-root users
+        run: bash scripts/check_prod_stack.sh
+
+      - name: Run the scripted Design v4 demo against the production backend
+        run: |
+          set -a; . deploy/prod.env; set +a
+          key() { tr ',' '\n' <<<"$ASGP_API_KEYS" | grep "^$1:" | cut -d: -f3; }
+          docker build -q -t asgp-demo -f Dockerfile.demo .
+          docker run --rm --network asgp-prod_edge \
+            -e ASGP_DEMO_ADMIN_KEY="$(key admin)" -e ASGP_DEMO_USER_KEY="$(key user)" \
+            -e ASGP_DEMO_AGENT_KEY="$(key agent)" \
+            asgp-demo python -m demo.run_v4_demo --base-url http://backend:8000 --llm scripted
+
+      - name: Service logs on failure
+        if: failure()
+        run: $COMPOSE logs --no-color
+
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down --volumes
+
   frontend:
     name: Frontend build, lint and tests
     runs-on: ubuntu-latest

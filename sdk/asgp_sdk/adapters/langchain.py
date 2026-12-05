@@ -32,7 +32,7 @@ advisory checks narrow that gap (ASGP-47); they reduce the risk, they don't remo
   session (``RunTerminated`` with an ``INTENT_TOKEN_*`` reason code).
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Literal
 
 try:
@@ -43,7 +43,7 @@ try:
 except ImportError as error:  # pragma: no cover - optional dependency
     raise ImportError("The LangChain adapter needs `pip install 'asgp-sdk[langchain]'`") from error
 
-from asgp_sdk.contracts import DecisionOutcome
+from asgp_sdk.contracts import DecisionOutcome, IntentPublicKeyResult
 from asgp_sdk.coverage import CoverageReport, build_report
 from asgp_sdk.guard import GuardDecision, ToolGuard
 
@@ -60,7 +60,7 @@ class ASGPMiddleware(AgentMiddleware):
         approval_mode: ApprovalMode = "interrupt",
         scan_results: bool = False,
         require_intent: bool = False,
-        intent_public_key: str | None = None,
+        intent_public_key: str | IntentPublicKeyResult | Mapping[str, str] | None = None,
     ) -> None:
         super().__init__()
         self.guard = guard

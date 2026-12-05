@@ -15,6 +15,46 @@ docker-compose up --build
 
 Wait for PostgreSQL to become healthy, then open `http://127.0.0.1:4173`. API documentation is at `http://127.0.0.1:8000/docs`. Stop with `docker-compose down`; add `-v` only when deliberately deleting the demo database.
 
+### Optional local LLM judge (`judge` profile)
+
+To run ASGP with the local Ollama gray-zone judge in one command:
+
+```powershell
+docker compose --profile judge up --build
+```
+
+- `ollama` starts and waits until its API passes its health check (`ollama list`).
+- A one-shot `ollama-pull` init service pulls `ASGP_JUDGE_MODEL` (default `qwen2.5:3b`) into the persistent `asgp_ollama_models` volume and skips the download on later starts. The model is never baked into any Docker image.
+- `backend` waits for `ollama-pull` to finish and automatically enables the Ollama judge (`ASGP_JUDGE=auto`).
+- Without `--profile judge`, neither `ollama` nor `ollama-pull` starts and ASGP runs without an LLM judge.
+- If the pull fails (for example offline or an unknown model tag), `ollama-pull` and `backend` log the failure reason and the backend stays fail-closed: gray-zone calls return `ESCALATE` with `JUDGE_UNAVAILABLE`, never `ALLOW`.
+
+To choose a different Ollama model, set `ASGP_JUDGE_MODEL` before running `docker compose --profile judge up`.
+
+## Production stack
+
+`compose.yaml` is the development stack: it publishes PostgreSQL, the backend and the dashboard, and uses development keys. For a shared or exposed host use `compose.prod.yaml`:
+
+```bash
+python scripts/prod_setup.py env --origin https://asgp.example.org   # deploy/prod.env, random secrets
+python scripts/prod_setup.py cert --host asgp.example.org            # or put your own certificate in deploy/certs/
+docker compose -f compose.prod.yaml --env-file deploy/prod.env up --build --detach --wait
+bash scripts/check_prod_stack.sh                                     # optional: check the running stack
+```
+
+What it changes:
+
+- **One entry point.** An nginx container (`edge`, the unprivileged nginx image) serves the built dashboard and terminates TLS (1.2 and 1.3) on `ASGP_HTTPS_PORT` (443). It proxies `/api/` to the backend on the same origin, so agents and the SDK use `https://<host>/api/v1`. Plain http on `ASGP_HTTP_PORT` (80) only redirects to https on 443. It sends HSTS, CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options` and `Referrer-Policy` headers.
+- **Nothing else is published.** The backend and PostgreSQL have no host ports. PostgreSQL sits on an internal Docker network (`data`) that has no route in or out; only the backend joins both networks.
+- **Non-root, locked-down containers.** PostgreSQL runs as uid 70, the backend as uid 10001 and nginx as uid 101. Every container has a read-only root filesystem (writable `tmpfs` only where needed), no Linux capabilities and `no-new-privileges`.
+- **Secrets are required.** `POSTGRES_PASSWORD`, `ASGP_API_KEYS`, `ASGP_INTENT_SIGNING_KEY` and `ASGP_PUBLIC_ORIGIN` have no defaults, so Compose refuses to start without them. `deploy/prod.env` and `deploy/certs/` are git-ignored. The backend runs with `ASGP_ENVIRONMENT=production` (see Production mode).
+- **Pinned base images.** Every base image is pinned as `tag@sha256:<digest>`. The digest is the multi-arch index, so a re-pushed tag can't change what gets built. Dependabot (`docker` and `docker-compose` in `.github/dependabot.yml`) opens a weekly pull request when a digest changes. To bump one by hand, run `docker buildx imagetools inspect postgres:17-alpine --format '{{json .Manifest.Digest}}'` and replace the digest after `@` in `compose.yaml`, `compose.prod.yaml`, `backend/Dockerfile`, `Dockerfile.demo`, `frontend/Dockerfile` and `frontend/Dockerfile.prod`, wherever that image appears.
+- **Real client addresses.** uvicorn trusts `X-Forwarded-For` only from the edge network's subnet (`FORWARDED_ALLOW_IPS=172.30.10.0/24`), never `*`. See "Running behind a reverse proxy".
+
+Certificates: `deploy/certs/fullchain.pem` and `privkey.pem` are mounted read-only into nginx, which runs as uid 101 and must be able to read the key. `prod_setup.py cert` writes a self-signed certificate for local tests (browsers warn about it). For a real host, use a certificate from your CA or Let's Encrypt, and `sudo chown 101 deploy/certs/privkey.pem && chmod 600 deploy/certs/privkey.pem`. Restart `edge` after renewing it.
+
+Not included: the Ollama judge (add the `ollama` service from `compose.yaml` on the `data` network if needed), and the backup and audit-monitor services. Run those from `compose.yaml`'s `ops` profile, or schedule `scripts/backup_db.sh` with `ASGP_COMPOSE` set to this stack (see "Backups and audit checks"). The production stack is checked in CI by the `Production stack` job (on `main`, and on pull requests labelled `run-compose`).
+
 ## Backups and audit checks
 
 ### Database backups
@@ -97,6 +137,26 @@ python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())" 
 In production the interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are off. Set `ASGP_EXPOSE_DOCS=true` to serve them anyway.
 
 In development nothing changes: the same problems are logged as warnings and the backend starts. The bundled `compose.yaml` is a development stack and keeps its development keys.
+
+## Key rotation
+
+### Rotating the intent-token signing key
+
+`ASGP_INTENT_SIGNING_KEY` accepts one key or a comma-separated list of `kid:base64_seed` entries (the first entry signs new tokens; the rest verify existing tokens). You can also supply previous verify-only keys in `ASGP_INTENT_PREVIOUS_SIGNING_KEYS`. Every issued token carries its `kid`, and `GET /api/v1/intents/public-key` returns all active public keys with their `kid`s.
+
+To rotate without invalidating active sessions:
+
+1. **Add the new key** as a verify-only key while leaving the existing bare key unchanged (`ASGP_INTENT_SIGNING_KEY=<old_seed>` and `ASGP_INTENT_PREVIOUS_SIGNING_KEYS=k2:<new_seed>`), then roll the backend. Legacy tokens and tokens issued with the derived old key ID keep verifying.
+2. **Switch signing** by putting the new key first and keeping the old key active (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>,<old_seed>`). New tokens are signed with `k2`; active old tokens keep verifying under their derived key ID.
+3. **Retire the old key** once the maximum TTL of tokens issued by that key has elapsed since the last instance stopped signing with it: remove the bare old seed and clear previous-key settings (`ASGP_INTENT_SIGNING_KEY=k2:<new_seed>`). Tokens referencing the old derived ID are refused. Refresh SDK public-key results after configuration changes.
+
+Before switching signing keys on a pre-kid deployment, wait for legacy tokens to expire or have their owners reissue them while the old key is still current. Legacy tokens have no key ID and verify against the current key only. Keep an already named old key's ID unchanged throughout overlap.
+
+### Rotating API keys
+
+`ASGP_API_KEYS` is loaded at startup. Names identify principals; changing a name creates a new identity, not a credential alias.
+
+Rotating an API key changes the principal identity because sessions, approvals and audit records belong to the configured `name`. Finish or close that principal's active sessions before changing its name, then update callers and restart/roll the backend with the new `role:new-name:<new_key>` entry. Removing the old entry invalidates the old credential; it does not transfer existing data to the new name.
 
 ## Running behind a reverse proxy
 

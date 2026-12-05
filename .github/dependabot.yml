@@ -29,3 +29,23 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+  # Base images are pinned as tag@sha256:<index digest>; these bump the digest (and the tag
+  # within its line) so the pins don't go stale.
+  - package-ecosystem: docker
+    directories: ["/", "/backend", "/frontend"]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Cairo
+    groups:
+      docker:
+        patterns: ["*"]
+  - package-ecosystem: docker-compose
+    directories: ["/"]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Cairo
+    groups:
+      docker-compose:
+        patterns: ["*"]
