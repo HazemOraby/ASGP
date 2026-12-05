@@ -101,6 +101,27 @@ def test_images_run_as_non_root() -> None:
     assert _final_user(ROOT / "frontend" / "Dockerfile.prod") == "101"
 
 
+PINNED = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
+
+
+def test_base_images_are_pinned_by_digest() -> None:
+    """Tag and multi-arch index digest, so a re-pushed tag can't change a build."""
+    images = [SERVICES["postgres"]["image"]]
+    for dockerfile in ("backend/Dockerfile", "frontend/Dockerfile.prod"):
+        text = (ROOT / dockerfile).read_text(encoding="utf-8")
+        images += re.findall(r"^FROM\s+(\S+)", text, flags=re.MULTILINE)
+    assert len(images) == 4
+    unpinned = [image for image in images if not PINNED.match(image)]
+    assert unpinned == []
+
+
+def test_dependabot_updates_the_pinned_images() -> None:
+    config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    ecosystems = {entry["package-ecosystem"]: entry for entry in config["updates"]}
+    assert {"/backend", "/frontend"} <= set(ecosystems["docker"]["directories"])
+    assert "/" in ecosystems["docker-compose"]["directories"]
+
+
 def test_prod_env_has_strong_random_secrets(tmp_path: Path) -> None:
     path = prod_setup.write_env("https://asgp.example.org", False, tmp_path / "prod.env")
     values = dict(

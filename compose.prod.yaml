@@ -22,7 +22,7 @@ x-hardening: &hardening
 services:
   postgres:
     <<: *hardening
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     # The image's postgres user. A new named volume takes the ownership of the image's data
     # directory (uid 70), so no root step is needed.
     user: "70:70"
