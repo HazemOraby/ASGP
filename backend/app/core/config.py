@@ -53,6 +53,8 @@ class Settings(BaseModel):
     def production_requires_auth(self) -> "Settings":
         if self.environment == "production" and self.auth_mode == "disabled":
             raise ValueError("ASGP_AUTH_MODE=disabled is not allowed in production")
+        if self.environment == "production" and not self.require_intent_token:
+            raise ValueError("ASGP_REQUIRE_INTENT_TOKEN=false is not allowed in production")
         return self
 
     @classmethod
@@ -89,7 +91,10 @@ class Settings(BaseModel):
             ollama_url=env("ASGP_OLLAMA_URL", "http://127.0.0.1:11434"),
             judge_model=env("ASGP_JUDGE_MODEL", "qwen2.5:3b"),
             judge_timeout_seconds=float(env("ASGP_JUDGE_TIMEOUT_SECONDS", "10")),
-            require_intent_token=env("ASGP_REQUIRE_INTENT_TOKEN", "false").lower()
+            # Every call carries a human-confirmed intent token in production (on by default).
+            require_intent_token=env(
+                "ASGP_REQUIRE_INTENT_TOKEN", "true" if environment == "production" else "false"
+            ).lower()
             in {"1", "true", "yes"},
             intent_signing_key=env("ASGP_INTENT_SIGNING_KEY", ""),
             intent_token_ttl_seconds=int(env("ASGP_INTENT_TOKEN_TTL_SECONDS", "3600")),

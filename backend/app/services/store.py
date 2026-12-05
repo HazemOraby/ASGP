@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
 from app.db.models import (
@@ -425,6 +425,14 @@ class DatabaseStore:
             )
             if agent is None or agent.status != AgentStatus.ACTIVE.value:
                 raise ReplayError("Agent is unknown or revoked")
+            # Expired nonces can go: a request past its expiry is refused before this point,
+            # and the agent's sequence number only grows, so they can never be replayed.
+            db.execute(
+                delete(NonceRecord).where(
+                    NonceRecord.agent_id == str(agent_id),
+                    NonceRecord.expires_at < datetime.now(UTC),
+                )
+            )
             existing = db.scalar(
                 select(NonceRecord).where(
                     NonceRecord.agent_id == str(agent_id),

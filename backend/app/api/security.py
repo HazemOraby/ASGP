@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
-from app.api.dependencies import OwnedSession, Services
-from app.core.auth import AgentOrUser
+from app.api.dependencies import OwnedSession, Services, is_owner
+from app.core.auth import AgentOrUser, Role
 from app.domain.security import (
     ContentDisposition,
     ContentIngressRequest,
@@ -22,9 +22,12 @@ async def scan_content(request: ContentScanRequest, _: AgentOrUser) -> ContentSc
 
 @router.post("/content/ingress", response_model=ContentIngressResult)
 async def guard_content_ingress(
-    request: ContentIngressRequest, services: Services, _: AgentOrUser
+    request: ContentIngressRequest, services: Services, principal: AgentOrUser
 ) -> ContentIngressResult:
-    if services.store.get_session(request.session_id) is None:
+    # Owner-only like every other session endpoint: a human key that does not own the session
+    # gets the same 404 as for a missing one, so the endpoint does not reveal which IDs exist.
+    session = services.store.get_session(request.session_id)
+    if session is None or (principal.role is not Role.AGENT and not is_owner(session, principal)):
         raise HTTPException(status_code=404, detail="Session not found")
     scan = InjectionDetector().scan_text(request.content)
     if scan.suspicious:

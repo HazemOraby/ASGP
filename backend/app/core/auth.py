@@ -101,6 +101,10 @@ def parse_api_keys(spec: str) -> dict[str, Principal]:
         digest = _digest(key)
         if digest in keys:
             raise ValueError("Duplicate API key in ASGP_API_KEYS")
+        # Ownership is matched by name, so two keys with one name would share a user's
+        # sessions and drafts (for example an agent key named like its user).
+        if any(principal.name == name for principal in keys.values()):
+            raise ValueError(f"Duplicate API key name in ASGP_API_KEYS: {name}")
         keys[digest] = Principal(name=name, role=role)
     return keys
 
