@@ -116,6 +116,12 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allo
 
 The bundled `compose.yaml` publishes the backend directly on port 8000 with no proxy in front, so no change is needed there. Depending on the Docker networking mode, connections through a published port can appear to come from a Docker gateway address; if that happens, every host client shares one auth-failure limit, and the valid-key rule above still keeps legitimate callers working.
 
+## HTTP hardening, body limits and timeouts
+
+- **Security headers:** every HTTP response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY`. JSON responses also carry `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. When `ASGP_ENVIRONMENT=production` (or `ASGP_ENV=production`), every response adds `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+- **Request body limit (`413`) and timeout (`504`):** `ASGP_MAX_REQUEST_BODY_BYTES` (default `1048576`, 1 MB) rejects oversized payloads—including streaming bodies without `Content-Length`—with `413` before JSON/Pydantic parsing; tool parameters and scanned content (`100_000` characters) keep their own domain limits. `ASGP_REQUEST_TIMEOUT_SECONDS` (default `30`) bounds total request duration and returns `504` on slow or stalled requests.
+- **Uvicorn connection defaults:** `backend/Dockerfile` runs uvicorn with `--timeout-keep-alive` (`ASGP_UVICORN_TIMEOUT_KEEP_ALIVE`, default `5`), `--limit-concurrency` (`ASGP_UVICORN_LIMIT_CONCURRENCY`, default `100`), `--timeout-graceful-shutdown` (`ASGP_UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN`, default `15`), and `--proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-127.0.0.1}"` (never `*`).
+
 ## Shared rate limits across workers
 
 The default `ASGP_RATE_LIMIT_BACKEND=memory` keeps limits inside one process. Use it for a single worker. For multiple uvicorn workers, containers, or replicas, install the optional Redis dependency and point every backend instance at the same Redis server:
