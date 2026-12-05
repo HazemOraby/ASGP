@@ -17,9 +17,17 @@ from app.services.intent_service import DraftNotFound, NoAllowedTools
 router = APIRouter(prefix="/intents", tags=["intents"])
 
 
-class PublicKey(BaseModel):
+class PublicKeyEntry(BaseModel):
+    kid: str
     algorithm: str = "Ed25519"
     public_key: str
+
+
+class PublicKey(BaseModel):
+    algorithm: str = "Ed25519"
+    kid: str
+    public_key: str
+    keys: tuple[PublicKeyEntry, ...] = ()
 
 
 DRAFT_NOT_FOUND = "Draft not found"
@@ -134,4 +142,16 @@ def issue_token(session: OwnedSession, services: Services) -> IntentToken:
 
 @router.get("/public-key", response_model=PublicKey)
 def public_key(services: Services) -> PublicKey:
-    return PublicKey(public_key=services.intent_tokens.public_key_b64)
+    tokens = services.intent_tokens
+    return PublicKey(
+        kid=tokens.current_kid,
+        public_key=tokens.public_key_b64,
+        keys=tuple(
+            PublicKeyEntry(
+                kid=entry.kid,
+                algorithm=entry.algorithm,
+                public_key=entry.public_key_b64,
+            )
+            for entry in tokens.active_public_keys
+        ),
+    )

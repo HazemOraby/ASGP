@@ -36,6 +36,7 @@ class PipelineOptions:
     judge_timeout_seconds: float = 10.0
     require_intent_token: bool = False
     intent_signing_key: str = ""
+    intent_previous_signing_keys: str = ""
     intent_token_ttl_seconds: int = 3600
 
 
@@ -71,7 +72,9 @@ def build_container(
         if isinstance(judge, OllamaJudge):
             drafter = OllamaScopeDrafter(judge, fallback=drafter)
     tokens = IntentTokenService(
-        options.intent_signing_key, ttl_seconds=options.intent_token_ttl_seconds
+        options.intent_signing_key,
+        ttl_seconds=options.intent_token_ttl_seconds,
+        previous_signing_keys=options.intent_previous_signing_keys,
     )
     governance = GovernanceService(
         store,
