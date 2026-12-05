@@ -43,6 +43,12 @@ class Settings(BaseModel):
     rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
     rate_limit_backend: Literal["memory", "redis"] = "memory"
     rate_limit_redis_url: str = "redis://127.0.0.1:6379/0"
+    # Interactive API docs (/docs, /redoc, /openapi.json): off in production unless set (ASGP-62)
+    expose_docs: bool = False
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.environment != "production" or self.expose_docs
 
     @field_validator("api_prefix")
     @classmethod
@@ -105,6 +111,7 @@ class Settings(BaseModel):
             rate_limit_window_seconds=int(env("ASGP_RATE_LIMIT_WINDOW_SECONDS", "60")),
             rate_limit_backend=env("ASGP_RATE_LIMIT_BACKEND", "memory").lower(),
             rate_limit_redis_url=env("ASGP_RATE_LIMIT_REDIS_URL", "redis://127.0.0.1:6379/0"),
+            expose_docs=env("ASGP_EXPOSE_DOCS", "false").lower() in {"1", "true", "yes"},
         )
 
 

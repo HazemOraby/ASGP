@@ -20,6 +20,7 @@ from app.api.tools import router as tools_router
 from app.core.auth import API_KEY_HEADER, AuthConfig, AuthMode
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.core.production import insecure_settings, refusal_message
 from app.core.ratelimit import LimiterBackend, RateLimiter, RateLimitMiddleware, RedisRateLimiter
 from app.services.ai import AIProvider
 from app.services.container import PipelineOptions, build_container
@@ -69,11 +70,28 @@ def create_app(
         logging.getLogger(__name__).warning(
             "ASGP_API_KEYS is empty: every protected endpoint will return 401."
         )
+    if settings.environment != "test":
+        problems = insecure_settings(
+            api_keys=None
+            if auth.mode == "disabled"
+            else (settings.api_keys if api_keys is None else api_keys),
+            intent_signing_key=settings.intent_signing_key,
+            database_url=database_url or settings.database_url,
+            allowed_origins=settings.allowed_origins,
+        )
+        if problems and settings.environment == "production":
+            raise RuntimeError(refusal_message(problems))
+        for problem in problems:
+            logging.getLogger(__name__).warning("Insecure setting (development only): %s", problem)
+    docs = settings.docs_enabled
     application = FastAPI(
         title="ASGP API",
         version="0.1.0",
         description="Security governance gateway for integrated AI-agent tool calls.",
         lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
     )
     application.state.services = build_container(
         database_url or settings.database_url,
