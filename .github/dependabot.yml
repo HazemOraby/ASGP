@@ -29,14 +29,20 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
-  # Base images are pinned as tag@sha256:<index digest>; these bump the digest (and the tag
-  # within its line) so the pins don't go stale.
+  # Base images are pinned as tag@sha256:<index digest>; these bump the digest within the
+  # same tag line so the pins don't go stale. Moving to another runtime line (Python 3.13 ->
+  # 3.15, Node 22 -> 25, PostgreSQL 17 -> 19, nginx 1.29 -> 1.31) is a deliberate change:
+  # PostgreSQL's data directory does not open on a new major version, and the packages are
+  # tested on Python 3.11-3.13 only. Those are ignored here and done by hand.
   - package-ecosystem: docker
     directories: ["/", "/backend", "/frontend"]
     schedule:
       interval: weekly
       day: monday
       timezone: Africa/Cairo
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       docker:
         patterns: ["*"]
@@ -46,6 +52,9 @@ updates:
       interval: weekly
       day: monday
       timezone: Africa/Cairo
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       docker-compose:
         patterns: ["*"]
