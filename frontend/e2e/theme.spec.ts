@@ -12,7 +12,7 @@ for (const os of ['light', 'dark'] as const) {
       await page.setContent('<main class="app-shell"><div class="card">Panel</div><span class="nav-count">12</span><div class="system-state">Gateway connected</div><span class="decision allow">ALLOW</span><span class="decision block">BLOCK</span><span class="decision escalate">ESCALATE</span><pre>code</pre><div class="matrix-row"><span>Research</span></div></main>')
       await page.addStyleTag({ content: css })
       if (preference !== 'system') {
-        await page.evaluate(theme => { document.documentElement.dataset.theme = theme }, preference)
+        await page.evaluate('document.documentElement.dataset.theme = ' + JSON.stringify(preference))
       }
       const light = preference === 'light' || (preference === 'system' && os === 'light')
       await expect(page.locator('.card')).toHaveCSS('background-color', light ? 'rgb(255, 255, 255)' : 'rgb(17, 23, 34)')
