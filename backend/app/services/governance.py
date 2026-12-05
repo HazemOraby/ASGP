@@ -1,3 +1,4 @@
+import logging
 from dataclasses import replace
 
 from app.core.canonical import action_digest
@@ -21,6 +22,7 @@ from app.services.timing import PipelineTimer
 
 TERMINATION_REASON = "SESSION_TERMINATED_REPEATED_BLOCKS"
 PREAPPROVED_REASON = "USER_PREAPPROVED"
+logger = logging.getLogger(__name__)
 # With any of these findings a pre-approval is not used and the human is asked as usual.
 PREAPPROVAL_BLOCKING_FINDINGS = frozenset(
     {FindingKind.PROMPT_INJECTION, FindingKind.BEHAVIOR, FindingKind.PROVIDER_FAILURE}
@@ -355,6 +357,19 @@ class GovernanceService:
         total_latency_ms = timer.elapsed_ms
         if decision_created:
             self.store.update_decision_latency(action.action_id, total_latency_ms)
+        deciding_layer = str(assessment.decided_by)
+        safe_tool = action.tool_name.replace("\r", "").replace("\n", "")
+        logger.info(
+            "Action verified: tool=%s outcome=%s deciding_layer=%s",
+            safe_tool,
+            assessment.outcome.value,
+            deciding_layer,
+            extra={
+                "session_id": str(action.session_id),
+                "decision": assessment.outcome.value,
+                "deciding_layer": deciding_layer,
+            },
+        )
         return ActionVerification(
             action_id=action.action_id,
             outcome=assessment.outcome.value,
