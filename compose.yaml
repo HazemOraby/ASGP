@@ -20,6 +20,8 @@ services:
     environment:
       ASGP_DATABASE_URL: postgresql+psycopg://asgp:change-me@postgres:5432/asgp
       ASGP_ALLOWED_ORIGINS: http://localhost:4173,http://127.0.0.1:4173
+      # Explicit trusted TLS proxy addresses only; never use a wildcard.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
       # Development keys only. Replace for any shared environment (role:name:key).
       ASGP_API_KEYS: ${ASGP_API_KEYS:-admin:ops:dev-admin-key-change-me,user:reviewer:dev-user-key-change-me,agent:demo-agent:dev-agent-key-change-me}
       ASGP_ALIGNMENT_PROVIDER: ${ASGP_ALIGNMENT_PROVIDER:-lexical}

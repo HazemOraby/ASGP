@@ -233,6 +233,12 @@ jobs:
       - name: Serve the dashboard over trusted local HTTPS
         working-directory: frontend
         run: |
+          # The host preview reaches the backend through this Docker bridge gateway,
+          # not container loopback. Trust only that concrete proxy address.
+          network=$(docker inspect "$(docker compose ps -q backend)" --format '{{range $name, $cfg := .NetworkSettings.Networks}}{{$name}}{{end}}')
+          gateway=$(docker network inspect "$network" --format '{{(index .IPAM.Config 0).Gateway}}')
+          test -n "$gateway"
+          FORWARDED_ALLOW_IPS="$gateway,127.0.0.1" docker compose up --detach --no-deps --force-recreate --wait backend
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
