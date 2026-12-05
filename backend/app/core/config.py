@@ -11,6 +11,7 @@ JudgeName = Literal["none", "ollama"]
 class Settings(BaseModel):
     environment: Literal["development", "test", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    log_format: Literal["text", "json"] = "text"
     api_prefix: str = Field(default="/api/v1", pattern=r"^/[a-zA-Z0-9/_-]+$")
     database_url: str = "postgresql+psycopg://asgp:change-me@127.0.0.1:5432/asgp"
     allowed_origins: tuple[str, ...] = (
@@ -74,6 +75,7 @@ class Settings(BaseModel):
         return cls(
             environment=environment,
             log_level=env("ASGP_LOG_LEVEL", "INFO").upper(),
+            log_format=env("ASGP_LOG_FORMAT", "text").strip().lower(),
             api_prefix=env("ASGP_API_PREFIX", "/api/v1"),
             database_url=env(
                 "ASGP_DATABASE_URL",

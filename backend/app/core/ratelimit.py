@@ -51,7 +51,16 @@ class RateLimiter:
         self._clock = clock
         self._lock = threading.Lock()
         self._buckets: dict[tuple[str, str], deque[float]] = {}
+        self._rejections: dict[str, int] = {"verify": 0, "auth_fail": 0}
         self._operations = 0
+
+    def record_rejection(self, bucket: str) -> None:
+        with self._lock:
+            self._rejections[bucket] = self._rejections.get(bucket, 0) + 1
+
+    def rejection_counts(self) -> dict[str, int]:
+        with self._lock:
+            return dict(self._rejections)
 
     @property
     def tracked_subjects(self) -> int:
@@ -311,6 +320,7 @@ class RateLimitMiddleware:
         )
         presented = _extract_presented_key(scope.get("headers", []))
         if not auth_check.allowed and not self._has_valid_key(presented):
+            self.limiter.record_rejection("auth_fail")
             await self._send_429(send, "Too many failed authentication attempts", auth_check)
             return
 
@@ -325,6 +335,7 @@ class RateLimitMiddleware:
                 window_seconds=self.window_seconds,
             )
             if not verify_decision.allowed:
+                self.limiter.record_rejection("verify")
                 await self._send_429(send, "Rate limit exceeded", verify_decision)
                 return
 
