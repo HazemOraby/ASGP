@@ -7,6 +7,7 @@ from app.api.dependencies import get_container
 from app.core.auth import AdminOnly, HumanUser
 from app.services.container import ServiceContainer
 from app.services.judge import AutoOllamaJudge, Judge
+from app.services.notify import notifier_metric_lines
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
 Services = Annotated[ServiceContainer, Depends(get_container)]
@@ -18,6 +19,7 @@ def format_prometheus_metrics(
     snapshot: dict[str, Any],
     rate_limit_rejections: dict[str, int],
     judge: Judge | None = None,
+    webhook_lines: list[str] | None = None,
 ) -> str:
     lines: list[str] = [
         "# HELP asgp_decisions_total Total verification decisions by outcome.",
@@ -65,6 +67,7 @@ def format_prometheus_metrics(
         ]
     )
     lines.extend(judge_metric_lines(judge))
+    lines.extend(webhook_lines or [])
     return "\n".join(lines) + "\n"
 
 
@@ -110,7 +113,12 @@ async def prometheus_metrics(
     rejections = (
         limiter.rejection_counts() if limiter is not None else {"verify": 0, "auth_fail": 0}
     )
-    body = format_prometheus_metrics(snapshot, rejections, services.governance.judge)
+    body = format_prometheus_metrics(
+        snapshot,
+        rejections,
+        services.governance.judge,
+        notifier_metric_lines(services.notifier),
+    )
     return PlainTextResponse(content=body, media_type=PROMETHEUS_CONTENT_TYPE)
 
 

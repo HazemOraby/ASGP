@@ -11,6 +11,7 @@ from app.services.intent import RuleBasedScopeDrafter, ScopeDrafter
 from app.services.intent_service import IntentService
 from app.services.intent_tokens import IntentTokenService
 from app.services.judge import Judge, OllamaJudge, OllamaScopeDrafter, build_judge
+from app.services.notify import ApprovalNotifier
 from app.services.policy import PermissionPolicy
 from app.services.risk import RiskEngine
 from app.services.store import DatabaseStore
@@ -24,6 +25,7 @@ class ServiceContainer:
     intents: IntentService
     intent_tokens: IntentTokenService
     preapproval_ttl_seconds: int
+    notifier: ApprovalNotifier | None = None
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,9 @@ class PipelineOptions:
     intent_signing_key: str = ""
     intent_previous_signing_keys: str = ""
     intent_token_ttl_seconds: int = 3600
+    approval_webhook_url: str = ""
+    approval_webhook_secret: str = ""
+    approval_webhook_timeout_seconds: float = 3.0
 
 
 def build_container(
@@ -52,6 +57,7 @@ def build_container(
     options: PipelineOptions | None = None,
     judge: Judge | None = None,
     drafter: ScopeDrafter | None = None,
+    notifier: ApprovalNotifier | None = None,
 ) -> ServiceContainer:
     options = options or PipelineOptions()
     database = Database(database_url)
@@ -78,6 +84,12 @@ def build_container(
         ttl_seconds=options.intent_token_ttl_seconds,
         previous_signing_keys=options.intent_previous_signing_keys,
     )
+    if notifier is None and options.approval_webhook_url:
+        notifier = ApprovalNotifier(
+            options.approval_webhook_url,
+            options.approval_webhook_secret,
+            timeout_seconds=options.approval_webhook_timeout_seconds,
+        )
     governance = GovernanceService(
         store,
         PermissionPolicy(),
@@ -91,6 +103,7 @@ def build_container(
         intent_tokens=tokens,
         require_intent_token=options.require_intent_token,
         judge=judge,
+        notifier=notifier,
     )
     return ServiceContainer(
         database=database,
@@ -99,4 +112,5 @@ def build_container(
         intents=IntentService(store, drafter, tokens),
         intent_tokens=tokens,
         preapproval_ttl_seconds=preapproval_ttl_seconds,
+        notifier=notifier,
     )

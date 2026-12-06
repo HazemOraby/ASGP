@@ -29,13 +29,18 @@ from app.services.ai import AIProvider
 from app.services.container import PipelineOptions, build_container
 from app.services.intent import ScopeDrafter
 from app.services.judge import Judge
+from app.services.notify import ApprovalNotifier
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.log_level, log_format=settings.log_format)
     yield
+    services = getattr(application.state, "services", None)
+    notifier = getattr(services, "notifier", None)
+    if notifier is not None:
+        notifier.close()  # deliver queued approval events before the process ends
 
 
 def create_app(
@@ -51,6 +56,7 @@ def create_app(
     pipeline: PipelineOptions | None = None,
     judge: Judge | None = None,
     drafter: ScopeDrafter | None = None,
+    notifier: ApprovalNotifier | None = None,
     rate_limit_enabled: bool | None = None,
     rate_limit_verify_requests: int | None = None,
     rate_limit_auth_requests: int | None = None,
@@ -95,6 +101,8 @@ def create_app(
             intent_signing_key=settings.intent_signing_key,
             database_url=database_url or settings.database_url,
             allowed_origins=settings.allowed_origins,
+            approval_webhook_url=settings.approval_webhook_url,
+            approval_webhook_secret=settings.approval_webhook_secret,
         )
         if problems and settings.environment == "production":
             raise RuntimeError(refusal_message(problems))
@@ -135,9 +143,13 @@ def create_app(
             intent_signing_key=settings.intent_signing_key,
             intent_previous_signing_keys=settings.intent_previous_signing_keys,
             intent_token_ttl_seconds=settings.intent_token_ttl_seconds,
+            approval_webhook_url=settings.approval_webhook_url,
+            approval_webhook_secret=settings.approval_webhook_secret,
+            approval_webhook_timeout_seconds=settings.approval_webhook_timeout_seconds,
         ),
         judge=judge,
         drafter=drafter,
+        notifier=notifier,
     )
     application.state.auth = auth
     rl_enabled = settings.rate_limit_enabled if rate_limit_enabled is None else rate_limit_enabled
