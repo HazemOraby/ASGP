@@ -63,6 +63,9 @@ class AgentRecord(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     public_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    # Name of the agent API key that may sign with this identity (ASGP-76). NULL = registered
+    # before migration 0013: refused while authentication is on.
+    key_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     last_sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

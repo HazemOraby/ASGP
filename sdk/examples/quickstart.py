@@ -41,7 +41,11 @@ def demo_guard() -> Iterator[ToolGuard]:
             http.post(
                 "/api/v1/agents",
                 headers=admin_headers,
-                json={"name": "demo", "public_key": keys.public_key_base64},
+                json={
+                    "name": "demo",
+                    "public_key": keys.public_key_base64,
+                    "key_name": "demo",
+                },
             )
             .raise_for_status()
             .json()

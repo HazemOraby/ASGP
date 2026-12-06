@@ -104,7 +104,7 @@ class GovernanceService:
             return self._hard_block(action, session, "UNREGISTERED_TOOL", timer, actor)
 
         with timer.stage("cryptographic_verification"):
-            crypto_result = self.crypto.verify(action, session, tool)
+            crypto_result = self.crypto.verify(action, session, tool, actor)
         if not crypto_result.valid:
             return self._hard_block(action, session, crypto_result.code, timer, actor)
 

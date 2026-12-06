@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.api.dependencies import get_container
 from app.core.auth import AdminOnly, HumanUser
@@ -13,7 +13,16 @@ Services = Annotated[ServiceContainer, Depends(get_container)]
 
 
 @router.post("", response_model=AgentIdentity, status_code=201)
-async def create_agent(request: AgentCreate, services: Services, _: AdminOnly) -> AgentIdentity:
+async def create_agent(
+    request: AgentCreate, services: Services, _: AdminOnly, http: Request
+) -> AgentIdentity:
+    """Register an Ed25519 signing identity for one agent API key (``key_name``, ASGP-76)."""
+    auth = http.app.state.auth
+    if auth.mode != "disabled":
+        if request.key_name is None:
+            raise HTTPException(status_code=422, detail="key_name is required")
+        if not auth.is_agent(request.key_name):
+            raise HTTPException(status_code=422, detail="key_name must name a configured agent key")
     return services.store.create_agent(request)
 
 
