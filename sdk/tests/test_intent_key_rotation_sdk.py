@@ -122,3 +122,27 @@ def test_sdk_get_intent_public_key_parses_multiple_keys() -> None:
     assert res.key_for("k1") == pub1
     assert res.key_for("k2") == pub2
     assert res.key_for("missing") is None
+
+
+def test_sdk_legacy_token_with_a_mapping_tries_every_listed_key() -> None:
+    """ASGP-79: a token without a kid is not checked against an arbitrary first entry."""
+    priv_current = Ed25519PrivateKey.generate()
+    priv_previous = Ed25519PrivateKey.generate()
+    keys = {"k1": _pub_b64(priv_previous), "k2": _pub_b64(priv_current)}
+    session_id = uuid4()
+    guard = ToolGuard(
+        ASGPClient("http://localhost:8000"),
+        session_id=session_id,
+        intent_token=_make_token(priv_current, str(session_id), kid=None),
+    )
+    # The signing key is listed second; the first-entry lookup used to reject this token.
+    result = guard.check_intent(keys)
+    assert result.valid and result.signature_checked
+
+    forged = ToolGuard(
+        ASGPClient("http://localhost:8000"),
+        session_id=session_id,
+        intent_token=_make_token(Ed25519PrivateKey.generate(), str(session_id), kid=None),
+    )
+    assert forged.check_intent(keys).reason_code == "INTENT_TOKEN_INVALID_SIGNATURE"
+    assert forged.check_intent({}).reason_code == "INTENT_TOKEN_UNKNOWN_KEY"

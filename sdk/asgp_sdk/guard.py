@@ -352,32 +352,38 @@ class ToolGuard:
             from cryptography.exceptions import InvalidSignature
             from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-            key_b64: str | None
+            # Keys this token may be signed with. A token without a kid predates key rotation
+            # (ASGP-65): the backend checks it against its current key; with a plain mapping of
+            # kid -> key there is no "current", so every listed key is tried and only a valid
+            # signature passes.
+            candidates: list[str]
+            raw_kid = payload.get("kid")
+            kid = raw_kid if isinstance(raw_kid, str) and raw_kid else None
             if isinstance(public_key, IntentPublicKeyResult):
-                kid = payload.get("kid")
-                key_b64 = (
-                    public_key.public_key
-                    if not isinstance(kid, str) or not kid
-                    else public_key.key_for(kid)
-                )
-                if key_b64 is None:
+                found = public_key.key_for(kid) if kid else public_key.public_key
+                if found is None:
                     return IntentCheck(False, "INTENT_TOKEN_UNKNOWN_KEY", False, expires_at)
+                candidates = [found]
             elif isinstance(public_key, Mapping):
-                kid = payload.get("kid")
-                key_b64 = (
-                    next(iter(public_key.values()), None)
-                    if not isinstance(kid, str) or not kid
-                    else public_key.get(kid)
-                )
-                if not key_b64:
+                if kid:
+                    found = public_key.get(kid)
+                    candidates = [found] if found else []
+                else:
+                    candidates = [value for value in public_key.values() if value]
+                if not candidates:
                     return IntentCheck(False, "INTENT_TOKEN_UNKNOWN_KEY", False, expires_at)
             else:
-                key_b64 = public_key
+                candidates = [public_key]
 
-            try:
-                key = Ed25519PublicKey.from_public_bytes(base64.b64decode(key_b64))
-                key.verify(signature, b"v1." + body)
-            except (InvalidSignature, ValueError, binascii.Error):
+            def _signed_by(key_b64: str) -> bool:
+                try:
+                    key = Ed25519PublicKey.from_public_bytes(base64.b64decode(key_b64))
+                    key.verify(signature, b"v1." + body)
+                except (InvalidSignature, ValueError, binascii.Error):
+                    return False
+                return True
+
+            if not any(_signed_by(candidate) for candidate in candidates):
                 return IntentCheck(False, "INTENT_TOKEN_INVALID_SIGNATURE", False, expires_at)
             checked = True
         if payload.get("sid") != str(self.session_id):
