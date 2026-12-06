@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Activity, BarChart3, Bell, CheckCircle2, ChevronRight, FileKey2, Gauge, LayoutDashboard, Menu, RefreshCw, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, X, XCircle } from 'lucide-react'
 import { api, clearLegacyKeys } from './api'
-import type { Approval, AuditEvent, AuditVerification, EvaluationReport, Finding, PipelineMetrics, RiskChange, Session } from './types'
+import type { Approval, ApprovalAction, AuditEvent, AuditVerification, EvaluationReport, Finding, PipelineMetrics, RiskChange, Session } from './types'
 import { ApprovalPage } from './ApprovalPage'
 import { IntentDraftsPage } from './IntentDraftsPage'
 import { PoliciesPage } from './PoliciesPage'
@@ -36,6 +36,7 @@ function App(){
   useEffect(()=>{if(theme==='system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme=theme;localStorage.setItem('asgp.theme',theme)},[theme])
   const [view,setView]=useState<View>(()=>currentRoute().view),[data,setData]=useState<Snapshot>(empty),[loading,setLoading]=useState(true),[error,setError]=useState(''),[selectedSession,setSelectedSession]=useState<string>(()=>currentRoute().session),[selectedEvent,setSelectedEvent]=useState<AuditEvent|null>(null),[busy,setBusy]=useState(''),[menu,setMenu]=useState(false)
   const [evaluation,setEvaluation]=useState<EvaluationReport|null>(null)
+  const [details,setDetails]=useState<Record<string,ApprovalAction>>({})
   const onSignOut=useContext(SignOutContext)
   const load=useCallback(async(silent=false)=>{if(!silent)setLoading(true);try{const [sessions,approvals,metrics]=await Promise.all([api.sessions(),api.approvals(),api.metrics()]);const details=await Promise.all(sessions.map(async session=>{const [events,risk,findings,verification]=await Promise.all([api.audit(session.session_id),api.risk(session.session_id),api.findings(session.session_id),api.verifyAudit(session.session_id)]);return{session:session.session_id,events,risk,findings,verification}}));const snapshot:Snapshot={sessions,approvals,metrics,events:details.flatMap(x=>x.events).sort((a,b)=>+new Date(b.created_at)-+new Date(a.created_at)),risk:{},findings:{},verification:{}};details.forEach(x=>{snapshot.risk[x.session]=x.risk;snapshot.findings[x.session]=x.findings;snapshot.verification[x.session]=x.verification});setData(snapshot);setError('');setSelectedSession(current=>current||sessions[0]?.session_id||'')}catch(err){setError(err instanceof Error?err.message:'Dashboard could not reach the gateway')}finally{setLoading(false)}},[])
   // oxlint-disable-next-line react/set-state-in-effect -- initial fetch synchronizes external API state
@@ -49,8 +50,14 @@ function App(){
         const approvals=await api.approvals()
         if(cancelled)return
         const missing=[...new Set(approvals.filter(approval=>!data.events.some(event=>event.action_id===approval.action_id&&event.session_id===approval.session_id&&event.outcome==='ESCALATE')).map(approval=>approval.session_id))]
-        const audit=await Promise.all(missing.map(id=>api.audit(id)))
+        // A session of another user (the viewer is their backup approver, ASGP-85) has no
+        // readable audit: fetch only the escalated call behind each of its approvals.
+        const audit=await Promise.all(missing.map(id=>api.audit(id).catch(()=>[] as AuditEvent[])))
+        const seen=[...data.events,...audit.flat()]
+        const unseen=approvals.filter(approval=>!seen.some(event=>event.action_id===approval.action_id&&event.session_id===approval.session_id&&event.outcome==='ESCALATE'))
+        const actions=await Promise.all(unseen.map(approval=>api.approvalAction(approval.approval_id).catch(()=>null)))
         if(cancelled)return
+        setDetails(Object.fromEntries(actions.filter((item):item is ApprovalAction=>item!==null).map(item=>[item.approval_id,item])))
         setData(current=>({...current,approvals,events:missing.length?[...current.events.filter(event=>!missing.includes(event.session_id)),...audit.flat()].sort((a,b)=>+new Date(b.created_at)-+new Date(a.created_at)):current.events}))
       }catch(err){if(!cancelled)setError(err instanceof Error?err.message:'Approval queue could not be refreshed')}
     }
@@ -74,7 +81,7 @@ function App(){
       {!loading&&error&&<p role="alert">Showing the last available data. Refresh to retry.</p>}
       {view==='overview'&&<Overview data={data} active={active} pending={pending} blocked={blocked} auditValid={auditValid} loading={loading} offline={Boolean(error)} onEvent={chooseEvent} onNavigate={nav}/>}
       {view==='sessions'&&<Sessions data={data} selected={selectedSession} onSelect={chooseSession} onEvent={chooseEvent}/>}
-      {view==='approvals'&&<ApprovalPage approvals={data.approvals} events={data.events} busy={busy} onResolve={resolve}/>}
+      {view==='approvals'&&<ApprovalPage approvals={data.approvals} events={data.events} details={details} busy={busy} onResolve={resolve}/>}
       {view==='drafts'&&<IntentDraftsPage key={0} onConfirmed={()=>void load(true)}/>}
       {view==='policies'&&<PoliciesPage key={0}/>}
       {view==='research'&&<ResearchPage report={evaluation}/>}

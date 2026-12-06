@@ -12,6 +12,7 @@ from app.core.canonical import audit_entry_hash, intent_anchor_digest
 from app.db.models import (
     ActionRecord,
     AgentRecord,
+    ApprovalBackupRecord,
     ApprovalRecord,
     AuditHeadRecord,
     AuditRecord,
@@ -28,7 +29,12 @@ from app.db.models import (
 from app.db.session import Database
 from app.domain.actions import ActionRequest
 from app.domain.agents import AgentCreate, AgentIdentity, AgentStatus
-from app.domain.approvals import Approval, ApprovalResolution, ApprovalStatus
+from app.domain.approvals import (
+    Approval,
+    ApprovalBackup,
+    ApprovalResolution,
+    ApprovalStatus,
+)
 from app.domain.audit import AuditEvent, AuditVerification
 from app.domain.decisions import DecisionType
 from app.domain.intents import DraftStatus, IntentDraft, ScopeItem
@@ -728,14 +734,16 @@ class DatabaseStore:
         return (approval_id if created else None, created)
 
     def list_pending_approvals(self, owner: str) -> list[Approval]:
-        """Pending approvals of the sessions owned by ``owner``."""
+        """Pending approvals of the sessions owned by ``owner``, and of the users who named
+        ``owner`` as their backup approver (ASGP-85)."""
         with self.database.session() as db:
+            owners = {owner, *self._backed_up_owners(db, owner)}
             records = db.scalars(
                 select(ApprovalRecord)
                 .join(SessionRecord, SessionRecord.id == ApprovalRecord.session_id)
                 .where(
                     ApprovalRecord.status == ApprovalStatus.PENDING.value,
-                    SessionRecord.owner == owner,
+                    SessionRecord.owner.in_(owners),
                 )
             ).all()
             approvals = [self._refresh_approval(db, record) for record in records]
@@ -745,6 +753,99 @@ class DatabaseStore:
                 for record in approvals
                 if record.status == ApprovalStatus.PENDING.value
             ]
+
+    @staticmethod
+    def _backed_up_owners(db: Any, backup: str) -> list[str]:
+        return list(
+            db.scalars(
+                select(ApprovalBackupRecord.owner).where(
+                    ApprovalBackupRecord.backup == backup,
+                    ApprovalBackupRecord.revoked_at.is_(None),
+                )
+            ).all()
+        )
+
+    def is_backup_approver(self, owner: str, backup: str) -> bool:
+        """True while ``owner`` has named ``backup`` as their backup approver (ASGP-85)."""
+        with self.database.session() as db:
+            return owner in self._backed_up_owners(db, backup)
+
+    def get_approval_backup(self, owner: str) -> ApprovalBackup | None:
+        with self.database.session() as db:
+            record = db.scalar(
+                select(ApprovalBackupRecord).where(
+                    ApprovalBackupRecord.owner == owner,
+                    ApprovalBackupRecord.revoked_at.is_(None),
+                )
+            )
+            return self._to_backup(record) if record else None
+
+    def approval_backup_history(self, owner: str) -> list[ApprovalBackup]:
+        with self.database.session() as db:
+            records = db.scalars(
+                select(ApprovalBackupRecord)
+                .where(ApprovalBackupRecord.owner == owner)
+                .order_by(ApprovalBackupRecord.created_at, ApprovalBackupRecord.id)
+            ).all()
+            return [self._to_backup(record) for record in records]
+
+    def set_approval_backup(self, owner: str, backup: str) -> ApprovalBackup:
+        """Name ``backup``; an earlier backup is revoked, not deleted."""
+        now = datetime.now(UTC)
+        with self.database.session() as db:
+            for record in db.scalars(
+                select(ApprovalBackupRecord)
+                .where(
+                    ApprovalBackupRecord.owner == owner,
+                    ApprovalBackupRecord.revoked_at.is_(None),
+                )
+                .with_for_update()
+            ).all():
+                record.revoked_at = now
+            record = ApprovalBackupRecord(
+                id=str(uuid4()), owner=owner, backup=backup, created_at=now, revoked_at=None
+            )
+            db.add(record)
+            db.commit()
+            return self._to_backup(record)
+
+    def revoke_approval_backup(self, owner: str) -> ApprovalBackup:
+        now = datetime.now(UTC)
+        with self.database.session() as db:
+            records = db.scalars(
+                select(ApprovalBackupRecord)
+                .where(
+                    ApprovalBackupRecord.owner == owner,
+                    ApprovalBackupRecord.revoked_at.is_(None),
+                )
+                .with_for_update()
+            ).all()
+            if not records:
+                raise LookupError("No backup approver")
+            for record in records:
+                record.revoked_at = now
+            db.commit()
+            return self._to_backup(records[-1])
+
+    @staticmethod
+    def _to_backup(record: ApprovalBackupRecord) -> ApprovalBackup:
+        return ApprovalBackup(
+            owner=record.owner,
+            backup=record.backup,
+            created_at=record.created_at,
+            revoked_at=record.revoked_at,
+        )
+
+    def escalated_call(self, session_id: UUID, action_id: UUID) -> AuditRecord | None:
+        """The audit entry of an escalated call (its redacted arguments and reasons)."""
+        with self.database.session() as db:
+            return db.scalar(
+                select(AuditRecord).where(
+                    AuditRecord.session_id == str(session_id),
+                    AuditRecord.action_id == str(action_id),
+                    AuditRecord.outcome == DecisionType.ESCALATE.value,
+                )
+            )
 
     def update_decision_latency(self, action_id: UUID, total_latency_ms: float) -> None:
         with self.database.session() as db:

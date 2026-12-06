@@ -1,4 +1,4 @@
-import type { Approval, AuditEvent, AuditVerification, ConfirmedIntent, DraftScope, Finding, IntentDraft, PipelineMetrics, Policy, PolicyInput, RegisteredTool, RiskChange, Session } from './types'
+import type { Approval, ApprovalAction, AuditEvent, AuditVerification, ConfirmedIntent, DraftScope, Finding, IntentDraft, PipelineMetrics, Policy, PolicyInput, RegisteredTool, RiskChange, Session } from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '')
 // Remove legacy secrets without reading them or falling back to build-time keys.
@@ -39,6 +39,7 @@ export const api={
   verifyAudit:(id:string)=>request<AuditVerification>(`/audit/${id}/verify`,{method:'POST'}),
   risk:(id:string)=>request<RiskChange[]>(`/risk/${id}`),
   findings:(id:string)=>request<Finding[]>(`/findings/${id}`),
+  approvalAction:(id:string)=>request<ApprovalAction>(`/approvals/${encodeURIComponent(id)}/action`),
   resolveApproval:(id:string,resolution:'approved'|'rejected')=>request<Approval>(`/approvals/${id}/resolve`,{method:'POST',body:JSON.stringify({resolution})}),
   drafts: () => request<IntentDraft[]>('/intents/drafts'),
   confirmDraft: (id: string, edits: DraftScope) => request<ConfirmedIntent>(

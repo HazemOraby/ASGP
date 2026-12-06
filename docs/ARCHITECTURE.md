@@ -155,6 +155,11 @@ POST   /api/v1/actions/verify
 GET    /api/v1/actions/{action_id}
 GET    /api/v1/approvals
 POST   /api/v1/approvals/{approval_id}/resolve
+GET    /api/v1/approvals/backup            # ASGP-85: the caller's backup approver
+PUT    /api/v1/approvals/backup
+DELETE /api/v1/approvals/backup
+GET    /api/v1/approvals/backup/history
+GET    /api/v1/approvals/{approval_id}/action   # the escalated call, for the owner or backup
 GET    /api/v1/audit/{session_id}
 POST   /api/v1/audit/{session_id}/verify
 GET    /api/v1/metrics/evaluation

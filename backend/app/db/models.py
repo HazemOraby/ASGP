@@ -213,6 +213,18 @@ class ApprovalRecord(Base):
     reason_codes: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
 
 
+class ApprovalBackupRecord(Base):
+    """A backup approver a user named (ASGP-85). Active while ``revoked_at`` is NULL."""
+
+    __tablename__ = "approval_backups"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    backup: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class IntentDraftRecord(Base):
     __tablename__ = "intent_drafts"
 
