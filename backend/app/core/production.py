@@ -69,12 +69,25 @@ def _origin_problems(origins: tuple[str, ...]) -> list[str]:
     return problems
 
 
+def _webhook_problems(url: str, secret: str) -> list[str]:
+    if not url:
+        return []
+    problems = []
+    if urlsplit(url).scheme != "https":
+        problems.append("ASGP_APPROVAL_WEBHOOK_URL must be https.")
+    if len(secret) < 32:
+        problems.append("ASGP_APPROVAL_WEBHOOK_SECRET is shorter than 32 characters.")
+    return problems
+
+
 def insecure_settings(
     *,
     api_keys: str | None,
     intent_signing_key: str,
     database_url: str,
     allowed_origins: tuple[str, ...],
+    approval_webhook_url: str = "",
+    approval_webhook_secret: str = "",
 ) -> list[str]:
     """Every insecure default in the effective configuration, as readable messages.
 
@@ -88,6 +101,7 @@ def insecure_settings(
         )
     problems += _database_problems(database_url)
     problems += _origin_problems(allowed_origins)
+    problems += _webhook_problems(approval_webhook_url, approval_webhook_secret)
     return problems
 
 

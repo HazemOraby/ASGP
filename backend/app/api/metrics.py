@@ -6,6 +6,7 @@ from fastapi.responses import PlainTextResponse
 from app.api.dependencies import get_container
 from app.core.auth import AdminOnly, HumanUser
 from app.services.container import ServiceContainer
+from app.services.notify import notifier_metric_lines
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
 Services = Annotated[ServiceContainer, Depends(get_container)]
@@ -16,6 +17,7 @@ PROMETHEUS_CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 def format_prometheus_metrics(
     snapshot: dict[str, Any],
     rate_limit_rejections: dict[str, int],
+    webhook_lines: list[str] | None = None,
 ) -> str:
     lines: list[str] = [
         "# HELP asgp_decisions_total Total verification decisions by outcome.",
@@ -62,6 +64,7 @@ def format_prometheus_metrics(
             f"asgp_audit_check_failures_total {snapshot['audit_check_failures']}",
         ]
     )
+    lines.extend(webhook_lines or [])
     return "\n".join(lines) + "\n"
 
 
@@ -76,7 +79,7 @@ async def prometheus_metrics(
     rejections = (
         limiter.rejection_counts() if limiter is not None else {"verify": 0, "auth_fail": 0}
     )
-    body = format_prometheus_metrics(snapshot, rejections)
+    body = format_prometheus_metrics(snapshot, rejections, notifier_metric_lines(services.notifier))
     return PlainTextResponse(content=body, media_type=PROMETHEUS_CONTENT_TYPE)
 
 

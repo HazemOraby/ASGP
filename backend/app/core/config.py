@@ -50,6 +50,10 @@ class Settings(BaseModel):
     # HTTP hardening (ASGP-64)
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=100 * 1024 * 1024)
     request_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+    # Where to POST a signed event when an approval is waiting (ASGP-87); empty = off.
+    approval_webhook_url: str = ""
+    approval_webhook_secret: str = ""
+    approval_webhook_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
 
     @property
     def docs_enabled(self) -> bool:
@@ -66,6 +70,14 @@ class Settings(BaseModel):
             raise ValueError("ASGP_AUTH_MODE=disabled is not allowed in production")
         if self.environment == "production" and not self.require_intent_token:
             raise ValueError("ASGP_REQUIRE_INTENT_TOKEN=false is not allowed in production")
+        if self.approval_webhook_url:
+            from app.services.notify import webhook_url_problem
+
+            problem = webhook_url_problem(self.approval_webhook_url)
+            if problem:
+                raise ValueError(problem)
+            if not self.approval_webhook_secret:
+                raise ValueError("ASGP_APPROVAL_WEBHOOK_SECRET is required with a webhook URL")
         return self
 
     @classmethod
@@ -121,6 +133,11 @@ class Settings(BaseModel):
             expose_docs=env("ASGP_EXPOSE_DOCS", "false").lower() in {"1", "true", "yes"},
             max_request_body_bytes=int(env("ASGP_MAX_REQUEST_BODY_BYTES", "1048576")),
             request_timeout_seconds=float(env("ASGP_REQUEST_TIMEOUT_SECONDS", "30")),
+            approval_webhook_url=env("ASGP_APPROVAL_WEBHOOK_URL", "").strip(),
+            approval_webhook_secret=env("ASGP_APPROVAL_WEBHOOK_SECRET", ""),
+            approval_webhook_timeout_seconds=float(
+                env("ASGP_APPROVAL_WEBHOOK_TIMEOUT_SECONDS", "3")
+            ),
         )
 
 

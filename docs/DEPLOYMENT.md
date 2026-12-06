@@ -214,8 +214,9 @@ Both `GET /api/v1/metrics` and `GET /metrics` expose Prometheus text format (`te
 | `asgp_approvals_expired` | Gauge | — | Current number of expired approvals |
 | `asgp_rate_limit_rejections_total` | Counter | `bucket` (`verify`, `auth_fail`) | Total HTTP 429 rejections by limiter bucket |
 | `asgp_audit_check_failures_total` | Counter | — | Total failed audit hash-chain verification checks |
+| `asgp_approval_webhook_deliveries_total` | Counter | `result` (`sent`, `failed`, `dropped`) | Approval webhook events (ASGP-87) |
 
-`asgp_rate_limit_rejections_total` and `asgp_audit_check_failures_total` are counted in each backend process and start at zero when it restarts; with several workers, sum them across the scrape targets. The other metrics come from the database.
+`asgp_rate_limit_rejections_total`, `asgp_audit_check_failures_total` and `asgp_approval_webhook_deliveries_total` are counted in each backend process and start at zero when it restarts; with several workers, sum them across the scrape targets. The other metrics come from the database.
 
 ### Suggested alerts
 
@@ -224,7 +225,20 @@ Both `GET /api/v1/metrics` and `GET /metrics` expose Prometheus text format (`te
 - **Action rate-limit rejections (Warning):** `rate(asgp_rate_limit_rejections_total{bucket="verify"}[5m]) > 0` — an agent may be looping or hitting configured verify quotas.
 - **High block ratio (Warning):** `rate(asgp_decisions_total{outcome="block"}[10m]) / clamp_min(rate(asgp_decisions_total[10m]), 1) > 0.25` — indicates elevated policy violations or prompt-injection attempts.
 - **Approval backlog / expirations (Warning):** `asgp_approvals_pending > 20` or `increase(asgp_approvals_expired[15m]) > 5` — human approvers are not resolving escalations in time.
+- **Approval webhook failing (Warning):** `increase(asgp_approval_webhook_deliveries_total{result!="sent"}[15m]) > 0` — approvers are not being told that approvals wait.
 - **Pipeline p95 latency (Warning):** `histogram_quantile(0.95, sum(rate(asgp_pipeline_latency_seconds_bucket[5m])) by (le)) > 2.0` — check local embedding/Ollama judge health and DB latency.
+
+## Approval notifications (webhook)
+
+ASGP can tell an approver that an approval is waiting (ASGP-87). Set:
+
+- `ASGP_APPROVAL_WEBHOOK_URL`: where to POST the event (https; production mode refuses plain http).
+- `ASGP_APPROVAL_WEBHOOK_SECRET`: shared secret for the signature (required with a URL; at least 32 characters in production).
+- `ASGP_APPROVAL_WEBHOOK_TIMEOUT_SECONDS`: per-delivery timeout (default 3).
+
+Each new approval sends one `POST` with `X-ASGP-Event: approval.pending`, `X-ASGP-Timestamp` (Unix seconds) and `X-ASGP-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` with the secret. The receiver should recompute it with a constant-time comparison and reject old timestamps. The JSON body has `event`, `approval_id`, `session_id`, `owner` (the key name), `tool_name`, `reason_codes` and `expires_at`, and nothing else: no tool arguments, intent text or tool results. Route it to the owner (for example a chat message pointing at the dashboard); the owner still decides in the dashboard.
+
+Delivery runs on a background thread and never changes or delays a decision. It does not follow redirects and does not retry: a failure is logged and counted in `asgp_approval_webhook_deliveries_total`, and the approval still waits in the dashboard until it expires. Each backend process sends the events for the decisions it made.
 
 ## Verification
 

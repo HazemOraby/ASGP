@@ -1,5 +1,7 @@
 import logging
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import httpx
 
@@ -17,6 +19,7 @@ from app.services.crypto import RequestCryptoVerifier
 from app.services.injection import InjectionDetector
 from app.services.intent_tokens import RENEWABLE_TOKEN_CODES, IntentTokenService
 from app.services.judge import Judge, JudgeRequest
+from app.services.notify import ApprovalEvent, ApprovalNotifier
 from app.services.policy import PermissionPolicy
 from app.services.risk import DecisionLayer, RiskAssessment, RiskEngine
 from app.services.store import DatabaseStore
@@ -58,6 +61,7 @@ class GovernanceService:
         intent_tokens: IntentTokenService | None = None,
         require_intent_token: bool = False,
         judge: Judge | None = None,
+        notifier: ApprovalNotifier | None = None,
     ) -> None:
         self.store = store
         self.policy = policy
@@ -71,6 +75,7 @@ class GovernanceService:
         self.intent_tokens = intent_tokens
         self.require_intent_token = require_intent_token
         self.judge = judge
+        self.notifier = notifier
 
     def verify(self, action: ActionRequest, *, actor: str | None = None) -> ActionVerification:
         timer = PipelineTimer()
@@ -158,6 +163,29 @@ class GovernanceService:
             timer=timer,
             actor=actor,
         )
+
+    def _notify_approver(
+        self,
+        approval_id: UUID,
+        action: ActionRequest,
+        session: Session | None,
+        reason_codes: tuple[str, ...],
+    ) -> None:
+        """Queue the approval webhook (ASGP-87). It never changes or delays the decision."""
+        try:
+            assert self.notifier is not None
+            self.notifier.notify(
+                ApprovalEvent(
+                    approval_id=str(approval_id),
+                    session_id=str(action.session_id),
+                    owner=session.owner if session else None,
+                    tool_name=action.tool_name,
+                    reason_codes=reason_codes,
+                    expires_at=datetime.now(UTC) + timedelta(seconds=self.approval_ttl_seconds),
+                )
+            )
+        except Exception:
+            logger.warning("Approval webhook could not be queued; the approval still waits.")
 
     def _apply_preapproval(
         self,
@@ -364,6 +392,8 @@ class GovernanceService:
             intent_anchor_hash=session.intent_anchor_hash if session else None,
             actor=actor,
         )
+        if approval_id is not None and decision_created and self.notifier is not None:
+            self._notify_approver(approval_id, action, session, reason_codes)
         if terminate and decision_created and session is not None:
             self.store.revoke_session(session.session_id, reason=TERMINATION_REASON)
         total_latency_ms = timer.elapsed_ms
