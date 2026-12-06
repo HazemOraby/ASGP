@@ -56,6 +56,37 @@ describe('ApprovalPage', () => {
     expect(screen.getByRole('button', { name: /reject/i })).toBeDisabled()
   })
 
+  it('lets a backup approver review the escalated call of another user', () => {
+    const detail = {
+      approval_id: approval.approval_id,
+      action_id: approval.action_id,
+      session_id: approval.session_id,
+      owner: 'alice',
+      tool_name: 'send_email',
+      reason_codes: ['RISK_THRESHOLD_ESCALATE'],
+      safe_parameters: { to: 'reviewer@example.test', api_key: '[REDACTED]' },
+    }
+    render(
+      <ApprovalPage approvals={[approval]} events={[]} details={{ [approval.approval_id]: detail }}
+        busy="" onResolve={vi.fn()} />,
+    )
+    expect(screen.getByText(/backup approver for/)).toHaveTextContent('alice')
+    expect(screen.getByText(/"api_key": "\[REDACTED\]"/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /approve once/i })).toBeEnabled()
+  })
+
+  it('ignores details that belong to another action', () => {
+    const detail = {
+      approval_id: approval.approval_id, action_id: 'other-action', session_id: approval.session_id,
+      owner: 'alice', tool_name: 'send_email', reason_codes: [], safe_parameters: {},
+    }
+    render(
+      <ApprovalPage approvals={[approval]} events={[]} details={{ [approval.approval_id]: detail }}
+        busy="" onResolve={vi.fn()} />,
+    )
+    expect(screen.getByRole('button', { name: /approve once/i })).toBeDisabled()
+  })
+
   it('shows an empty queue', () => {
     render(<ApprovalPage approvals={[]} events={[]} busy="" onResolve={vi.fn()} />)
     expect(screen.getByText('Approval queue is clear')).toBeInTheDocument()

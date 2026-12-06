@@ -33,7 +33,7 @@ python -m demo.evaluate             # regenerate evaluation/latest/*
 
 - **Fail closed** everywhere: errors/timeouts/invalid output → BLOCK or ESCALATE, never ALLOW.
 - Hard rules beat scores; automation can only tighten; the LLM judge never approves high/critical actions alone and **never sees untrusted content**. A user relaxes a decision only through their own pre-approval of a tool the administrator marked pre-approvable (design v4, `docs/design/`); it never overrides a block.
-- Owner-only access: a session and its approvals, audit, risk and findings answer 404 to every key but the owner's, admin keys included. Verify and consume accept agent keys only.
+- Owner-only access: a session and its approvals, audit, risk and findings answer 404 to every key but the owner's, admin keys included. The one exception is the owner's own choice: the user key they name as backup approver sees and resolves their approvals only (ASGP-85). Verify and consume accept agent keys only.
 - Adapters never edit tool arguments.
 - Local models only — never add external AI API calls.
 - **Never fabricate results.** Numbers only from real runs; report the false-positive rate next to accuracy.

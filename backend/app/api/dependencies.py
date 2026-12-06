@@ -53,5 +53,31 @@ def owned_approval(approval_id: UUID, principal: HumanUser, container: Services)
     return approval
 
 
+def may_resolve(session: Session | None, principal: Principal, container: ServiceContainer) -> bool:
+    """The session owner, or the user key the owner named as backup approver (ASGP-85).
+
+    Only approvals use this: the session itself, its audit, risk and findings stay owner-only.
+    """
+    if is_owner(session, principal):
+        return True
+    return (
+        session is not None
+        and session.owner is not None
+        and principal.role is Role.USER
+        and container.store.is_backup_approver(session.owner, principal.name)
+    )
+
+
+def approval_for_approver(approval_id: UUID, principal: HumanUser, container: Services) -> Approval:
+    """The approval, for its session's owner or their backup approver. Others get 404."""
+    approval = container.store.get_approval(approval_id)
+    if approval is None or not may_resolve(
+        container.store.get_session(approval.session_id), principal, container
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Approval not found")
+    return approval
+
+
 OwnedSession = Annotated[Session, Depends(owned_session)]
+ApproverApproval = Annotated[Approval, Depends(approval_for_approver)]
 OwnedApproval = Annotated[Approval, Depends(owned_approval)]
