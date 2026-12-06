@@ -6,6 +6,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from sqlalchemy.exc import IntegrityError
 
+from app.core.auth import DEV_PRINCIPAL
 from app.core.canonical import signed_action_payload
 from app.domain.actions import ActionRequest
 from app.domain.agents import AgentStatus
@@ -32,7 +33,13 @@ class RequestCryptoVerifier:
         self.clock_skew = timedelta(seconds=clock_skew_seconds)
         self.max_lifetime = timedelta(seconds=max_lifetime_seconds)
 
-    def verify(self, action: ActionRequest, session: Session, tool: ToolDefinition) -> CryptoResult:
+    def verify(
+        self,
+        action: ActionRequest,
+        session: Session,
+        tool: ToolDefinition,
+        actor: str | None = None,
+    ) -> CryptoResult:
         envelope_values = (
             action.agent_id,
             action.intent_anchor_hash,
@@ -76,6 +83,17 @@ class RequestCryptoVerifier:
             )
         except (InvalidSignature, ValueError):
             return CryptoResult(False, "INVALID_SIGNATURE")
+
+        # The signing identity belongs to one agent API key (ASGP-76): another key holding the
+        # private key, or a session bound to another agent, cannot use it.
+        authenticated = actor is not None and actor != DEV_PRINCIPAL.name
+        if agent.key_name is None:
+            if authenticated:
+                return CryptoResult(False, "SIGNER_NOT_BOUND")
+        elif (authenticated and actor != agent.key_name) or (
+            session.agent is not None and session.agent != agent.key_name
+        ):
+            return CryptoResult(False, "SIGNER_AGENT_MISMATCH")
 
         try:
             self.store.claim_signed_request(

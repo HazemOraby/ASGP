@@ -59,7 +59,7 @@ SDK generates Ed25519 key pair
 ## API additions
 
 ```text
-POST /api/v1/agents
+POST /api/v1/agents          # {name, public_key, key_name}: key_name = the agent API key that signs with it (ASGP-76)
 GET  /api/v1/agents/{agent_id}
 POST /api/v1/agents/{agent_id}/revoke
 ```
