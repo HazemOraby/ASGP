@@ -16,7 +16,7 @@ from app.services.behavior import BehavioralAnalyzer
 from app.services.crypto import RequestCryptoVerifier
 from app.services.injection import InjectionDetector
 from app.services.intent_tokens import RENEWABLE_TOKEN_CODES, IntentTokenService
-from app.services.judge import Judge, JudgeRequest
+from app.services.judge import Judge, JudgeRequest, judge_available
 from app.services.policy import PermissionPolicy
 from app.services.risk import DecisionLayer, RiskAssessment, RiskEngine
 from app.services.store import DatabaseStore
@@ -143,7 +143,7 @@ class GovernanceService:
         if preapproval is not assessment:
             assessment = preapproval
             reason_codes = (assessment.reason_code,)
-        if assessment.outcome is DecisionType.ESCALATE and self.judge is not None:
+        if assessment.outcome is DecisionType.ESCALATE and judge_available(self.judge):
             assessment, reason_codes, judge_finding = self._consult_judge(
                 session, action, tool, assessment, timer, findings
             )

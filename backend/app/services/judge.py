@@ -16,6 +16,9 @@ Safety properties enforced here and in ``GovernanceService``:
 
 import json
 import logging
+import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -183,12 +186,98 @@ def _probe_ollama(
     return True, present
 
 
+JudgeState = Literal["on", "model_missing", "off"]
+
+
+def judge_available(judge: "Judge | None") -> bool:
+    """Whether governance should consult ``judge`` now (a judge without ``available`` always is)."""
+    if judge is None:
+        return False
+    check = getattr(judge, "available", None)
+    if check is None:
+        return True
+    try:
+        return bool(check())
+    except Exception:  # an unknown state never lets a call through; the call stays escalated
+        logger.warning("Judge availability check failed; running without the judge for now.")
+        return False
+
+
+class AutoOllamaJudge(OllamaJudge):
+    """``ASGP_JUDGE=auto``: an Ollama judge that follows Ollama coming and going (ASGP-78).
+
+    Ollama is probed at start-up and again, at most every ``recheck_seconds``, when the judge
+    is about to be consulted. While Ollama is not reachable the judge is off and gray-zone calls
+    stay escalated to a human, exactly as with ``ASGP_JUDGE=none``. When Ollama answers but the
+    model is missing the judge stays on, and its failing calls escalate (``JUDGE_UNAVAILABLE``).
+    Every change of state is logged. The probe never allows anything by itself.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        model: str,
+        *,
+        timeout_seconds: float = 10.0,
+        recheck_seconds: float = 60.0,
+        transport: httpx.BaseTransport | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        super().__init__(base_url, model, timeout_seconds=timeout_seconds, transport=transport)
+        self.recheck_seconds = recheck_seconds
+        self._transport = transport
+        self._clock = clock
+        self._lock = threading.Lock()
+        self.state: JudgeState = "off"
+        self.state_changes = 0
+        self._checked_at = 0.0
+        self._probe(initial=True)
+
+    def _probe(self, *, initial: bool = False) -> None:
+        reachable, model_ready = _probe_ollama(self.base_url, self.model, transport=self._transport)
+        state: JudgeState = "off" if not reachable else ("on" if model_ready else "model_missing")
+        self._checked_at = self._clock()
+        if not initial and state == self.state:
+            return
+        if not initial:
+            self.state_changes += 1
+        previous, self.state = self.state, state
+        if state == "off":
+            logger.info(
+                "ASGP_JUDGE=auto: Ollama at %s is not reachable; running without an LLM judge%s.",
+                self.base_url,
+                "" if initial else f" (was {previous})",
+            )
+        elif state == "model_missing":
+            logger.warning(
+                "ASGP_JUDGE=auto: Ollama is reachable at %s, but model '%s' is not available "
+                "(model pull may have failed). Enabling judge in fail-closed mode "
+                "(gray-zone calls will ESCALATE).",
+                self.base_url,
+                self.model,
+            )
+        else:
+            logger.info("ASGP_JUDGE=auto: Ollama judge enabled with model '%s'.", self.model)
+
+    def available(self) -> bool:
+        if self._clock() - self._checked_at >= self.recheck_seconds:
+            # One request probes; the others use the state they find.
+            if self._lock.acquire(blocking=False):
+                try:
+                    if self._clock() - self._checked_at >= self.recheck_seconds:
+                        self._probe()
+                finally:
+                    self._lock.release()
+        return self.state != "off"
+
+
 def build_judge(
     name: str,
     *,
     base_url: str,
     model: str,
     timeout_seconds: float,
+    recheck_seconds: float = 60.0,
     transport: httpx.BaseTransport | None = None,
 ) -> Judge | None:
     if name == "none":
@@ -196,24 +285,13 @@ def build_judge(
     if name == "ollama":
         return OllamaJudge(base_url, model, timeout_seconds=timeout_seconds, transport=transport)
     if name == "auto":
-        reachable, model_ready = _probe_ollama(base_url, model, transport=transport)
-        if not reachable:
-            logger.info(
-                "ASGP_JUDGE=auto: Ollama at %s is not reachable; running without an LLM judge.",
-                base_url,
-            )
-            return None
-        if not model_ready:
-            logger.warning(
-                "ASGP_JUDGE=auto: Ollama is reachable at %s, but model '%s' is not available "
-                "(model pull may have failed). Enabling judge in fail-closed mode "
-                "(gray-zone calls will ESCALATE).",
-                base_url,
-                model,
-            )
-        else:
-            logger.info("ASGP_JUDGE=auto: Ollama judge enabled with model '%s'.", model)
-        return OllamaJudge(base_url, model, timeout_seconds=timeout_seconds, transport=transport)
+        return AutoOllamaJudge(
+            base_url,
+            model,
+            timeout_seconds=timeout_seconds,
+            recheck_seconds=recheck_seconds,
+            transport=transport,
+        )
     raise ValueError(f"Unknown judge: {name}")
 
 

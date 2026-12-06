@@ -6,6 +6,7 @@ from fastapi.responses import PlainTextResponse
 from app.api.dependencies import get_container
 from app.core.auth import AdminOnly, HumanUser
 from app.services.container import ServiceContainer
+from app.services.judge import AutoOllamaJudge, Judge
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
 Services = Annotated[ServiceContainer, Depends(get_container)]
@@ -16,6 +17,7 @@ PROMETHEUS_CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 def format_prometheus_metrics(
     snapshot: dict[str, Any],
     rate_limit_rejections: dict[str, int],
+    judge: Judge | None = None,
 ) -> str:
     lines: list[str] = [
         "# HELP asgp_decisions_total Total verification decisions by outcome.",
@@ -62,7 +64,39 @@ def format_prometheus_metrics(
             f"asgp_audit_check_failures_total {snapshot['audit_check_failures']}",
         ]
     )
+    lines.extend(judge_metric_lines(judge))
     return "\n".join(lines) + "\n"
+
+
+JUDGE_STATES = ("none", "on", "model_missing", "off")
+
+
+def judge_metric_lines(judge: Judge | None) -> list[str]:
+    """The judge's current state, as last seen; reading /metrics never probes Ollama (ASGP-78)."""
+    if judge is None:
+        current, changes = "none", 0
+    elif isinstance(judge, AutoOllamaJudge):
+        current, changes = judge.state, judge.state_changes
+    else:
+        current, changes = "on", 0
+    lines = [
+        "# HELP asgp_judge_state Local LLM judge state (1 for the current state): none = not "
+        "configured, on, model_missing = Ollama answers without the model, off = unreachable.",
+        "# TYPE asgp_judge_state gauge",
+    ]
+    lines.extend(
+        f'asgp_judge_state{{state="{state}"}} {1 if state == current else 0}'
+        for state in JUDGE_STATES
+    )
+    lines.extend(
+        [
+            "# HELP asgp_judge_state_changes_total Judge state changes seen since start-up "
+            "(ASGP_JUDGE=auto).",
+            "# TYPE asgp_judge_state_changes_total counter",
+            f"asgp_judge_state_changes_total {changes}",
+        ]
+    )
+    return lines
 
 
 @router.get("", response_class=PlainTextResponse)
@@ -76,7 +110,7 @@ async def prometheus_metrics(
     rejections = (
         limiter.rejection_counts() if limiter is not None else {"verify": 0, "auth_fail": 0}
     )
-    body = format_prometheus_metrics(snapshot, rejections)
+    body = format_prometheus_metrics(snapshot, rejections, services.governance.judge)
     return PlainTextResponse(content=body, media_type=PROMETHEUS_CONTENT_TYPE)
 
 

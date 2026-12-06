@@ -32,6 +32,7 @@ class Settings(BaseModel):
     ollama_url: str = "http://127.0.0.1:11434"
     judge_model: str = "qwen2.5:3b"
     judge_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
+    judge_recheck_seconds: float = Field(default=60.0, ge=5, le=3600)
     require_intent_token: bool = False
     intent_signing_key: str = ""
     intent_previous_signing_keys: str = ""
@@ -103,6 +104,7 @@ class Settings(BaseModel):
             ollama_url=env("ASGP_OLLAMA_URL", "http://127.0.0.1:11434"),
             judge_model=env("ASGP_JUDGE_MODEL", "qwen2.5:3b"),
             judge_timeout_seconds=float(env("ASGP_JUDGE_TIMEOUT_SECONDS", "10")),
+            judge_recheck_seconds=float(env("ASGP_JUDGE_RECHECK_SECONDS", "60")),
             # Every call carries a human-confirmed intent token in production (on by default).
             require_intent_token=env(
                 "ASGP_REQUIRE_INTENT_TOKEN", "true" if environment == "production" else "false"
