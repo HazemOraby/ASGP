@@ -16,6 +16,9 @@ class AgentCreate(BaseModel):
 
     name: str = Field(min_length=2, max_length=120)
     public_key: str
+    # The agent API key (by name) that may sign with this key (ASGP-76). Required while
+    # authentication is on; a request signed with it by any other key is blocked.
+    key_name: str | None = Field(default=None, min_length=1, max_length=120)
 
     @field_validator("public_key")
     @classmethod

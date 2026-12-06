@@ -138,6 +138,7 @@ def create_app(
             ollama_url=settings.ollama_url,
             judge_model=settings.judge_model,
             judge_timeout_seconds=settings.judge_timeout_seconds,
+            judge_recheck_seconds=settings.judge_recheck_seconds,
             require_intent_token=settings.require_intent_token,
             intent_signing_key=settings.intent_signing_key,
             intent_previous_signing_keys=settings.intent_previous_signing_keys,

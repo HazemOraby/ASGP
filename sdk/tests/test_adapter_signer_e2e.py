@@ -83,7 +83,11 @@ def setup_signed_flow(http: TestClient) -> SignedFlow:
     keys = Ed25519KeyPair.generate()
     agent_res = http.post(
         "/api/v1/agents",
-        json={"name": "signed-sdk-agent", "public_key": keys.public_key_base64},
+        json={
+            "name": "signed-sdk-agent",
+            "public_key": keys.public_key_base64,
+            "key_name": "test-agent",
+        },
         headers=h(ADMIN),
     )
     agent_res.raise_for_status()

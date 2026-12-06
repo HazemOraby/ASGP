@@ -28,6 +28,7 @@ docker compose --profile judge up --build
 - `backend` waits for `ollama-pull` to finish and automatically enables the Ollama judge (`ASGP_JUDGE=auto`).
 - Without `--profile judge`, neither `ollama` nor `ollama-pull` starts and ASGP runs without an LLM judge.
 - If the pull fails (for example offline or an unknown model tag), `ollama-pull` and `backend` log the failure reason and the backend stays fail-closed: gray-zone calls return `ESCALATE` with `JUDGE_UNAVAILABLE`, never `ALLOW`.
+- With `ASGP_JUDGE=auto` the backend checks Ollama again, at most every `ASGP_JUDGE_RECHECK_SECONDS` (default 60, between 5 and 3600), when a gray-zone call is about to consult the judge (ASGP-78). If Ollama starts after the backend, the judge comes on; if Ollama stops, the judge goes off and gray-zone calls wait for a human, as without a judge. Each change is logged, and `/metrics` shows the current state (`asgp_judge_state`) and the number of changes (`asgp_judge_state_changes_total`). Reading `/metrics` does not contact Ollama.
 
 To choose a different Ollama model, set `ASGP_JUDGE_MODEL` before running `docker compose --profile judge up`.
 

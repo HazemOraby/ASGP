@@ -36,6 +36,7 @@ class PipelineOptions:
     ollama_url: str = "http://127.0.0.1:11434"
     judge_model: str = "qwen2.5:3b"
     judge_timeout_seconds: float = 10.0
+    judge_recheck_seconds: float = 60.0
     require_intent_token: bool = False
     intent_signing_key: str = ""
     intent_previous_signing_keys: str = ""
@@ -72,6 +73,7 @@ def build_container(
             base_url=options.ollama_url,
             model=options.judge_model,
             timeout_seconds=options.judge_timeout_seconds,
+            recheck_seconds=options.judge_recheck_seconds,
         )
     if drafter is None:
         drafter = RuleBasedScopeDrafter()

@@ -34,7 +34,7 @@ Hook exceptions are logged without changing the verdict.
 
 | Name | Purpose |
 | --- | --- |
-| `Ed25519KeyPair` | Generate a key pair with `generate()`; register `public_key_base64` with ASGP, and build a signer with `signer(agent_id)`. Keep the private key on the agent. |
+| `Ed25519KeyPair` | Generate a key pair with `generate()`; register `public_key_base64` with ASGP (`POST /api/v1/agents`, with the agent API key's name as `key_name`), and build a signer with `signer(agent_id)`. Keep the private key on the agent. |
 | `ActionSigner` | Signs an action request against a specific confirmed intent anchor. Pass it to the client with `intent_anchor_hash` for tools that require request signatures. |
 | `IntentTokenFile` | Callable that reads the current intent token from a file on each check. |
 | `IntentTokenProvider` | Type alias for a callable returning the current intent token or `None`. |
