@@ -7,7 +7,7 @@ import httpx
 import pytest
 from app.core.config import Settings
 from app.main import create_app
-from app.services.judge import OllamaJudge, build_judge
+from app.services.judge import AutoOllamaJudge, OllamaJudge, build_judge, judge_available
 from fastapi.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +29,7 @@ def test_settings_default_judge_is_none_and_accepts_auto(monkeypatch: pytest.Mon
     assert Settings.from_environment().judge == "auto"
 
 
-def test_build_judge_auto_returns_none_when_ollama_unreachable(
+def test_build_judge_auto_starts_off_when_ollama_unreachable(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     def unreachable(_request: httpx.Request) -> httpx.Response:
@@ -44,7 +44,10 @@ def test_build_judge_auto_returns_none_when_ollama_unreachable(
             transport=httpx.MockTransport(unreachable),
         )
 
-    assert judge is None
+    # ASGP-78: the auto judge is kept so it can come on later, but it is off and not consulted.
+    assert isinstance(judge, AutoOllamaJudge)
+    assert judge.state == "off"
+    assert not judge_available(judge)
     assert any("not reachable" in record.message for record in caplog.records)
 
 
