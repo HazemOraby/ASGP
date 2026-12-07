@@ -376,6 +376,8 @@ def test_operational_metric_counters_are_shared_and_survive_restart(tmp_path: Pa
         counter_store=first_store,
     )
     notifier._count("sent")
+    first_store.flush_metric_counters()
+    second_store.flush_metric_counters()
 
     assert first_worker.rejection_counts() == {"verify": 42, "auth_fail": 1}
     assert second_worker.rejection_counts() == {"verify": 42, "auth_fail": 1}
@@ -398,6 +400,9 @@ def test_operational_metric_counters_are_shared_and_survive_restart(tmp_path: Pa
 
     notifier.close()
     restarted_notifier.close()
+    first_store.close()
+    second_store.close()
+    restarted_store.close()
     first_database.engine.dispose()
 
 
@@ -419,9 +424,9 @@ def test_redis_operational_counters_are_shared_between_app_instances(
         def __init__(self, state: SharedRedisState) -> None:
             self.state = state
 
-        def incr(self, key: str) -> int:
+        def incrby(self, key: str, amount: int) -> int:
             with self.state.lock:
-                self.state.values[key] = self.state.values.get(key, 0) + 1
+                self.state.values[key] = self.state.values.get(key, 0) + amount
                 return self.state.values[key]
 
         def mget(self, keys: list[str]) -> list[int | None]:
@@ -453,6 +458,8 @@ def test_redis_operational_counters_are_shared_between_app_instances(
     first_app.state.rate_limiter.record_rejection("verify")
     second_app.state.rate_limiter.record_rejection("verify")
     second_app.state.services.store.record_audit_check_failure()
+    first_app.state.services.store.flush_metric_counters()
+    second_app.state.services.store.flush_metric_counters()
 
     assert first_app.state.rate_limiter.rejection_counts() == {"verify": 2, "auth_fail": 0}
     assert second_app.state.rate_limiter.rejection_counts() == {"verify": 2, "auth_fail": 0}
@@ -467,6 +474,9 @@ def test_redis_operational_counters_are_shared_between_app_instances(
     )
     assert restarted_app.state.rate_limiter.rejection_counts() == {"verify": 2, "auth_fail": 0}
     assert restarted_app.state.services.store.audit_check_failures() == 1
+
+    for app in (first_app, second_app, restarted_app):
+        app.state.services.store.close()
 
 
 def test_actual_redis_counters_are_shared_between_app_instances(
@@ -506,9 +516,14 @@ def test_actual_redis_counters_are_shared_between_app_instances(
     apps[0].state.rate_limiter.record_rejection("verify")
     apps[1].state.rate_limiter.record_rejection("verify")
     apps[1].state.services.store.record_audit_check_failure()
+    for app in apps:
+        app.state.services.store.flush_metric_counters()
 
     for app in apps:
         assert app.state.rate_limiter.rejection_counts()["verify"] == (
             initial_rejections["verify"] + 2
         )
         assert app.state.services.store.audit_check_failures() == initial_audit_failures + 1
+
+    for app in apps:
+        app.state.services.store.close()

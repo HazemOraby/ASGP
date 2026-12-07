@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import and_, delete, func, or_, select
 
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
+from app.core.metric_counters import MetricCounterStore
 from app.db.models import (
     ActionRecord,
     AgentRecord,
@@ -18,7 +19,6 @@ from app.db.models import (
     DecisionRecord,
     IntentAnchorRecord,
     IntentDraftRecord,
-    MetricCounterRecord,
     NonceRecord,
     PolicyRecord,
     RiskChangeRecord,
@@ -50,7 +50,7 @@ from app.domain.tools import (
 )
 from app.services.behavior import Activity
 from app.services.intent_tokens import RENEWABLE_TOKEN_CODES
-from app.services.metric_counters import SHARED_METRIC_COUNTERS, MetricCounterStore
+from app.services.metric_counters import BufferedMetricCounterStore, DatabaseMetricCounterStore
 from app.services.risk import RiskAssessment
 
 
@@ -84,44 +84,29 @@ LATENCY_BUCKETS_SECONDS = (
 
 class DatabaseStore:
     def __init__(
-        self, database: Database, *, shared_metric_counter_store: MetricCounterStore | None = None
+        self,
+        database: Database,
+        *,
+        shared_metric_counter_store: MetricCounterStore | None = None,
+        metric_counter_flush_interval_seconds: float = 5.0,
     ) -> None:
         self.database = database
-        self.shared_metric_counter_store = shared_metric_counter_store
-
-    def increment_metric_counter(self, name: str) -> None:
-        """Atomically increment a durable counter shared by every API worker."""
-        if name in SHARED_METRIC_COUNTERS and self.shared_metric_counter_store is not None:
-            self.shared_metric_counter_store.increment_metric_counter(name)
-            return
-        dialect = self.database.engine.dialect.name
-        if dialect == "sqlite":
-            from sqlalchemy.dialects.sqlite import insert
-        elif dialect == "postgresql":
-            from sqlalchemy.dialects.postgresql import insert
-        else:
-            raise RuntimeError(f"Persistent metrics are unsupported for {dialect!r}")
-
-        statement = insert(MetricCounterRecord).values(name=name, value=1)
-        statement = statement.on_conflict_do_update(
-            index_elements=[MetricCounterRecord.name],
-            set_={"value": MetricCounterRecord.value + 1},
+        self.metric_counter_store = BufferedMetricCounterStore(
+            DatabaseMetricCounterStore(database, shared_store=shared_metric_counter_store),
+            flush_interval_seconds=metric_counter_flush_interval_seconds,
         )
-        with self.database.session() as db:
-            db.execute(statement)
-            db.commit()
+
+    def increment_metric_counter(self, name: str, amount: int = 1) -> None:
+        self.metric_counter_store.increment_metric_counter(name, amount)
 
     def metric_counter_values(self, prefix: str) -> dict[str, int]:
-        with self.database.session() as db:
-            rows = db.execute(
-                select(MetricCounterRecord.name, MetricCounterRecord.value).where(
-                    MetricCounterRecord.name.startswith(prefix)
-                )
-            ).all()
-        values = {str(name): int(value) for name, value in rows}
-        if self.shared_metric_counter_store is not None:
-            values.update(self.shared_metric_counter_store.metric_counter_values(prefix))
-        return values
+        return self.metric_counter_store.metric_counter_values(prefix)
+
+    def flush_metric_counters(self) -> bool:
+        return self.metric_counter_store.flush()
+
+    def close(self) -> bool:
+        return self.metric_counter_store.close()
 
     def record_audit_check_failure(self) -> None:
         self.increment_metric_counter("audit_check_failures")

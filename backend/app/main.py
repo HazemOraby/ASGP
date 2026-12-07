@@ -2,6 +2,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import anyio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -40,8 +41,13 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     yield
     services = getattr(application.state, "services", None)
     notifier = getattr(services, "notifier", None)
-    if notifier is not None:
-        notifier.close()  # deliver queued approval events before the process ends
+    try:
+        if notifier is not None:
+            notifier.close()  # finish queued events before flushing their counters
+    finally:
+        store = getattr(services, "store", None)
+        if store is not None:
+            await anyio.to_thread.run_sync(store.close)
 
 
 def create_app(

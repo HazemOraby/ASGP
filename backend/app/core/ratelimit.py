@@ -14,6 +14,8 @@ from typing import Any, Protocol
 
 import anyio
 
+from app.core.metric_counters import MetricCounterStore
+
 # Idle subjects are dropped every this many limiter operations, bounding memory.
 _SWEEP_INTERVAL = 1024
 
@@ -42,11 +44,6 @@ class LimiterBackend(Protocol):
     def rejection_counts(self) -> dict[str, int]: ...
 
 
-class MetricCounterStore(Protocol):
-    def increment_metric_counter(self, name: str) -> None: ...
-    def metric_counter_values(self, prefix: str) -> dict[str, int]: ...
-
-
 class _RejectionCounter:
     """Count 429s locally and, when configured, in shared durable storage."""
 
@@ -54,6 +51,7 @@ class _RejectionCounter:
         self._rejections_lock = threading.Lock()
         self._rejections: dict[str, int] = {"verify": 0, "auth_fail": 0}
         self._counter_store = counter_store
+        self._counter_store_failure_logged = False
 
     def record_rejection(self, bucket: str) -> None:
         with self._rejections_lock:
@@ -61,10 +59,10 @@ class _RejectionCounter:
         if self._counter_store is not None:
             try:
                 self._counter_store.increment_metric_counter(f"rate_limit_rejections:{bucket}")
-            except Exception:
-                logging.getLogger(__name__).exception(
-                    "Could not persist rate-limit rejection metric"
-                )
+            except Exception as error:
+                self._log_counter_store_failure("enqueue", error)
+            else:
+                self._clear_counter_store_failure()
 
     def rejection_counts(self) -> dict[str, int]:
         with self._rejections_lock:
@@ -73,10 +71,26 @@ class _RejectionCounter:
             return local
         try:
             values = self._counter_store.metric_counter_values("rate_limit_rejections:")
-        except Exception:
-            logging.getLogger(__name__).exception("Could not read shared rate-limit metrics")
+        except Exception as error:
+            self._log_counter_store_failure("read", error)
             return local
+        self._clear_counter_store_failure()
         return {bucket: values.get(f"rate_limit_rejections:{bucket}", 0) for bucket in local}
+
+    def _log_counter_store_failure(self, operation: str, error: Exception) -> None:
+        with self._rejections_lock:
+            if self._counter_store_failure_logged:
+                return
+            self._counter_store_failure_logged = True
+        logging.getLogger(__name__).warning(
+            "Could not %s shared rate-limit rejection metrics (%s).",
+            operation,
+            type(error).__name__,
+        )
+
+    def _clear_counter_store_failure(self) -> None:
+        with self._rejections_lock:
+            self._counter_store_failure_logged = False
 
 
 class RateLimiter(_RejectionCounter):

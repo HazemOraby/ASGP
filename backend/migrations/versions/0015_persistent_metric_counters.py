@@ -15,7 +15,7 @@ def upgrade() -> None:
     op.create_table(
         "metric_counters",
         sa.Column("name", sa.String(length=120), primary_key=True),
-        sa.Column("value", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("value", sa.BigInteger(), nullable=False, server_default="0"),
     )
 
 

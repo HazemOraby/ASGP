@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from app.core.metric_counters import MetricCounterStore
 from app.db.session import Database
 from app.services.ai import AIProvider, IntentAlignmentService
 from app.services.behavior import BehavioralAnalyzer
@@ -11,7 +12,6 @@ from app.services.intent import RuleBasedScopeDrafter, ScopeDrafter
 from app.services.intent_service import IntentService
 from app.services.intent_tokens import IntentTokenService
 from app.services.judge import Judge, OllamaJudge, OllamaScopeDrafter, build_judge
-from app.services.metric_counters import MetricCounterStore
 from app.services.notify import ApprovalNotifier
 from app.services.policy import PermissionPolicy
 from app.services.risk import RiskEngine
