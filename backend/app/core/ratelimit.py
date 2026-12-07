@@ -42,20 +42,41 @@ class LimiterBackend(Protocol):
     def rejection_counts(self) -> dict[str, int]: ...
 
 
-class _RejectionCounter:
-    """Per-process count of 429 answers for /metrics (each worker reports its own)."""
+class MetricCounterStore(Protocol):
+    def increment_metric_counter(self, name: str) -> None: ...
+    def metric_counter_values(self, prefix: str) -> dict[str, int]: ...
 
-    def _init_rejections(self) -> None:
+
+class _RejectionCounter:
+    """Count 429s locally and, when configured, in shared durable storage."""
+
+    def _init_rejections(self, counter_store: MetricCounterStore | None = None) -> None:
         self._rejections_lock = threading.Lock()
         self._rejections: dict[str, int] = {"verify": 0, "auth_fail": 0}
+        self._counter_store = counter_store
 
     def record_rejection(self, bucket: str) -> None:
         with self._rejections_lock:
             self._rejections[bucket] = self._rejections.get(bucket, 0) + 1
+        if self._counter_store is not None:
+            try:
+                self._counter_store.increment_metric_counter(f"rate_limit_rejections:{bucket}")
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "Could not persist rate-limit rejection metric"
+                )
 
     def rejection_counts(self) -> dict[str, int]:
         with self._rejections_lock:
-            return dict(self._rejections)
+            local = dict(self._rejections)
+        if self._counter_store is None:
+            return local
+        try:
+            values = self._counter_store.metric_counter_values("rate_limit_rejections:")
+        except Exception:
+            logging.getLogger(__name__).exception("Could not read shared rate-limit metrics")
+            return local
+        return {bucket: values.get(f"rate_limit_rejections:{bucket}", 0) for bucket in local}
 
 
 class RateLimiter(_RejectionCounter):
@@ -65,11 +86,16 @@ class RateLimiter(_RejectionCounter):
     workers a subject can make up to N times the configured number of requests.
     """
 
-    def __init__(self, *, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        counter_store: MetricCounterStore | None = None,
+    ) -> None:
         self._clock = clock
         self._lock = threading.Lock()
         self._buckets: dict[tuple[str, str], deque[float]] = {}
-        self._init_rejections()
+        self._init_rejections(counter_store)
         self._operations = 0
 
     @property
@@ -172,13 +198,13 @@ return {allowed, used, retry}
 class RedisRateLimiter(_RejectionCounter):
     """Shared sliding-window limiter. Redis time avoids skew between workers."""
 
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, *, counter_store: MetricCounterStore | None = None) -> None:
         try:
             import redis
         except ImportError as error:
             raise RuntimeError("Install asgp-backend[redis] for Redis rate limiting") from error
         self._client = redis.Redis.from_url(url, socket_connect_timeout=2, socket_timeout=2)
-        self._init_rejections()
+        self._init_rejections(counter_store)
 
     def _evaluate(
         self, bucket: str, subject: str, *, limit: int, window_seconds: int, action: str

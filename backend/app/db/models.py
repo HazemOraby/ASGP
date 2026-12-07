@@ -166,6 +166,15 @@ class AuditHeadRecord(Base):
     event_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
+class MetricCounterRecord(Base):
+    """Durable process-independent counters used by operational metrics."""
+
+    __tablename__ = "metric_counters"
+
+    name: Mapped[str] = mapped_column(String(120), primary_key=True)
+    value: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
 class SecurityFindingRecord(Base):
     __tablename__ = "security_findings"
 

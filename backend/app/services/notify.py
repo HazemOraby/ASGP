@@ -84,6 +84,7 @@ class ApprovalNotifier:
     timeout_seconds: float = 3.0
     transport: httpx.BaseTransport | None = None
     clock: Callable[[], float] = time.time
+    counter_store: Any | None = field(default=None, repr=False)
     _queue: "queue.Queue[ApprovalEvent | None]" = field(
         default_factory=lambda: queue.Queue(maxsize=QUEUE_SIZE)
     )
@@ -113,7 +114,17 @@ class ApprovalNotifier:
 
     def counts(self) -> dict[str, int]:
         with self._lock:
-            return dict(self._counts)
+            local = dict(self._counts)
+        if self.counter_store is None:
+            return local
+        try:
+            values = self.counter_store.metric_counter_values("approval_webhook_deliveries:")
+        except Exception:
+            logger.exception("Could not read shared approval webhook metrics")
+            return local
+        return {
+            result: values.get(f"approval_webhook_deliveries:{result}", 0) for result in RESULTS
+        }
 
     def close(self, timeout: float = 5.0) -> None:
         """Deliver what is queued (up to ``timeout``) and stop the worker."""
@@ -128,6 +139,11 @@ class ApprovalNotifier:
     def _count(self, result: str) -> None:
         with self._lock:
             self._counts[result] += 1
+        if self.counter_store is not None:
+            try:
+                self.counter_store.increment_metric_counter(f"approval_webhook_deliveries:{result}")
+            except Exception:
+                logger.exception("Could not persist approval webhook metric")
 
     def _run(self) -> None:
         while True:
@@ -161,8 +177,8 @@ class ApprovalNotifier:
 def notifier_metric_lines(notifier: Any) -> list[str]:
     counts = notifier.counts() if notifier is not None else dict.fromkeys(RESULTS, 0)
     lines = [
-        "# HELP asgp_approval_webhook_deliveries_total Approval webhook events by result, "
-        "counted in this process (ASGP-87).",
+        "# HELP asgp_approval_webhook_deliveries_total Approval webhook events by result "
+        "(ASGP-87).",
         "# TYPE asgp_approval_webhook_deliveries_total counter",
     ]
     lines.extend(

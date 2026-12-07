@@ -217,7 +217,7 @@ Both `GET /api/v1/metrics` and `GET /metrics` expose Prometheus text format (`te
 | `asgp_audit_check_failures_total` | Counter | — | Total failed audit hash-chain verification checks |
 | `asgp_approval_webhook_deliveries_total` | Counter | `result` (`sent`, `failed`, `dropped`) | Approval webhook events (ASGP-87) |
 
-`asgp_rate_limit_rejections_total`, `asgp_audit_check_failures_total` and `asgp_approval_webhook_deliveries_total` are counted in each backend process and start at zero when it restarts; with several workers, sum them across the scrape targets. The other metrics come from the database.
+`asgp_rate_limit_rejections_total`, `asgp_audit_check_failures_total` and `asgp_approval_webhook_deliveries_total` are stored as atomic database counters, shared by all backend workers and retained across restarts. Scrape one backend target for each shared value; do not sum these counters across workers. Decision and approval metrics are also database-backed. The judge state gauge and state-change counter describe the local judge instance in each worker.
 
 ### Suggested alerts
 

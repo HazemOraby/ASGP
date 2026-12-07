@@ -89,7 +89,10 @@ def build_container(
             options.approval_webhook_url,
             options.approval_webhook_secret,
             timeout_seconds=options.approval_webhook_timeout_seconds,
+            counter_store=store,
         )
+    elif notifier is not None and getattr(notifier, "counter_store", None) is None:
+        notifier.counter_store = store
     governance = GovernanceService(
         store,
         PermissionPolicy(),

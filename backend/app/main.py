@@ -169,9 +169,12 @@ def create_app(
         else rate_limit_window_seconds
     )
     limiter = rate_limiter or (
-        RedisRateLimiter(settings.rate_limit_redis_url)
+        RedisRateLimiter(
+            settings.rate_limit_redis_url,
+            counter_store=application.state.services.store,
+        )
         if rl_enabled and settings.rate_limit_backend == "redis"
-        else RateLimiter()
+        else RateLimiter(counter_store=application.state.services.store)
     )
     application.state.rate_limiter = limiter
 

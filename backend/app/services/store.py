@@ -1,6 +1,5 @@
 import logging
 import math
-import threading
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -19,6 +18,7 @@ from app.db.models import (
     DecisionRecord,
     IntentAnchorRecord,
     IntentDraftRecord,
+    MetricCounterRecord,
     NonceRecord,
     PolicyRecord,
     RiskChangeRecord,
@@ -84,16 +84,40 @@ LATENCY_BUCKETS_SECONDS = (
 class DatabaseStore:
     def __init__(self, database: Database) -> None:
         self.database = database
-        self._metrics_lock = threading.Lock()
-        self._audit_check_failures = 0
+
+    def increment_metric_counter(self, name: str) -> None:
+        """Atomically increment a durable counter shared by every API worker."""
+        dialect = self.database.engine.dialect.name
+        if dialect == "sqlite":
+            from sqlalchemy.dialects.sqlite import insert
+        elif dialect == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert
+        else:
+            raise RuntimeError(f"Persistent metrics are unsupported for {dialect!r}")
+
+        statement = insert(MetricCounterRecord).values(name=name, value=1)
+        statement = statement.on_conflict_do_update(
+            index_elements=[MetricCounterRecord.name],
+            set_={"value": MetricCounterRecord.value + 1},
+        )
+        with self.database.session() as db:
+            db.execute(statement)
+            db.commit()
+
+    def metric_counter_values(self, prefix: str) -> dict[str, int]:
+        with self.database.session() as db:
+            rows = db.execute(
+                select(MetricCounterRecord.name, MetricCounterRecord.value).where(
+                    MetricCounterRecord.name.startswith(prefix)
+                )
+            ).all()
+        return {str(name): int(value) for name, value in rows}
 
     def record_audit_check_failure(self) -> None:
-        with self._metrics_lock:
-            self._audit_check_failures += 1
+        self.increment_metric_counter("audit_check_failures")
 
     def audit_check_failures(self) -> int:
-        with self._metrics_lock:
-            return self._audit_check_failures
+        return self.metric_counter_values("audit_check_failures").get("audit_check_failures", 0)
 
     def create_session(
         self,
@@ -1013,7 +1037,10 @@ class DatabaseStore:
         if head_hash != expected_previous:
             errors.append("Audit head hash mismatch")
         if errors:
-            self.record_audit_check_failure()
+            try:
+                self.record_audit_check_failure()
+            except Exception:
+                logger.exception("Could not persist failed audit verification metric")
             logger.warning(
                 "Audit chain verification failed: error_count=%d",
                 len(errors),
