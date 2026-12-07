@@ -22,6 +22,6 @@ cannot change what CI runs; Dependabot still updates the pin.
 To save CI minutes:
 
 - A pull request that changes only documentation (Markdown outside `sdk/` and the gateway README, `docs/`, `evaluation/`, PDFs) runs no CI. The SDK README and `sdk/docs/` still run it, because they are packaged and tested.
-- Pull requests run the backend tests on Python 3.13 only; pushes to `main` run 3.11, 3.12 and 3.13.
+- Pull requests run the backend tests on Python 3.14 only; pushes to `main` run 3.11, 3.12, 3.13 and 3.14.
 - The Docker Compose end-to-end job runs on `main` and on manual runs. Add the `run-compose` label to a pull request that changes Dockerfiles, `compose.yaml`, the demo or anything the stack needs at start-up.
 - The dependency audit runs when a dependency file changes, on `main`, and weekly.

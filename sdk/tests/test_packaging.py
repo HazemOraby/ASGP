@@ -45,7 +45,7 @@ def test_metadata_is_complete(name: str) -> None:
     assert (PROJECTS[name] / meta["readme"]).is_file()
     assert meta["keywords"] and {"Repository", "Changelog", "Releases"} <= set(meta["urls"])
     classifiers = set(meta["classifiers"])
-    versions = {f"Programming Language :: Python :: 3.{minor}" for minor in (11, 12, 13)}
+    versions = {f"Programming Language :: Python :: 3.{minor}" for minor in (11, 12, 13, 14)}
     assert versions | {"Typing :: Typed"} <= classifiers
     assert not any(c.startswith("License ::") for c in classifiers)  # PEP 639: expression only
     assert meta["requires-python"] == ">=3.11"
@@ -95,8 +95,8 @@ def test_ci_covers_supported_pythons_and_the_wheel_smoke_test() -> None:
     ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     # The release tests every supported Python; CI does on main (pull requests run the newest).
-    assert 'python-version: ["3.11", "3.12", "3.13"]' in release
-    assert '\'["3.11", "3.12", "3.13"]\'' in ci
+    assert 'python-version: ["3.11", "3.12", "3.13", "3.14"]' in release
+    assert '\'["3.11", "3.12", "3.13", "3.14"]\'' in ci
     for workflow in (ci, release):
         for step in ("build", "check", "smoke"):
             assert f"python scripts/packaging.py {step}" in workflow

@@ -28,7 +28,7 @@ release. They are not published to PyPI.
    ```
 
 The `Release` workflow (`.github/workflows/release.yml`) runs the test suite on Python 3.11,
-3.12 and 3.13. It checks that the tag matches both package versions, builds the sdists and
+3.12, 3.13 and 3.14. It checks that the tag matches both package versions, builds the sdists and
 wheels, runs `twine check`, installs the wheels into clean virtual environments, and creates the
 GitHub release with the changelog section as its notes. If any step fails, nothing is published.
 

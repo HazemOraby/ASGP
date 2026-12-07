@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/HazemOraby/ASGP/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/HazemOraby/ASGP/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Python 3.11 | 3.12 | 3.13" src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white">
+  <img alt="Python 3.11 | 3.12 | 3.13 | 3.14" src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776AB?logo=python&logoColor=white">
   <img alt="AI models: local only" src="https://img.shields.io/badge/AI%20models-local%20only-2ea44f">
   <img alt="Docker Compose" src="https://img.shields.io/badge/deploy-Docker%20Compose-2496ED?logo=docker&logoColor=white">
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
@@ -270,7 +270,7 @@ ruff check .                           # lint
 cd frontend && pnpm install && pnpm build && pnpm lint && pnpm test
 ```
 
-CI runs the tests on Python 3.11–3.13 and on PostgreSQL, type-checks the SDK and the gateway, builds and installs the packages, audits dependencies, and brings up the whole Docker Compose stack to run the demo end to end. Read [CONTRIBUTING.md](docs/CONTRIBUTING.md) before you open a pull request.
+CI runs the tests on Python 3.11–3.14 and on PostgreSQL, type-checks the SDK and the gateway, builds and installs the packages, audits dependencies, and brings up the whole Docker Compose stack to run the demo end to end. Read [CONTRIBUTING.md](docs/CONTRIBUTING.md) before you open a pull request.
 
 ## Documentation
 
