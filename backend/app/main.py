@@ -29,6 +29,7 @@ from app.services.ai import AIProvider
 from app.services.container import PipelineOptions, build_container
 from app.services.intent import ScopeDrafter
 from app.services.judge import Judge
+from app.services.metric_counters import RedisMetricCounterStore
 from app.services.notify import ApprovalNotifier
 
 
@@ -67,6 +68,11 @@ def create_app(
     request_timeout_seconds: float | None = None,
 ) -> FastAPI:
     settings = get_settings()
+    metric_counter_store = (
+        RedisMetricCounterStore(settings.rate_limit_redis_url)
+        if settings.rate_limit_backend == "redis"
+        else None
+    )
     hsts = settings.environment == "production" if hsts_enabled is None else hsts_enabled
     body_limit = (
         settings.max_request_body_bytes
@@ -150,6 +156,7 @@ def create_app(
         judge=judge,
         drafter=drafter,
         notifier=notifier,
+        metric_counter_store=metric_counter_store,
     )
     application.state.auth = auth
     rl_enabled = settings.rate_limit_enabled if rate_limit_enabled is None else rate_limit_enabled

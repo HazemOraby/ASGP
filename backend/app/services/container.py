@@ -11,6 +11,7 @@ from app.services.intent import RuleBasedScopeDrafter, ScopeDrafter
 from app.services.intent_service import IntentService
 from app.services.intent_tokens import IntentTokenService
 from app.services.judge import Judge, OllamaJudge, OllamaScopeDrafter, build_judge
+from app.services.metric_counters import MetricCounterStore
 from app.services.notify import ApprovalNotifier
 from app.services.policy import PermissionPolicy
 from app.services.risk import RiskEngine
@@ -58,12 +59,13 @@ def build_container(
     judge: Judge | None = None,
     drafter: ScopeDrafter | None = None,
     notifier: ApprovalNotifier | None = None,
+    metric_counter_store: MetricCounterStore | None = None,
 ) -> ServiceContainer:
     options = options or PipelineOptions()
     database = Database(database_url)
     if initialize_schema:
         database.create_schema()
-    store = DatabaseStore(database)
+    store = DatabaseStore(database, shared_metric_counter_store=metric_counter_store)
     provider = ai_provider or build_alignment_provider(
         options.alignment_provider, model=options.embedding_model
     )

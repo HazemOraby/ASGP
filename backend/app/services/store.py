@@ -50,6 +50,7 @@ from app.domain.tools import (
 )
 from app.services.behavior import Activity
 from app.services.intent_tokens import RENEWABLE_TOKEN_CODES
+from app.services.metric_counters import SHARED_METRIC_COUNTERS, MetricCounterStore
 from app.services.risk import RiskAssessment
 
 
@@ -82,11 +83,17 @@ LATENCY_BUCKETS_SECONDS = (
 
 
 class DatabaseStore:
-    def __init__(self, database: Database) -> None:
+    def __init__(
+        self, database: Database, *, shared_metric_counter_store: MetricCounterStore | None = None
+    ) -> None:
         self.database = database
+        self.shared_metric_counter_store = shared_metric_counter_store
 
     def increment_metric_counter(self, name: str) -> None:
         """Atomically increment a durable counter shared by every API worker."""
+        if name in SHARED_METRIC_COUNTERS and self.shared_metric_counter_store is not None:
+            self.shared_metric_counter_store.increment_metric_counter(name)
+            return
         dialect = self.database.engine.dialect.name
         if dialect == "sqlite":
             from sqlalchemy.dialects.sqlite import insert
@@ -111,7 +118,10 @@ class DatabaseStore:
                     MetricCounterRecord.name.startswith(prefix)
                 )
             ).all()
-        return {str(name): int(value) for name, value in rows}
+        values = {str(name): int(value) for name, value in rows}
+        if self.shared_metric_counter_store is not None:
+            values.update(self.shared_metric_counter_store.metric_counter_values(prefix))
+        return values
 
     def record_audit_check_failure(self) -> None:
         self.increment_metric_counter("audit_check_failures")
