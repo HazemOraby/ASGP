@@ -5,7 +5,7 @@ runs. Use the SDK when you own the agent code and can route tool calls through a
 
 ## Install
 
-Use Python 3.11 or later. Download the SDK wheel from an
+Use Python 3.11 or later (tested in CI on Python 3.11–3.14). Download the SDK wheel from an
 [ASGP GitHub release](https://github.com/HazemOraby/ASGP/releases) that you can access and install
 it with `python -m pip install path/to/asgp_sdk-<version>-py3-none-any.whl`. Use the actual
 filename. Add `[langchain]`, `[openai]`, or `[claude]` after the wheel filename for the
