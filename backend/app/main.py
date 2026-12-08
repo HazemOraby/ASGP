@@ -126,6 +126,13 @@ def create_app(
             raise RuntimeError(refusal_message(problems))
         for problem in problems:
             logging.getLogger(__name__).warning("Insecure setting (development only): %s", problem)
+        if settings.workers > 1 and not settings.intent_signing_key:
+            # Each worker would make its own ephemeral key, so a token issued by one worker
+            # would fail on the others. Refuse in every environment, not only production.
+            raise RuntimeError(
+                "ASGP_WORKERS > 1 needs ASGP_INTENT_SIGNING_KEY: without it each worker signs "
+                "intent tokens with its own ephemeral key."
+            )
     docs = settings.docs_enabled
     application = FastAPI(
         title="ASGP API",

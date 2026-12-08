@@ -488,3 +488,24 @@ def test_concurrent_verify_across_workers_preserves_audit_chain_and_risk_monoton
         assert workers[2].state.services.store.verify_audit_chain(UUID(sid)).valid is True
     finally:
         get_settings.cache_clear()
+
+
+def test_several_workers_need_a_shared_intent_signing_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without ASGP_INTENT_SIGNING_KEY each worker would sign with its own ephemeral key."""
+    import app.main as main_module
+
+    url = f"sqlite+pysqlite:///{(tmp_path / 'signing-key.db').as_posix()}"
+    base = get_settings().model_copy(update={"environment": "development", "workers": 2})
+    monkeypatch.setattr(main_module, "get_settings", lambda: base)
+    with pytest.raises(RuntimeError, match="ASGP_INTENT_SIGNING_KEY"):
+        create_app(database_url=url, initialize_schema=True, auth_mode="disabled")
+
+    keyed = base.model_copy(update={"intent_signing_key": base64.b64encode(b"k" * 32).decode()})
+    monkeypatch.setattr(main_module, "get_settings", lambda: keyed)
+    create_app(database_url=url, initialize_schema=True, auth_mode="disabled")
+
+    single = base.model_copy(update={"workers": 1})
+    monkeypatch.setattr(main_module, "get_settings", lambda: single)
+    create_app(database_url=url, initialize_schema=True, auth_mode="disabled")
