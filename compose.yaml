@@ -77,7 +77,7 @@ services:
   # and audit checks".
   backup:
     profiles: ["ops"]
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     depends_on:
       postgres:
         condition: service_healthy
@@ -135,7 +135,7 @@ services:
   # pulls ASGP_JUDGE_MODEL once into the volume, and starts the backend with the judge on.
   ollama:
     profiles: ["judge"]
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     ports:
       - "11434:11434"
     healthcheck:
@@ -149,7 +149,7 @@ services:
 
   ollama-pull:
     profiles: ["judge"]
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     restart: "no"
     depends_on:
       ollama:
