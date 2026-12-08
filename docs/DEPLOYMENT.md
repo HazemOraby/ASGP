@@ -95,6 +95,27 @@ Before, a broken audit chain was found only when someone called `POST /audit/{se
 - **Checking with only the public key:** an auditor can run `ASGP_CHECKPOINT_PUBLIC_KEY=<key> python -m app.ops verify-audit --checkpoint-dir DIR` without the signing key.
 - **After restoring an older backup:** checkpoints newer than the backup report the events that the restore removed. Move those checkpoints aside once you have confirmed the restore was intended.
 
+### Audit export and retention
+
+**Export (ASGP-86).** `GET /api/v1/audit/{session_id}/export` returns one session's audit trail as a JSON file. It holds every event with its chain hashes, the audit head, and the retention record if older events were removed. It is signed with the backend's current intent signing key (`signature.kid`). Like the rest of the session API, only the session's owner can export it; every other key gets 404, administrators included. Anyone can check an export without the database:
+
+```bash
+python -m app.ops verify-export asgp-audit-<session>.json \
+  --public-key "$(curl -s https://<host>/api/v1/intents/public-key | jq -r .public_key)" \
+  [--checkpoint-public-key <ASGP_CHECKPOINT_PUBLIC_KEY>]   # only if retention removed events
+```
+
+It checks the signature against the key you give, not the key inside the file. It then recomputes every entry hash and the chain links, and compares the result with the head. A changed event, a removed event or a re-signed file is reported, and the command exits 1. Get the public key from the server you trust (or keep a copy). After rotating the intent key (`ASGP_INTENT_PREVIOUS_SIGNING_KEYS`), older exports verify with the key in the matching `kid` entry of `keys`.
+
+**Retention (ASGP-86).** Audit events are kept forever unless you set `ASGP_AUDIT_RETENTION_DAYS`. With it, `python -m app.ops prune --checkpoint-dir DIR` (or every run of the `audit-monitor` service) removes the events of **ended (revoked) sessions** that are older than that many days. Active sessions are never pruned. In order, it:
+
+1. Verifies every chain and every kept checkpoint. If anything fails, it stops and deletes nothing.
+2. Writes a signed checkpoint of the current heads.
+3. For each session, removes the oldest events (a prefix of the chain) and, in the same transaction, stores a **retention record**: where the remaining chain starts, the hash of the last removed event, and how many were removed. The record is signed with the checkpoint key (`ASGP_CHECKPOINT_SIGNING_KEY`), which is not in the database.
+4. Verifies each shortened chain again.
+
+The remaining chain is verified from the retention record, so it still verifies. Older checkpoints still match, and exports carry the record. Someone with only database access cannot hide removed events behind a forged record, because they don't have the checkpoint key. To verify shortened chains, the backend needs the checkpoint **public** key: set `ASGP_CHECKPOINT_PUBLIC_KEY` (from `python -m app.ops public-key`). Without it, `POST /audit/{session}/verify` reports that the chain can't be checked, instead of calling it valid. Retention removes audit events only. Decisions, approvals, findings and risk history stay in the database.
+
 ## Native developer path
 
 ```powershell

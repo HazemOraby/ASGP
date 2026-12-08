@@ -16,7 +16,7 @@ import binascii
 import json
 import logging
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from sqlalchemy import select
 
 from app.core.canonical import canonical_json
-from app.db.models import AuditHeadRecord, AuditRecord
+from app.db.models import AuditHeadRecord, AuditPruneRecord, AuditRecord
 from app.services.store import DatabaseStore
 
 logger = logging.getLogger("asgp.audit_monitor")
@@ -132,6 +132,25 @@ def verify_checkpoint(
         for session_id, recorded in checkpoint["heads"].items():
             if recorded["sequence"] == 0:
                 continue
+            pruned = db.get(AuditPruneRecord, session_id)
+            if pruned is not None and recorded["sequence"] <= pruned.through_sequence:
+                # Removed by retention (ASGP-86). The signed retention record vouches for it;
+                # its signature is checked with the chain. At the record's own sequence the
+                # hash must still match.
+                if (
+                    recorded["sequence"] == pruned.through_sequence
+                    and recorded["hash"] != pruned.last_hash
+                ):
+                    problems.append(
+                        f"session {session_id}: event {recorded['sequence']} differs from the "
+                        "checkpoint (the chain was rewritten)"
+                    )
+                head = db.get(AuditHeadRecord, session_id)
+                if head is None or head.event_count < recorded["event_count"]:
+                    problems.append(
+                        f"session {session_id}: events were removed since the checkpoint"
+                    )
+                continue
             event_hash = db.scalar(
                 select(AuditRecord.entry_hash).where(
                     AuditRecord.session_id == session_id,
@@ -219,3 +238,55 @@ def run_once(
         path = write_checkpoint(checkpoint_dir, make_checkpoint(store, signing_key), keep)
         logger.info("Audit checkpoint written: %s", path)
     return report
+
+
+@dataclass(frozen=True)
+class RetentionReport:
+    verification: AuditReport
+    pruned: dict[str, int] = field(default_factory=dict)  # session -> events removed
+
+    @property
+    def ok(self) -> bool:
+        return self.verification.ok
+
+
+def apply_retention(
+    store: DatabaseStore,
+    *,
+    days: int,
+    signing_key: Ed25519PrivateKey,
+    checkpoint_dir: Path | None = None,
+    keep: int = 48,
+    now: datetime | None = None,
+) -> RetentionReport:
+    """Remove audit events of ended sessions older than ``days`` (ASGP-86).
+
+    Nothing is removed unless every chain, and every kept checkpoint, verifies first; then a
+    signed checkpoint of the current heads is written (when ``checkpoint_dir`` is given), so a
+    good state is recorded before anything is deleted. Each session then keeps a signed
+    retention record, and its remaining chain is verified again.
+    """
+    if days < 1:
+        raise ValueError("retention needs at least 1 day")
+    if store.audit_prune_public_key is None:
+        store.audit_prune_public_key = signing_key.public_key()
+    report = run_once(store, checkpoint_dir=checkpoint_dir, signing_key=signing_key, keep=keep)
+    if not report.ok:
+        logger.error("AUDIT ALERT: retention skipped because the audit check failed")
+        return RetentionReport(report)
+    cutoff = (now or datetime.now(UTC)) - timedelta(days=days)
+    pruned: dict[str, int] = {}
+    problems: list[str] = []
+    for session_id in store.ended_audited_sessions():
+        before = store.audit_prune(session_id)
+        record = store.prune_audit(session_id, older_than=cutoff, key=signing_key)
+        if record is None:
+            continue
+        removed = record["event_count"] - (before["event_count"] if before else 0)
+        pruned[str(session_id)] = removed
+        logger.info("Audit retention: session %s, %d event(s) removed", session_id, removed)
+        result = store.verify_audit_chain(session_id)
+        problems += [f"session {session_id}: {error}" for error in result.errors]
+    for problem in problems:
+        logger.error("AUDIT ALERT: after retention: %s", problem)
+    return RetentionReport(AuditReport(report.checked, tuple(problems)), pruned)

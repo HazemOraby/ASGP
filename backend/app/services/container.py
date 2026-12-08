@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from app.core.audit_export import load_public_key
 from app.core.metric_counters import MetricCounterStore
 from app.db.session import Database
 from app.services.ai import AIProvider, IntentAlignmentService
@@ -42,6 +43,7 @@ class PipelineOptions:
     intent_signing_key: str = ""
     intent_previous_signing_keys: str = ""
     intent_token_ttl_seconds: int = 3600
+    checkpoint_public_key: str = ""
     approval_webhook_url: str = ""
     approval_webhook_secret: str = ""
     approval_webhook_timeout_seconds: float = 3.0
@@ -65,7 +67,15 @@ def build_container(
     database = Database(database_url)
     if initialize_schema:
         database.create_schema()
-    store = DatabaseStore(database, shared_metric_counter_store=metric_counter_store)
+    store = DatabaseStore(
+        database,
+        shared_metric_counter_store=metric_counter_store,
+        audit_prune_public_key=(
+            load_public_key(options.checkpoint_public_key)
+            if options.checkpoint_public_key
+            else None
+        ),
+    )
     provider = ai_provider or build_alignment_provider(
         options.alignment_provider, model=options.embedding_model
     )

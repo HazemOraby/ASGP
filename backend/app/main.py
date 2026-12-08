@@ -168,6 +168,7 @@ def create_app(
             intent_signing_key=settings.intent_signing_key,
             intent_previous_signing_keys=settings.intent_previous_signing_keys,
             intent_token_ttl_seconds=settings.intent_token_ttl_seconds,
+            checkpoint_public_key=settings.checkpoint_public_key,
             approval_webhook_url=settings.approval_webhook_url,
             approval_webhook_secret=settings.approval_webhook_secret,
             approval_webhook_timeout_seconds=settings.approval_webhook_timeout_seconds,

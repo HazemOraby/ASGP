@@ -162,6 +162,7 @@ GET    /api/v1/approvals/backup/history
 GET    /api/v1/approvals/{approval_id}/action   # the escalated call, for the owner or backup
 GET    /api/v1/audit/{session_id}
 POST   /api/v1/audit/{session_id}/verify
+GET    /api/v1/audit/{session_id}/export    # ASGP-86: signed export for offline checking (owner only)
 GET    /api/v1/metrics/evaluation
 ```
 

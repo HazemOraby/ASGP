@@ -32,6 +32,8 @@ services:
       ASGP_JUDGE_MODEL: ${ASGP_JUDGE_MODEL:-qwen2.5:3b}
       # Empty = the default (on). The load test turns it off: python -m demo.load_test.
       ASGP_RATE_LIMIT_ENABLED: ${ASGP_RATE_LIMIT_ENABLED:-}
+      # Checks chains shortened by audit retention (ASGP-86): python -m app.ops public-key.
+      ASGP_CHECKPOINT_PUBLIC_KEY: ${ASGP_CHECKPOINT_PUBLIC_KEY:-}
       # Empty = 1 worker in development; set ASGP_WORKERS (e.g. 4) to test multiple workers.
       ASGP_WORKERS: ${ASGP_WORKERS:-}
       ASGP_INTENT_SIGNING_KEY: ${ASGP_INTENT_SIGNING_KEY:-}
@@ -118,6 +120,8 @@ services:
       # exits with an error. Generate one with
       # python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
       ASGP_CHECKPOINT_SIGNING_KEY: ${ASGP_CHECKPOINT_SIGNING_KEY:-}
+      # Days to keep audit events of ended sessions (ASGP-86); empty = keep forever.
+      ASGP_AUDIT_RETENTION_DAYS: ${ASGP_AUDIT_RETENTION_DAYS:-}
     volumes:
       # Signed audit checkpoints, outside the database. Copy them off the host too.
       - ./audit-checkpoints:/checkpoints
