@@ -62,16 +62,27 @@ done
 expected_workers=$("${COMPOSE[@]}" exec -T backend python -c 'from app.core.config import resolve_workers; print(resolve_workers())' | tr -d '\r')
 [[ $expected_workers =~ ^[0-9]+$ && $expected_workers -ge 2 ]] \
   || fail "expected >= 2 backend workers, got '$expected_workers'"
-# With --workers > 1 uvicorn runs 1 supervisor + N worker python processes (exclude this probe).
+# Uvicorn uses multiprocessing spawn: workers have spawn_main in their command line,
+# not uvicorn. Count only worker children of the uvicorn supervisor, excluding its
+# resource tracker and this probe.
 running_procs=$("${COMPOSE[@]}" exec -T backend python -c '
 import os, pathlib
 me = os.getpid()
-pids = [
-    int(p.name) for p in pathlib.Path("/proc").iterdir()
-    if p.name.isdigit() and int(p.name) != me
-    and b"uvicorn" in (p / "cmdline").read_bytes()
-]
-print(len(pids))
+processes = {}
+for p in pathlib.Path("/proc").iterdir():
+    if not p.name.isdigit() or int(p.name) == me:
+        continue
+    try:
+        command = (p / "cmdline").read_bytes()
+        status = (p / "status").read_text()
+        parent = int(next(line.split()[1] for line in status.splitlines() if line.startswith("PPid:")))
+        processes[int(p.name)] = (parent, command)
+    except (FileNotFoundError, ProcessLookupError):
+        continue
+supervisors = {pid for pid, (_, cmd) in processes.items() if b"uvicorn" in cmd}
+workers = [pid for pid, (parent, cmd) in processes.items()
+           if parent in supervisors and b"multiprocessing.spawn" in cmd]
+print(len(supervisors) + len(workers) if len(supervisors) == 1 else 0)
 ' | tr -d '\r')
 expected_procs=$((expected_workers + 1))
 [[ $running_procs == "$expected_procs" ]] \
