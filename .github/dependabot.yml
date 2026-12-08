@@ -35,7 +35,7 @@ updates:
   # PostgreSQL's data directory does not open on a new major version, and the packages are
   # tested on Python 3.11-3.13 only. Those are ignored here and done by hand.
   - package-ecosystem: docker
-    directories: ["/", "/backend", "/frontend"]
+    directories: ["/", "/backend", "/frontend", "/ops/backup"]
     schedule:
       interval: weekly
       day: monday
