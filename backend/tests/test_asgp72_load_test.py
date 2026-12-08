@@ -103,6 +103,17 @@ def test_report_shows_errors_failures_and_broken_chains(tmp_path: Path) -> None:
     assert exit_code(_result([level])) == 0
 
 
+def test_report_can_show_baseline_and_multi_worker_runs_together(tmp_path: Path) -> None:
+    _write_stats(tmp_path / "users_10")
+    level = {**read_stats(tmp_path / "users_10", 10, 60), "host_cpu_busy": 0.31}
+    base = {**_result([level]), "workers": 1}
+    multi = {**_result([{**level, "throughput_rps": 92.5}]), "workers": 4}
+    text = report(multi, baseline=base)
+    assert "## 1 uvicorn worker (`ASGP_WORKERS=1`)" in text
+    assert "## 4 uvicorn workers (`ASGP_WORKERS=4`)" in text
+    assert "| 10 | 92.5 |" in text
+
+
 def _plan(engine: sa.Engine, sql: str) -> str:
     with engine.connect() as db:
         return " ".join(str(row[-1]) for row in db.execute(sa.text("EXPLAIN QUERY PLAN " + sql)))

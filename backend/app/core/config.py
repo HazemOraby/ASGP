@@ -8,8 +8,47 @@ AlignmentProviderName = Literal["lexical", "hashing", "sentence-transformers"]
 JudgeName = Literal["none", "ollama", "auto"]
 
 
+DEFAULT_MAX_WORKERS = 4
+
+
+def default_workers(cpu_count: int | None = None) -> int:
+    """Default worker count when ``ASGP_WORKERS`` is unset in production.
+
+    Bounded at ``DEFAULT_MAX_WORKERS`` so the workers' SQLAlchemy connection pools stay well
+    below PostgreSQL's default ``max_connections`` (100).
+    """
+    cpus = os.cpu_count() if cpu_count is None else cpu_count
+    return max(2, min(cpus or 2, DEFAULT_MAX_WORKERS))
+
+
+def resolve_workers(
+    raw: str | None = None,
+    *,
+    environment: str | None = None,
+    cpu_count: int | None = None,
+) -> int:
+    """Resolve ``ASGP_WORKERS``: explicit positive int, or CPU-based default in production."""
+    value = (os.getenv("ASGP_WORKERS", "") if raw is None else raw).strip()
+    if value:
+        try:
+            workers = int(value)
+        except ValueError as error:
+            raise ValueError("ASGP_WORKERS must be an integer between 1 and 64") from error
+        if not 1 <= workers <= 64:
+            raise ValueError("ASGP_WORKERS must be an integer between 1 and 64")
+        return workers
+    env_name = (
+        environment
+        or os.getenv("ASGP_ENVIRONMENT")
+        or os.getenv("ASGP_ENV")
+        or "development"
+    ).strip().lower()
+    return default_workers(cpu_count) if env_name == "production" else 1
+
+
 class Settings(BaseModel):
     environment: Literal["development", "test", "production"] = "development"
+    workers: int = Field(default=1, ge=1, le=64)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     log_format: Literal["text", "json"] = "text"
     api_prefix: str = Field(default="/api/v1", pattern=r"^/[a-zA-Z0-9/_-]+$")
@@ -85,12 +124,14 @@ class Settings(BaseModel):
     def from_environment(cls) -> "Settings":
         env = os.getenv
         environment = (env("ASGP_ENVIRONMENT") or env("ASGP_ENV") or "development").strip().lower()
+        workers = resolve_workers(env("ASGP_WORKERS"), environment=environment)
         rate_limit_raw = env("ASGP_RATE_LIMIT_ENABLED", "").strip().lower()
         rate_limit_enabled = (
             rate_limit_raw in {"1", "true", "yes"} if rate_limit_raw else environment != "test"
         )
         return cls(
             environment=environment,
+            workers=workers,
             log_level=env("ASGP_LOG_LEVEL", "INFO").upper(),
             log_format=env("ASGP_LOG_FORMAT", "text").strip().lower(),
             api_prefix=env("ASGP_API_PREFIX", "/api/v1"),

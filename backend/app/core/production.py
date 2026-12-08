@@ -80,6 +80,17 @@ def _webhook_problems(url: str, secret: str) -> list[str]:
     return problems
 
 
+def _rate_limit_problems(
+    *, workers: int, rate_limit_enabled: bool, rate_limit_backend: str
+) -> list[str]:
+    if workers > 1 and rate_limit_enabled and rate_limit_backend == "memory":
+        return [
+            "ASGP_RATE_LIMIT_BACKEND=memory does not share rate limits across multiple workers; "
+            "set ASGP_RATE_LIMIT_BACKEND=redis when ASGP_WORKERS > 1."
+        ]
+    return []
+
+
 def insecure_settings(
     *,
     api_keys: str | None,
@@ -88,6 +99,9 @@ def insecure_settings(
     allowed_origins: tuple[str, ...],
     approval_webhook_url: str = "",
     approval_webhook_secret: str = "",
+    workers: int = 1,
+    rate_limit_enabled: bool = False,
+    rate_limit_backend: str = "memory",
 ) -> list[str]:
     """Every insecure default in the effective configuration, as readable messages.
 
@@ -102,6 +116,11 @@ def insecure_settings(
     problems += _database_problems(database_url)
     problems += _origin_problems(allowed_origins)
     problems += _webhook_problems(approval_webhook_url, approval_webhook_secret)
+    problems += _rate_limit_problems(
+        workers=workers,
+        rate_limit_enabled=rate_limit_enabled,
+        rate_limit_backend=rate_limit_backend,
+    )
     return problems
 
 

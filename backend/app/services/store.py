@@ -1,11 +1,14 @@
 import logging
 import math
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
 from app.core.metric_counters import MetricCounterStore
@@ -51,7 +54,7 @@ from app.domain.tools import (
 from app.services.behavior import Activity
 from app.services.intent_tokens import RENEWABLE_TOKEN_CODES
 from app.services.metric_counters import BufferedMetricCounterStore, DatabaseMetricCounterStore
-from app.services.risk import RiskAssessment
+from app.services.risk import DecisionLayer, RiskAssessment, RiskEngine
 
 
 class VersionConflictError(ValueError):
@@ -113,6 +116,21 @@ class DatabaseStore:
 
     def audit_check_failures(self) -> int:
         return self.metric_counter_values("audit_check_failures").get("audit_check_failures", 0)
+
+    @contextmanager
+    def _locked_session(self) -> Iterator[Any]:
+        """Open a DB session ready for ``SELECT ... FOR UPDATE`` locking.
+
+        PostgreSQL locks the selected rows; SQLite ignores ``FOR UPDATE`` and starts a deferred
+        read transaction, so ``BEGIN IMMEDIATE`` acquires SQLite's write lock up front instead.
+        """
+        db = self.database.session()
+        try:
+            if self.database.engine.dialect.name == "sqlite":
+                db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+            yield db
+        finally:
+            db.close()
 
     def create_session(
         self,
@@ -191,26 +209,32 @@ class DatabaseStore:
     def update_intent(
         self, session_id: UUID, request: IntentAnchorUpdate, confirmed_by: str | None = None
     ) -> Session:
-        current = self.get_session(session_id)
-        if current is None:
-            raise SessionNotFoundError(str(session_id))
-        if current.anchor_version != request.expected_current_version:
-            raise VersionConflictError("Intent anchor version is stale")
-        with self.database.session() as db:
-            db.add(
-                self._anchor_record(
-                    session_id,
-                    current.anchor_version + 1,
-                    request,
-                    datetime.now(UTC),
-                    confirmed_by,
-                )
+        with self._locked_session() as db:
+            record = db.scalar(
+                select(SessionRecord).where(SessionRecord.id == str(session_id)).with_for_update()
             )
+            if record is None:
+                raise SessionNotFoundError(str(session_id))
+            anchor = db.scalar(
+                select(IntentAnchorRecord)
+                .where(IntentAnchorRecord.session_id == str(session_id))
+                .order_by(IntentAnchorRecord.version.desc())
+                .limit(1)
+            )
+            if anchor is None:
+                raise RuntimeError("Session has no intent anchor")
+            if anchor.version != request.expected_current_version:
+                raise VersionConflictError("Intent anchor version is stale")
+            new_anchor = self._anchor_record(
+                session_id,
+                anchor.version + 1,
+                request,
+                datetime.now(UTC),
+                confirmed_by,
+            )
+            db.add(new_anchor)
             db.commit()
-        result = self.get_session(session_id)
-        if result is None:
-            raise RuntimeError("Updated session could not be loaded")
-        return result
+            return self._to_session(record, new_anchor)
 
     def revoke_session(self, session_id: UUID, reason: str | None = None) -> Session:
         with self.database.session() as db:
@@ -277,7 +301,7 @@ class DatabaseStore:
         resolved_by: str,
         session_id: UUID | None = None,
     ) -> IntentDraft:
-        with self.database.session() as db:
+        with self._locked_session() as db:
             record = db.scalar(
                 select(IntentDraftRecord)
                 .where(IntentDraftRecord.id == str(draft_id))
@@ -476,7 +500,7 @@ class DatabaseStore:
         action_id: UUID,
         expires_at: datetime,
     ) -> None:
-        with self.database.session() as db:
+        with self._locked_session() as db:
             agent = db.scalar(
                 select(AgentRecord).where(AgentRecord.id == str(agent_id)).with_for_update()
             )
@@ -604,12 +628,95 @@ class DatabaseStore:
         intent_anchor_version: int | None = None,
         intent_anchor_hash: str | None = None,
         actor: str | None = None,
-    ) -> tuple[UUID | None, bool]:
+        max_blocks_per_session: int | None = None,
+        termination_reason: str | None = None,
+    ) -> tuple[UUID | None, bool, RiskAssessment, tuple[str, ...]]:
         now = datetime.now(UTC)
         timings = stage_timings_ms or {}
-        approval_id = uuid4() if assessment.outcome is DecisionType.ESCALATE else None
-        with self.database.session() as db:
+        with self._locked_session() as db:
+            head = self._lock_or_create_audit_head(db, str(action.session_id))
+            session = db.scalar(
+                select(SessionRecord)
+                .where(SessionRecord.id == str(action.session_id))
+                .with_for_update()
+            )
+            risk_before = session.risk_score if session is not None else assessment.previous
+            risk_after = min(100, max(risk_before, risk_before + max(0, assessment.delta)))
+            effective_assessment = RiskAssessment(
+                risk_before,
+                risk_after - risk_before,
+                risk_after,
+                assessment.outcome,
+                assessment.reason_code,
+                assessment.reason,
+                action_risk=assessment.action_risk,
+                decided_by=assessment.decided_by,
+            )
+            effective_reasons = reason_codes
+            # Another worker can change the session while the pipeline is running.
+            # Reapply controls under the same lock as the committed decision.
+            if session is not None and effective_assessment.outcome is not DecisionType.BLOCK:
+                stale_code = None
+                if session.status != SessionStatus.ACTIVE.value:
+                    stale_code = "SESSION_NOT_ACTIVE"
+                elif intent_anchor_version is not None:
+                    latest_version = db.scalar(
+                        select(func.max(IntentAnchorRecord.version)).where(
+                            IntentAnchorRecord.session_id == str(action.session_id)
+                        )
+                    )
+                    if latest_version != intent_anchor_version:
+                        stale_code = "INTENT_TOKEN_STALE"
+                if stale_code is not None:
+                    effective_assessment = replace(
+                        effective_assessment,
+                        outcome=DecisionType.BLOCK,
+                        reason_code=stale_code,
+                        reason=stale_code,
+                        decided_by=DecisionLayer.RULES,
+                    )
+                    effective_reasons = (stale_code,)
+                elif effective_assessment.outcome is DecisionType.ALLOW and (
+                    risk_before >= RiskEngine.SESSION_REVIEW_AT
+                    or (
+                        effective_assessment.decided_by == DecisionLayer.USER_POLICY
+                        and risk_after >= RiskEngine.SESSION_REVIEW_AT
+                    )
+                ):
+                    effective_assessment = replace(
+                        effective_assessment,
+                        outcome=DecisionType.ESCALATE,
+                        reason_code="SESSION_RISK_REQUIRES_REVIEW",
+                        reason="Session risk requires human review",
+                        decided_by=DecisionLayer.SESSION,
+                    )
+                    effective_reasons = ("SESSION_RISK_REQUIRES_REVIEW",)
+            approval_id = uuid4() if effective_assessment.outcome is DecisionType.ESCALATE else None
             existing_action = db.get(ActionRecord, str(action.action_id))
+            terminate = (
+                existing_action is None
+                and max_blocks_per_session is not None
+                and termination_reason is not None
+                and effective_assessment.outcome is DecisionType.BLOCK
+                and session is not None
+                and session.status == SessionStatus.ACTIVE.value
+                and not set(effective_reasons) <= RENEWABLE_TOKEN_CODES
+                and self._count_blocks_in_tx(db, str(action.session_id)) + 1
+                >= max_blocks_per_session
+            )
+            if terminate and termination_reason is not None:
+                if termination_reason not in effective_reasons:
+                    effective_reasons = (*effective_reasons, termination_reason)
+                effective_assessment = RiskAssessment(
+                    effective_assessment.previous,
+                    effective_assessment.delta,
+                    effective_assessment.current,
+                    effective_assessment.outcome,
+                    effective_assessment.reason_code,
+                    f"{effective_assessment.reason}; {termination_reason}",
+                    action_risk=effective_assessment.action_risk,
+                    decided_by=effective_assessment.decided_by,
+                )
             if existing_action is None:
                 db.add(
                     ActionRecord(
@@ -627,34 +734,20 @@ class DatabaseStore:
                     DecisionRecord(
                         id=str(uuid4()),
                         action_id=str(action.action_id),
-                        outcome=assessment.outcome.value,
-                        reason_codes=list(reason_codes),
-                        risk_before=assessment.previous,
-                        risk_delta=assessment.delta,
-                        risk_after=assessment.current,
+                        outcome=effective_assessment.outcome.value,
+                        reason_codes=list(effective_reasons),
+                        risk_before=effective_assessment.previous,
+                        risk_delta=effective_assessment.delta,
+                        risk_after=effective_assessment.current,
                         approval_id=str(approval_id) if approval_id else None,
                         intent_alignment=intent_alignment,
                         stage_timings_ms=timings,
                         total_latency_ms=total_latency_ms,
                         created_at=now,
-                        action_risk=assessment.action_risk,
-                        decided_by=assessment.decided_by,
+                        action_risk=effective_assessment.action_risk,
+                        decided_by=effective_assessment.decided_by,
                     )
                 )
-            head = db.scalar(
-                select(AuditHeadRecord)
-                .where(AuditHeadRecord.session_id == str(action.session_id))
-                .with_for_update()
-            )
-            if head is None:
-                head = AuditHeadRecord(
-                    session_id=str(action.session_id),
-                    last_sequence=0,
-                    last_hash="0" * 64,
-                    event_count=0,
-                )
-                db.add(head)
-                db.flush()
             event_id = uuid4()
             sequence = head.last_sequence + 1
             finding_codes = [finding.code for finding in findings]
@@ -665,16 +758,16 @@ class DatabaseStore:
                 sequence=sequence,
                 tool_name=action.tool_name,
                 safe_parameters=safe_parameters,
-                outcome=assessment.outcome.value,
-                reason_codes=list(reason_codes),
-                risk_before=assessment.previous,
-                risk_after=assessment.current,
+                outcome=effective_assessment.outcome.value,
+                reason_codes=list(effective_reasons),
+                risk_before=effective_assessment.previous,
+                risk_after=effective_assessment.current,
                 finding_codes=finding_codes,
                 stage_timings_ms=timings,
                 previous_hash=head.last_hash,
                 created_at=now,
                 intent_anchor_hash=intent_anchor_hash,
-                decided_by=assessment.decided_by,
+                decided_by=effective_assessment.decided_by,
                 actor=actor,
             )
             db.add(
@@ -684,18 +777,18 @@ class DatabaseStore:
                     session_id=str(action.session_id),
                     tool_name=action.tool_name,
                     safe_parameters=safe_parameters,
-                    outcome=assessment.outcome.value,
-                    reason_codes=list(reason_codes),
+                    outcome=effective_assessment.outcome.value,
+                    reason_codes=list(effective_reasons),
                     sequence=sequence,
                     previous_hash=head.last_hash,
                     entry_hash=entry_hash,
-                    risk_before=assessment.previous,
-                    risk_after=assessment.current,
+                    risk_before=effective_assessment.previous,
+                    risk_after=effective_assessment.current,
                     finding_codes=finding_codes,
                     stage_timings_ms=timings,
                     created_at=now,
                     intent_anchor_hash=intent_anchor_hash,
-                    decided_by=assessment.decided_by,
+                    decided_by=effective_assessment.decided_by,
                     actor=actor,
                 )
             )
@@ -707,10 +800,10 @@ class DatabaseStore:
                     id=str(uuid4()),
                     action_id=str(action.action_id),
                     session_id=str(action.session_id),
-                    previous_score=assessment.previous,
-                    delta=assessment.delta,
-                    new_score=assessment.current,
-                    reason=assessment.reason,
+                    previous_score=effective_assessment.previous,
+                    delta=effective_assessment.delta,
+                    new_score=effective_assessment.current,
+                    reason=effective_assessment.reason,
                     created_at=now,
                 )
             )
@@ -729,9 +822,11 @@ class DatabaseStore:
                         created_at=now,
                     )
                 )
-            session = db.get(SessionRecord, str(action.session_id))
             if session is not None:
-                session.risk_score = assessment.current
+                session.risk_score = effective_assessment.current
+                if terminate and termination_reason is not None:
+                    session.status = SessionStatus.REVOKED.value
+                    session.status_reason = termination_reason
             if approval_id is not None and existing_action is None:
                 if action_digest is None:
                     raise ValueError("Escalated decisions require an action digest")
@@ -745,12 +840,55 @@ class DatabaseStore:
                         status=ApprovalStatus.PENDING.value,
                         expires_at=now + timedelta(seconds=approval_ttl_seconds),
                         created_at=now,
-                        reason_codes=list(reason_codes),
+                        reason_codes=list(effective_reasons),
                     )
                 )
             db.commit()
         created = existing_action is None
-        return (approval_id if created else None, created)
+        return (approval_id if created else None, created, effective_assessment, effective_reasons)
+
+    @staticmethod
+    def _lock_or_create_audit_head(db: Any, session_id: str) -> AuditHeadRecord:
+        """Lock the session's audit head row, creating it atomically if missing."""
+        query = (
+            select(AuditHeadRecord)
+            .where(AuditHeadRecord.session_id == session_id)
+            .with_for_update()
+        )
+        head = db.scalar(query)
+        if head is not None:
+            return head
+        try:
+            with db.begin_nested():
+                db.add(
+                    AuditHeadRecord(
+                        session_id=session_id,
+                        last_sequence=0,
+                        last_hash="0" * 64,
+                        event_count=0,
+                    )
+                )
+                db.flush()
+        except IntegrityError:
+            pass
+        head = db.scalar(query)
+        if head is None:
+            raise RuntimeError("Audit head could not be locked")
+        return head
+
+    @staticmethod
+    def _count_blocks_in_tx(db: Any, session_id: str) -> int:
+        reason_lists = db.scalars(
+            select(DecisionRecord.reason_codes)
+            .join(ActionRecord, ActionRecord.id == DecisionRecord.action_id)
+            .where(
+                ActionRecord.session_id == session_id,
+                DecisionRecord.outcome == DecisionType.BLOCK.value,
+            )
+        )
+        return sum(
+            1 for codes in reason_lists if not codes or not set(codes) <= RENEWABLE_TOKEN_CODES
+        )
 
     def list_pending_approvals(self, owner: str) -> list[Approval]:
         """Pending approvals of the sessions owned by ``owner``, and of the users who named
@@ -890,7 +1028,7 @@ class DatabaseStore:
         resolution: ApprovalResolution,
         resolved_by: str | None = None,
     ) -> Approval:
-        with self.database.session() as db:
+        with self._locked_session() as db:
             record = db.scalar(
                 select(ApprovalRecord)
                 .where(ApprovalRecord.id == str(approval_id))
@@ -908,7 +1046,7 @@ class DatabaseStore:
             return self._to_approval(record)
 
     def consume_approval(self, approval_id: UUID, action_id: UUID) -> Approval:
-        with self.database.session() as db:
+        with self._locked_session() as db:
             record = db.scalar(
                 select(ApprovalRecord)
                 .where(ApprovalRecord.id == str(approval_id))
@@ -960,7 +1098,7 @@ class DatabaseStore:
             records = db.scalars(
                 select(AuditRecord)
                 .where(AuditRecord.session_id == str(session_id))
-                .order_by(AuditRecord.created_at, AuditRecord.id)
+                .order_by(AuditRecord.sequence, AuditRecord.id)
             ).all()
             return [
                 AuditEvent(
@@ -1223,17 +1361,7 @@ class DatabaseStore:
         """Blocks that count toward ending the session: every BLOCK except those caused only
         by an expired or stale intent token (``RENEWABLE_TOKEN_CODES``)."""
         with self.database.session() as db:
-            reason_lists = db.scalars(
-                select(DecisionRecord.reason_codes)
-                .join(ActionRecord, ActionRecord.id == DecisionRecord.action_id)
-                .where(
-                    ActionRecord.session_id == str(session_id),
-                    DecisionRecord.outcome == DecisionType.BLOCK.value,
-                )
-            )
-            return sum(
-                1 for codes in reason_lists if not codes or not set(codes) <= RENEWABLE_TOKEN_CODES
-            )
+            return self._count_blocks_in_tx(db, str(session_id))
 
     def findings_for_session(self, session_id: UUID) -> list[SecurityFinding]:
         with self.database.session() as db:
