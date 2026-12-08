@@ -61,21 +61,33 @@ Not included: the Ollama judge (add the `ollama` service from `compose.yaml` on 
 
 ### Database backups
 
-`scripts/backup_db.sh` makes one `pg_dump` backup (custom format, compressed) and checks that `pg_restore` can read it. It writes the backup to `ASGP_BACKUP_DIR` (default `./backups`) and keeps the newest `ASGP_BACKUP_KEEP` (default 14). Run it from cron or a systemd timer. For example, daily at 02:00:
+`scripts/backup_db.sh` makes one `pg_dump` backup (custom format, compressed), checks that `pg_restore` can read it, and **encrypts it with [age](https://age-encryption.org) to your backup public key** (ASGP-83). The dump is made and checked inside the database container, which already holds the data, and only the encrypted file `asgp-<time>.dump.age` reaches the backup host. The backup host needs only the public key, so someone who copies the backups, or takes over that host, cannot read them. The script writes to `ASGP_BACKUP_DIR` (default `./backups`) and keeps the newest `ASGP_BACKUP_KEEP` (default 14). Run it from cron or a systemd timer. For example, daily at 02:00:
 
 ```cron
-0 2 * * * cd /srv/asgp && scripts/backup_db.sh >>/var/log/asgp-backup.log 2>&1
+0 2 * * * cd /srv/asgp && ASGP_BACKUP_AGE_RECIPIENT=age1... scripts/backup_db.sh >>/var/log/asgp-backup.log 2>&1
 ```
 
-Or let Compose do it: `docker compose --profile ops up -d backup` dumps every `ASGP_BACKUP_INTERVAL_SECONDS` (default one day) into `./backups` with the same retention. For another Compose file, set `ASGP_COMPOSE`, for example `ASGP_COMPOSE="docker compose -f compose.prod.yaml --env-file deploy/prod.env"`. Copy the backups to another machine or to object storage: a backup on the database host is lost with that host.
+**The backup key.** Make it once, **on the machine you will restore from, not on the database or backup host**:
+
+```bash
+age-keygen -o asgp-backup.key        # the PRIVATE key: keep it offline (password manager, hardware token, safe)
+age-keygen -y asgp-backup.key        # prints the PUBLIC key, age1...: this is ASGP_BACKUP_AGE_RECIPIENT
+```
+
+- Give the backup job only the public key: `ASGP_BACKUP_AGE_RECIPIENT=age1...`, or `ASGP_BACKUP_AGE_RECIPIENTS_FILE` with one public key per line (for example two people who can each restore). The scripts refuse a private key (`AGE-SECRET-KEY-...`) given in either place.
+- The private key must not live on the database host, the backup host, or next to the backups, and never in the repository or `deploy/prod.env`. Whoever holds it can read every backup. If it is lost, the backups cannot be restored, so keep two copies in separate places.
+- To change keys: make a new pair, switch `ASGP_BACKUP_AGE_RECIPIENT`, and keep the old private key until the last backup made with it has aged out of retention.
+- **Without a recipient:** development writes a plain `.dump` and prints a warning. With `ASGP_ENVIRONMENT=production` (in the shell, or in the backend container that the script asks) the script refuses to write an unencrypted backup.
+
+Or let Compose do it: `docker compose --profile ops up -d backup` runs the `backup` service (`ops/backup`: the database image plus `age`). It dumps every `ASGP_BACKUP_INTERVAL_SECONDS` (default one day) into `./backups`, encrypted to `ASGP_BACKUP_AGE_RECIPIENT`, with the same retention and the same refusal in production. For another Compose file, set `ASGP_COMPOSE`, for example `ASGP_COMPOSE="docker compose -f compose.prod.yaml --env-file deploy/prod.env"`. Copy the backups to another machine or to object storage: a backup on the database host is lost with that host.
 
 ### Restore
 
 ```bash
-scripts/restore_db.sh backups/asgp-20261205T020000Z.dump
+ASGP_BACKUP_AGE_IDENTITY=/path/to/asgp-backup.key scripts/restore_db.sh backups/asgp-20261205T020000Z.dump.age
 ```
 
-This stops the backend, replaces the database contents with the backup in one transaction (`pg_restore --clean --if-exists`), starts the backend again and verifies every audit chain. CI does the whole cycle on every run of the Compose job (`scripts/check_backup_restore.sh`): it backs up a stack with audit events, destroys the database volume, starts an empty database, restores, and requires the same sessions with no problems.
+Run it from a machine that has the private key for the duration of the restore (for example an operator laptop with `ASGP_COMPOSE` pointing at the stack). The script first decrypts the whole file once: a wrong key or a damaged backup stops there, before anything is changed. It then stops the backend, streams the decrypted dump into `pg_restore` (`--clean --if-exists`, one transaction, so the plain dump is never written to disk), starts the backend again (also when the restore fails, since the database is then unchanged) and verifies every audit chain. A plain `.dump` from development is restored without a key. CI does the whole cycle, encrypted, on every run of the Compose job (`scripts/check_backup_restore.sh`). It makes a fresh key pair, backs up a stack with audit events, checks that only ciphertext was written, destroys the database volume, starts an empty database, restores with the private key, and requires the same sessions with no problems. It also runs the `backup` service once and decrypts its output.
 
 ### Scheduled audit-chain check and checkpoints
 
