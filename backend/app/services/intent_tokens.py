@@ -18,6 +18,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
@@ -26,6 +27,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PublicKey,
 )
 
+from app.core.audit_export import sign_export
 from app.core.canonical import canonical_json
 from app.domain.intents import IntentToken
 from app.domain.sessions import Session
@@ -82,9 +84,7 @@ def _parse_key_spec(spec: str) -> list[tuple[str | None, str]]:
         if ":" in item:
             kid, key_b64 = (part.strip() for part in item.split(":", 1))
             if not _KID_PATTERN.match(kid):
-                raise ValueError(
-                    "Intent signing key id must match ^[A-Za-z0-9._-]{1,64}$"
-                )
+                raise ValueError("Intent signing key id must match ^[A-Za-z0-9._-]{1,64}$")
             if not key_b64:
                 raise ValueError("Intent signing key entry is missing its base64 seed")
             entries.append((kid, key_b64))
@@ -159,6 +159,11 @@ class IntentTokenService:
     def active_public_keys(self) -> tuple[ActivePublicKey, ...]:
         return self._active_public_keys
 
+    def sign_audit_export(self, document: dict[str, Any]) -> dict[str, Any]:
+        """Sign an audit export with the current key (ASGP-86). The export domain prefix
+        (``asgp-audit-export/v1``) keeps it from ever verifying as an intent token."""
+        return sign_export(document, self._key, self._current_kid)
+
     def issue(self, session: Session, *, now: datetime | None = None) -> IntentToken:
         issued = now or datetime.now(UTC)
         expires = issued + self.ttl
@@ -202,9 +207,7 @@ class IntentTokenService:
         # valid only when signed by the current key; a token signed by any
         # other key still fails closed as an invalid signature.
         verify_key = (
-            self._public
-            if not isinstance(kid, str) or not kid
-            else self._verify_keys.get(kid)
+            self._public if not isinstance(kid, str) or not kid else self._verify_keys.get(kid)
         )
         if verify_key is None:
             return TokenCheck(False, "INTENT_TOKEN_UNKNOWN_KEY")

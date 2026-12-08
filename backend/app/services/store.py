@@ -7,9 +7,20 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
+from app.core.audit_export import (
+    EXPORT_FORMAT,
+    EXPORT_VERSION,
+    GENESIS_HASH,
+    PRUNE_VERSION,
+    chain_problems,
+    prune_problems,
+    sign_prune,
+    utc_text,
+)
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
 from app.core.metric_counters import MetricCounterStore
 from app.db.models import (
@@ -18,6 +29,7 @@ from app.db.models import (
     ApprovalBackupRecord,
     ApprovalRecord,
     AuditHeadRecord,
+    AuditPruneRecord,
     AuditRecord,
     DecisionRecord,
     IntentAnchorRecord,
@@ -92,8 +104,11 @@ class DatabaseStore:
         *,
         shared_metric_counter_store: MetricCounterStore | None = None,
         metric_counter_flush_interval_seconds: float = 5.0,
+        audit_prune_public_key: Ed25519PublicKey | None = None,
     ) -> None:
         self.database = database
+        # Trusted key for retention records (ASGP-86): ASGP_CHECKPOINT_PUBLIC_KEY.
+        self.audit_prune_public_key = audit_prune_public_key
         self.metric_counter_store = BufferedMetricCounterStore(
             DatabaseMetricCounterStore(database, shared_store=shared_metric_counter_store),
             flush_interval_seconds=metric_counter_flush_interval_seconds,
@@ -1124,48 +1139,52 @@ class DatabaseStore:
                 for record in records
             ]
 
+    def audit_prune(self, session_id: UUID) -> dict[str, Any] | None:
+        """The signed retention record of a session whose oldest events were removed."""
+        with self.database.session() as db:
+            record = db.get(AuditPruneRecord, str(session_id))
+            return self._prune_dict(record) if record else None
+
+    @staticmethod
+    def _prune_dict(record: AuditPruneRecord) -> dict[str, Any]:
+        return {
+            "version": PRUNE_VERSION,
+            "session_id": record.session_id,
+            "through_sequence": record.through_sequence,
+            "last_hash": record.last_hash,
+            "event_count": record.event_count,
+            "pruned_at": record.pruned_at,
+            "public_key": record.public_key,
+            "signature": record.signature,
+        }
+
     def verify_audit_chain(self, session_id: UUID) -> AuditVerification:
         events = self.audit_for_session(session_id)
         errors: list[str] = []
-        expected_previous = "0" * 64
-        expected_sequence = 1
-        for event in events:
-            if event.sequence != expected_sequence:
-                errors.append(f"Sequence gap at event {event.event_id}")
-            if event.previous_hash != expected_previous:
-                errors.append(f"Previous hash mismatch at event {event.event_id}")
-            calculated = audit_entry_hash(
-                event_id=str(event.event_id),
-                action_id=str(event.action_id),
-                session_id=str(event.session_id),
-                sequence=event.sequence,
-                tool_name=event.tool_name,
-                safe_parameters=event.safe_parameters,
-                outcome=event.outcome.value,
-                reason_codes=list(event.reason_codes),
-                risk_before=event.risk_before,
-                risk_after=event.risk_after,
-                finding_codes=list(event.finding_codes),
-                stage_timings_ms=event.stage_timings_ms,
-                previous_hash=event.previous_hash,
-                created_at=event.created_at,
-                intent_anchor_hash=event.intent_anchor_hash,
-                decided_by=event.decided_by,
-                actor=event.actor,
-            )
-            if calculated != event.entry_hash:
-                errors.append(f"Entry hash mismatch at event {event.event_id}")
-            expected_previous = event.entry_hash
-            expected_sequence += 1
+        start_sequence, start_hash, removed = 1, GENESIS_HASH, 0
+        prune = self.audit_prune(session_id)
+        if prune is not None:
+            # Events 1..through were removed by retention (ASGP-86): the chain continues from
+            # the signed record, which only the audit checkpoint key can make.
+            errors += prune_problems(prune, str(session_id), self.audit_prune_public_key)
+            start_sequence = prune["through_sequence"] + 1
+            start_hash = prune["last_hash"]
+            removed = prune["event_count"]
+        chain, expected_previous = chain_problems(
+            [event.model_dump() for event in events],
+            start_sequence=start_sequence,
+            start_hash=start_hash,
+        )
+        errors += chain
         with self.database.session() as db:
             head = db.get(AuditHeadRecord, str(session_id))
             if head is None:
-                if events:
+                if events or prune is not None:
                     errors.append("Audit head is missing")
-                head_count, head_hash = 0, "0" * 64
+                head_count, head_hash = 0, GENESIS_HASH
             else:
                 head_count, head_hash = head.event_count, head.last_hash
-        if head_count != len(events):
+        if head_count != removed + len(events):
             errors.append("Audit head event count mismatch")
         if head_hash != expected_previous:
             errors.append("Audit head hash mismatch")
@@ -1186,6 +1205,132 @@ class DatabaseStore:
             verified_hash=expected_previous,
             errors=tuple(errors),
         )
+
+    def audit_export_document(self, session_id: UUID) -> dict[str, Any]:
+        """One session's audit trail for export (unsigned), read in one transaction."""
+        with self.database.session() as db:
+            records = db.scalars(
+                select(AuditRecord)
+                .where(AuditRecord.session_id == str(session_id))
+                .order_by(AuditRecord.sequence, AuditRecord.id)
+            ).all()
+            head = db.get(AuditHeadRecord, str(session_id))
+            prune = db.get(AuditPruneRecord, str(session_id))
+            events = [
+                {
+                    "event_id": record.id,
+                    "action_id": record.action_id,
+                    "session_id": record.session_id,
+                    "sequence": record.sequence,
+                    "tool_name": record.tool_name,
+                    "safe_parameters": record.safe_parameters,
+                    "outcome": record.outcome,
+                    "reason_codes": list(record.reason_codes),
+                    "risk_before": record.risk_before,
+                    "risk_after": record.risk_after,
+                    "finding_codes": list(record.finding_codes),
+                    "stage_timings_ms": record.stage_timings_ms,
+                    "previous_hash": record.previous_hash,
+                    "entry_hash": record.entry_hash,
+                    "created_at": utc_text(record.created_at),
+                    "intent_anchor_hash": record.intent_anchor_hash,
+                    "decided_by": record.decided_by,
+                    "actor": record.actor,
+                }
+                for record in records
+            ]
+            return {
+                "format": EXPORT_FORMAT,
+                "version": EXPORT_VERSION,
+                "session_id": str(session_id),
+                "exported_at": utc_text(datetime.now(UTC)),
+                "head": {
+                    "last_sequence": head.last_sequence if head else 0,
+                    "last_hash": head.last_hash if head else GENESIS_HASH,
+                    "event_count": head.event_count if head else 0,
+                },
+                "pruned": self._prune_dict(prune) if prune else None,
+                "events": events,
+            }
+
+    def ended_audited_sessions(self) -> list[UUID]:
+        """Sessions that have ended (revoked) and still keep audit events: retention candidates."""
+        with self.database.session() as db:
+            ids = db.scalars(
+                select(SessionRecord.id)
+                .where(SessionRecord.status != SessionStatus.ACTIVE.value)
+                .where(
+                    select(AuditRecord.id)
+                    .where(AuditRecord.session_id == SessionRecord.id)
+                    .exists()
+                )
+            ).all()
+        return sorted(UUID(value) for value in ids)
+
+    def prune_audit(
+        self, session_id: UUID, *, older_than: datetime, key: Ed25519PrivateKey
+    ) -> dict[str, Any] | None:
+        """Remove an ended session's audit events created before ``older_than`` (ASGP-86).
+
+        Only a prefix of the chain is removed (events are in time order, and the first newer
+        event stops it), and in the same transaction a signed retention record says where the
+        remaining chain starts, so it still verifies. Returns the new record, or None when
+        nothing was removed. Callers verify the chain first (``python -m app.ops prune``).
+        """
+        with self._locked_session() as db:
+            head = db.scalar(
+                select(AuditHeadRecord)
+                .where(AuditHeadRecord.session_id == str(session_id))
+                .with_for_update()
+            )
+            session = db.get(SessionRecord, str(session_id))
+            if head is None or session is None or session.status == SessionStatus.ACTIVE.value:
+                return None
+            cutoff = older_than if older_than.tzinfo else older_than.replace(tzinfo=UTC)
+            records = db.scalars(
+                select(AuditRecord)
+                .where(AuditRecord.session_id == str(session_id))
+                .order_by(AuditRecord.sequence)
+            ).all()
+            removable = []
+            for record in records:
+                created = record.created_at
+                created = created if created.tzinfo else created.replace(tzinfo=UTC)
+                if created >= cutoff:
+                    break
+                removable.append(record)
+            if not removable:
+                return None
+            existing = db.get(AuditPruneRecord, str(session_id))
+            first_expected = existing.through_sequence + 1 if existing else 1
+            if removable[0].sequence != first_expected:
+                raise RuntimeError("Audit chain does not start where retention expects")
+            last = removable[-1]
+            signed = sign_prune(
+                key,
+                session_id=str(session_id),
+                through_sequence=last.sequence,
+                last_hash=last.entry_hash,
+                event_count=(existing.event_count if existing else 0) + len(removable),
+                pruned_at=datetime.now(UTC),
+            )
+            if existing is None:
+                existing = AuditPruneRecord(session_id=str(session_id))
+                db.add(existing)
+            existing.through_sequence = signed["through_sequence"]
+            existing.last_hash = signed["last_hash"]
+            existing.event_count = signed["event_count"]
+            existing.pruned_at = signed["pruned_at"]
+            existing.public_key = signed["public_key"]
+            existing.signature = signed["signature"]
+            db.execute(
+                delete(AuditRecord).where(
+                    AuditRecord.session_id == str(session_id),
+                    AuditRecord.sequence <= last.sequence,
+                )
+            )
+            db.commit()
+            return signed
 
     def pipeline_metrics(self) -> dict[str, object]:
         with self.database.session() as db:

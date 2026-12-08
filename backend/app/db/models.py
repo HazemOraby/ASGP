@@ -176,6 +176,21 @@ class AuditHeadRecord(Base):
     event_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
+class AuditPruneRecord(Base):
+    """Signed retention record (ASGP-86): events 1..through_sequence were removed."""
+
+    __tablename__ = "audit_prunes"
+
+    session_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    through_sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    last_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    event_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The signed UTC text, kept as signed so the signature checks byte for byte.
+    pruned_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    public_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    signature: Mapped[str] = mapped_column(String(200), nullable=False)
+
+
 class MetricCounterRecord(Base):
     """Durable process-independent counters used by operational metrics."""
 

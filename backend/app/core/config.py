@@ -38,11 +38,10 @@ def resolve_workers(
             raise ValueError("ASGP_WORKERS must be an integer between 1 and 64")
         return workers
     env_name = (
-        environment
-        or os.getenv("ASGP_ENVIRONMENT")
-        or os.getenv("ASGP_ENV")
-        or "development"
-    ).strip().lower()
+        (environment or os.getenv("ASGP_ENVIRONMENT") or os.getenv("ASGP_ENV") or "development")
+        .strip()
+        .lower()
+    )
     return default_workers(cpu_count) if env_name == "production" else 1
 
 
@@ -76,6 +75,9 @@ class Settings(BaseModel):
     intent_signing_key: str = ""
     intent_previous_signing_keys: str = ""
     intent_token_ttl_seconds: int = Field(default=3600, ge=60, le=7 * 24 * 3600)
+    # Public key of the audit checkpoint key: checks retention records (ASGP-86). Empty = a
+    # session whose oldest events were removed reports that it can't be checked.
+    checkpoint_public_key: str = ""
     # Maximum lifetime of a user's standing pre-approval.
     preapproval_ttl_seconds: int = Field(default=24 * 3600, ge=60, le=30 * 24 * 3600)
     # API rate limiting (ASGP-11)
@@ -166,6 +168,7 @@ class Settings(BaseModel):
             intent_signing_key=env("ASGP_INTENT_SIGNING_KEY", ""),
             intent_previous_signing_keys=env("ASGP_INTENT_PREVIOUS_SIGNING_KEYS", ""),
             intent_token_ttl_seconds=int(env("ASGP_INTENT_TOKEN_TTL_SECONDS", "3600")),
+            checkpoint_public_key=env("ASGP_CHECKPOINT_PUBLIC_KEY", "").strip(),
             preapproval_ttl_seconds=int(env("ASGP_PREAPPROVAL_TTL_SECONDS", "86400")),
             rate_limit_enabled=rate_limit_enabled,
             rate_limit_verify_requests=int(env("ASGP_RATE_LIMIT_VERIFY_REQUESTS", "120")),
