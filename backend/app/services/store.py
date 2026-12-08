@@ -1,6 +1,5 @@
 import logging
 import math
-import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
@@ -12,6 +11,7 @@ from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.canonical import audit_entry_hash, intent_anchor_digest
+from app.core.metric_counters import MetricCounterStore
 from app.db.models import (
     ActionRecord,
     AgentRecord,
@@ -53,6 +53,7 @@ from app.domain.tools import (
 )
 from app.services.behavior import Activity
 from app.services.intent_tokens import RENEWABLE_TOKEN_CODES
+from app.services.metric_counters import BufferedMetricCounterStore, DatabaseMetricCounterStore
 from app.services.risk import DecisionLayer, RiskAssessment, RiskEngine
 
 
@@ -85,18 +86,36 @@ LATENCY_BUCKETS_SECONDS = (
 
 
 class DatabaseStore:
-    def __init__(self, database: Database) -> None:
+    def __init__(
+        self,
+        database: Database,
+        *,
+        shared_metric_counter_store: MetricCounterStore | None = None,
+        metric_counter_flush_interval_seconds: float = 5.0,
+    ) -> None:
         self.database = database
-        self._metrics_lock = threading.Lock()
-        self._audit_check_failures = 0
+        self.metric_counter_store = BufferedMetricCounterStore(
+            DatabaseMetricCounterStore(database, shared_store=shared_metric_counter_store),
+            flush_interval_seconds=metric_counter_flush_interval_seconds,
+        )
+
+    def increment_metric_counter(self, name: str, amount: int = 1) -> None:
+        self.metric_counter_store.increment_metric_counter(name, amount)
+
+    def metric_counter_values(self, prefix: str) -> dict[str, int]:
+        return self.metric_counter_store.metric_counter_values(prefix)
+
+    def flush_metric_counters(self) -> bool:
+        return self.metric_counter_store.flush()
+
+    def close(self) -> bool:
+        return self.metric_counter_store.close()
 
     def record_audit_check_failure(self) -> None:
-        with self._metrics_lock:
-            self._audit_check_failures += 1
+        self.increment_metric_counter("audit_check_failures")
 
     def audit_check_failures(self) -> int:
-        with self._metrics_lock:
-            return self._audit_check_failures
+        return self.metric_counter_values("audit_check_failures").get("audit_check_failures", 0)
 
     @contextmanager
     def _locked_session(self) -> Iterator[Any]:
@@ -1151,7 +1170,10 @@ class DatabaseStore:
         if head_hash != expected_previous:
             errors.append("Audit head hash mismatch")
         if errors:
-            self.record_audit_check_failure()
+            try:
+                self.record_audit_check_failure()
+            except Exception:
+                logger.exception("Could not persist failed audit verification metric")
             logger.warning(
                 "Audit chain verification failed: error_count=%d",
                 len(errors),

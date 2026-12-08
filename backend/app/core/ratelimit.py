@@ -14,6 +14,8 @@ from typing import Any, Protocol
 
 import anyio
 
+from app.core.metric_counters import MetricCounterStore
+
 # Idle subjects are dropped every this many limiter operations, bounding memory.
 _SWEEP_INTERVAL = 1024
 
@@ -43,19 +45,52 @@ class LimiterBackend(Protocol):
 
 
 class _RejectionCounter:
-    """Per-process count of 429 answers for /metrics (each worker reports its own)."""
+    """Count 429s locally and, when configured, in shared durable storage."""
 
-    def _init_rejections(self) -> None:
+    def _init_rejections(self, counter_store: MetricCounterStore | None = None) -> None:
         self._rejections_lock = threading.Lock()
         self._rejections: dict[str, int] = {"verify": 0, "auth_fail": 0}
+        self._counter_store = counter_store
+        self._counter_store_failure_logged = False
 
     def record_rejection(self, bucket: str) -> None:
         with self._rejections_lock:
             self._rejections[bucket] = self._rejections.get(bucket, 0) + 1
+        if self._counter_store is not None:
+            try:
+                self._counter_store.increment_metric_counter(f"rate_limit_rejections:{bucket}")
+            except Exception as error:
+                self._log_counter_store_failure("enqueue", error)
+            else:
+                self._clear_counter_store_failure()
 
     def rejection_counts(self) -> dict[str, int]:
         with self._rejections_lock:
-            return dict(self._rejections)
+            local = dict(self._rejections)
+        if self._counter_store is None:
+            return local
+        try:
+            values = self._counter_store.metric_counter_values("rate_limit_rejections:")
+        except Exception as error:
+            self._log_counter_store_failure("read", error)
+            return local
+        self._clear_counter_store_failure()
+        return {bucket: values.get(f"rate_limit_rejections:{bucket}", 0) for bucket in local}
+
+    def _log_counter_store_failure(self, operation: str, error: Exception) -> None:
+        with self._rejections_lock:
+            if self._counter_store_failure_logged:
+                return
+            self._counter_store_failure_logged = True
+        logging.getLogger(__name__).warning(
+            "Could not %s shared rate-limit rejection metrics (%s).",
+            operation,
+            type(error).__name__,
+        )
+
+    def _clear_counter_store_failure(self) -> None:
+        with self._rejections_lock:
+            self._counter_store_failure_logged = False
 
 
 class RateLimiter(_RejectionCounter):
@@ -65,11 +100,16 @@ class RateLimiter(_RejectionCounter):
     workers a subject can make up to N times the configured number of requests.
     """
 
-    def __init__(self, *, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        counter_store: MetricCounterStore | None = None,
+    ) -> None:
         self._clock = clock
         self._lock = threading.Lock()
         self._buckets: dict[tuple[str, str], deque[float]] = {}
-        self._init_rejections()
+        self._init_rejections(counter_store)
         self._operations = 0
 
     @property
@@ -172,13 +212,13 @@ return {allowed, used, retry}
 class RedisRateLimiter(_RejectionCounter):
     """Shared sliding-window limiter. Redis time avoids skew between workers."""
 
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, *, counter_store: MetricCounterStore | None = None) -> None:
         try:
             import redis
         except ImportError as error:
             raise RuntimeError("Install asgp-backend[redis] for Redis rate limiting") from error
         self._client = redis.Redis.from_url(url, socket_connect_timeout=2, socket_timeout=2)
-        self._init_rejections()
+        self._init_rejections(counter_store)
 
     def _evaluate(
         self, bucket: str, subject: str, *, limit: int, window_seconds: int, action: str

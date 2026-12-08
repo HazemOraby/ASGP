@@ -219,7 +219,7 @@ Both `GET /api/v1/metrics` and `GET /metrics` expose Prometheus text format (`te
 | `asgp_audit_check_failures_total` | Counter | — | Total failed audit hash-chain verification checks |
 | `asgp_approval_webhook_deliveries_total` | Counter | `result` (`sent`, `failed`, `dropped`) | Approval webhook events (ASGP-87) |
 
-`asgp_rate_limit_rejections_total`, `asgp_audit_check_failures_total` and `asgp_approval_webhook_deliveries_total` are counted in each backend process and start at zero when it restarts; with several workers, sum them across the scrape targets. The other metrics come from the database.
+`asgp_rate_limit_rejections_total` and `asgp_audit_check_failures_total` are buffered in each backend process and flushed as coalesced deltas every 5 seconds and on graceful shutdown. This keeps database and Redis writes off the request path. A forced process termination can lose up to one flush interval of increments. The flushed values are shared across workers. With the database backend, they survive application restarts as long as the database data is retained. With `ASGP_RATE_LIMIT_BACKEND=redis`, Redis persistence must be enabled for counters to survive Redis restarts; deleting or resetting Redis loses its counters. `asgp_approval_webhook_deliveries_total` uses atomic database counters. Scrape one backend target for each shared value; do not sum these counters across workers. Decision and approval metrics are also database-backed. The judge state gauge and state-change counter describe the local judge instance in each worker.
 
 ### Suggested alerts
 

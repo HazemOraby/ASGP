@@ -2,6 +2,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import anyio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -29,6 +30,7 @@ from app.services.ai import AIProvider
 from app.services.container import PipelineOptions, build_container
 from app.services.intent import ScopeDrafter
 from app.services.judge import Judge
+from app.services.metric_counters import RedisMetricCounterStore
 from app.services.notify import ApprovalNotifier
 
 
@@ -39,8 +41,13 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     yield
     services = getattr(application.state, "services", None)
     notifier = getattr(services, "notifier", None)
-    if notifier is not None:
-        notifier.close()  # deliver queued approval events before the process ends
+    try:
+        if notifier is not None:
+            notifier.close()  # finish queued events before flushing their counters
+    finally:
+        store = getattr(services, "store", None)
+        if store is not None:
+            await anyio.to_thread.run_sync(store.close)
 
 
 def create_app(
@@ -67,6 +74,11 @@ def create_app(
     request_timeout_seconds: float | None = None,
 ) -> FastAPI:
     settings = get_settings()
+    metric_counter_store = (
+        RedisMetricCounterStore(settings.rate_limit_redis_url)
+        if settings.rate_limit_backend == "redis"
+        else None
+    )
     hsts = settings.environment == "production" if hsts_enabled is None else hsts_enabled
     body_limit = (
         settings.max_request_body_bytes
@@ -156,6 +168,7 @@ def create_app(
         judge=judge,
         drafter=drafter,
         notifier=notifier,
+        metric_counter_store=metric_counter_store,
     )
     application.state.auth = auth
     rl_verify_limit = (
@@ -174,9 +187,12 @@ def create_app(
         else rate_limit_window_seconds
     )
     limiter = rate_limiter or (
-        RedisRateLimiter(settings.rate_limit_redis_url)
+        RedisRateLimiter(
+            settings.rate_limit_redis_url,
+            counter_store=application.state.services.store,
+        )
         if rl_enabled and settings.rate_limit_backend == "redis"
-        else RateLimiter()
+        else RateLimiter(counter_store=application.state.services.store)
     )
     application.state.rate_limiter = limiter
 
