@@ -146,7 +146,6 @@ def test_base_images_are_pinned_by_digest() -> None:
     ]
     # Check every image, including services added by other changes (e.g. Redis).
     assert compose_images
-    assert dev_services["backup"]["image"] == dev_services["postgres"]["image"]
     assert dev_services["postgres"]["image"] == SERVICES["postgres"]["image"]
     assert dev_services["ollama"]["image"] == dev_services["ollama-pull"]["image"]
 
@@ -156,10 +155,16 @@ def test_base_images_are_pinned_by_digest() -> None:
         "Dockerfile.demo",
         "frontend/Dockerfile",
         "frontend/Dockerfile.prod",
+        "ops/backup/Dockerfile",
     ):
         text = (ROOT / dockerfile).read_text(encoding="utf-8")
         dockerfile_images += re.findall(r"^FROM\s+(\S+)", text, flags=re.MULTILINE)
-    assert len(dockerfile_images) == 5
+    assert len(dockerfile_images) == 6
+    # The backup image (ASGP-83) is the database image plus age, so pg_dump matches the server.
+    backup_base = re.findall(
+        r"^FROM\s+(\S+)", (ROOT / "ops/backup/Dockerfile").read_text(encoding="utf-8"), re.M
+    )
+    assert backup_base == [dev_services["postgres"]["image"]]
 
     all_images = [*compose_images, *dockerfile_images]
     unpinned = [image for image in all_images if not PINNED.match(image)]
@@ -169,7 +174,7 @@ def test_base_images_are_pinned_by_digest() -> None:
 def test_dependabot_updates_the_pinned_images() -> None:
     config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
     ecosystems = {entry["package-ecosystem"]: entry for entry in config["updates"]}
-    assert {"/backend", "/frontend"} <= set(ecosystems["docker"]["directories"])
+    assert {"/backend", "/frontend", "/ops/backup"} <= set(ecosystems["docker"]["directories"])
     assert "/" in ecosystems["docker-compose"]["directories"]
 
 

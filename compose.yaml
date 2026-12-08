@@ -79,7 +79,7 @@ services:
   # and audit checks".
   backup:
     profiles: ["ops"]
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    build: ./ops/backup
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,23 +90,15 @@ services:
       PGDATABASE: asgp
       ASGP_BACKUP_INTERVAL_SECONDS: ${ASGP_BACKUP_INTERVAL_SECONDS:-86400}
       ASGP_BACKUP_KEEP: ${ASGP_BACKUP_KEEP:-14}
+      # The age PUBLIC key the dumps are encrypted to (ASGP-83). Empty: plain dumps and a warning
+      # (development only); ASGP_ENVIRONMENT=production refuses to start without it.
+      ASGP_BACKUP_AGE_RECIPIENT: ${ASGP_BACKUP_AGE_RECIPIENT:-}
+      ASGP_ENVIRONMENT: ${ASGP_ENVIRONMENT:-development}
     volumes:
       - ./backups:/backups
-    # A dump every interval (pg_dump custom format), checked with pg_restore --list, keeping the
-    # newest ASGP_BACKUP_KEEP. Restore with scripts/restore_db.sh.
-    entrypoint: ["sh", "-c"]
-    command:
-      - |
-        while true; do
-          f=/backups/asgp-$$(date -u +%Y%m%dT%H%M%SZ).dump
-          if pg_dump --format=custom -f "$$f.partial" && pg_restore --list "$$f.partial" >/dev/null; then
-            mv "$$f.partial" "$$f" && echo "Backup written: $$f"
-            ls -1 /backups/asgp-*.dump | sort -r | tail -n +$$((ASGP_BACKUP_KEEP + 1)) | xargs -r rm -f
-          else
-            rm -f "$$f.partial"; echo "BACKUP FAILED at $$(date -u)" >&2
-          fi
-          sleep "$$ASGP_BACKUP_INTERVAL_SECONDS"
-        done
+    # A dump every interval (pg_dump custom format), checked with pg_restore --list, encrypted
+    # with age, keeping the newest ASGP_BACKUP_KEEP (ops/backup/backup-loop.sh). Restore with
+    # scripts/restore_db.sh.
 
   audit-monitor:
     profiles: ["ops"]
