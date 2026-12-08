@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from app.core.metric_counters import MetricCounterStore
 from app.db.session import Database
 from app.services.ai import AIProvider, IntentAlignmentService
 from app.services.behavior import BehavioralAnalyzer
@@ -58,12 +59,13 @@ def build_container(
     judge: Judge | None = None,
     drafter: ScopeDrafter | None = None,
     notifier: ApprovalNotifier | None = None,
+    metric_counter_store: MetricCounterStore | None = None,
 ) -> ServiceContainer:
     options = options or PipelineOptions()
     database = Database(database_url)
     if initialize_schema:
         database.create_schema()
-    store = DatabaseStore(database)
+    store = DatabaseStore(database, shared_metric_counter_store=metric_counter_store)
     provider = ai_provider or build_alignment_provider(
         options.alignment_provider, model=options.embedding_model
     )
@@ -89,7 +91,10 @@ def build_container(
             options.approval_webhook_url,
             options.approval_webhook_secret,
             timeout_seconds=options.approval_webhook_timeout_seconds,
+            counter_store=store,
         )
+    elif notifier is not None and getattr(notifier, "counter_store", None) is None:
+        notifier.counter_store = store
     governance = GovernanceService(
         store,
         PermissionPolicy(),

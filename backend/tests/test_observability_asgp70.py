@@ -338,3 +338,192 @@ def test_redis_limiter_counts_its_429_answers() -> None:
     anyio.run(middleware, scope, receive, send)
     assert messages[0]["status"] == 429
     assert limiter.rejection_counts()["verify"] + limiter.rejection_counts()["auth_fail"] == 1
+
+
+def test_operational_metric_counters_are_shared_and_survive_restart(tmp_path: Path) -> None:
+    """Independent workers and a recreated store see the same durable counters."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.core.ratelimit import RateLimiter
+    from app.db.session import Database
+    from app.services.notify import ApprovalNotifier
+    from app.services.store import DatabaseStore
+    from httpx import MockTransport, Response
+
+    db_url = f"sqlite+pysqlite:///{(tmp_path / 'persistent-metrics.db').as_posix()}"
+    first_database = Database(db_url)
+    first_database.create_schema()
+    first_store = DatabaseStore(first_database)
+    second_store = DatabaseStore(Database(db_url))
+    first_worker = RateLimiter(counter_store=first_store)
+    second_worker = RateLimiter(counter_store=second_store)
+
+    first_worker.record_rejection("verify")
+    second_worker.record_rejection("verify")
+    second_worker.record_rejection("auth_fail")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(
+            pool.map(
+                lambda worker: [worker.record_rejection("verify") for _ in range(10)],
+                [first_worker, second_worker] * 2,
+            )
+        )
+    first_store.record_audit_check_failure()
+    notifier = ApprovalNotifier(
+        "https://approver.example.test/webhook",
+        "test-secret",
+        transport=MockTransport(lambda _: Response(204)),
+        counter_store=first_store,
+    )
+    notifier._count("sent")
+    first_store.flush_metric_counters()
+    second_store.flush_metric_counters()
+
+    assert first_worker.rejection_counts() == {"verify": 42, "auth_fail": 1}
+    assert second_worker.rejection_counts() == {"verify": 42, "auth_fail": 1}
+    assert second_store.audit_check_failures() == 1
+    assert notifier.counts() == {"sent": 1, "failed": 0, "dropped": 0}
+
+    # A fresh process/store, like a restart, starts with no local state but reads durable totals.
+    restarted_store = DatabaseStore(Database(db_url))
+    restarted_worker = RateLimiter(counter_store=restarted_store)
+    assert restarted_worker.rejection_counts() == {"verify": 42, "auth_fail": 1}
+    assert restarted_store.audit_check_failures() == 1
+    assert restarted_store.prometheus_metrics_snapshot()["audit_check_failures"] == 1
+    restarted_notifier = ApprovalNotifier(
+        "https://approver.example.test/webhook",
+        "test-secret",
+        transport=MockTransport(lambda _: Response(204)),
+        counter_store=restarted_store,
+    )
+    assert restarted_notifier.counts() == {"sent": 1, "failed": 0, "dropped": 0}
+
+    notifier.close()
+    restarted_notifier.close()
+    first_store.close()
+    second_store.close()
+    restarted_store.close()
+    first_database.engine.dispose()
+
+
+def test_redis_operational_counters_are_shared_between_app_instances(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Apps configured for Redis read rate-limit and audit totals from shared Redis state."""
+    import threading
+
+    import app.main as main_module
+    from app.services.metric_counters import RedisMetricCounterStore
+
+    class SharedRedisState:
+        def __init__(self) -> None:
+            self.values: dict[str, int] = {}
+            self.lock = threading.Lock()
+
+    class RedisClient:
+        def __init__(self, state: SharedRedisState) -> None:
+            self.state = state
+
+        def incrby(self, key: str, amount: int) -> int:
+            with self.state.lock:
+                self.state.values[key] = self.state.values.get(key, 0) + amount
+                return self.state.values[key]
+
+        def mget(self, keys: list[str]) -> list[int | None]:
+            with self.state.lock:
+                return [self.state.values.get(key) for key in keys]
+
+    settings = get_settings().model_copy(
+        update={"environment": "test", "rate_limit_backend": "redis", "rate_limit_enabled": False}
+    )
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    redis_state = SharedRedisState()
+    monkeypatch.setattr(
+        main_module,
+        "RedisMetricCounterStore",
+        lambda url: RedisMetricCounterStore(url, client=RedisClient(redis_state)),
+    )
+
+    first_app = create_app(
+        database_url=f"sqlite+pysqlite:///{(tmp_path / 'redis-worker-one.db').as_posix()}",
+        initialize_schema=True,
+        auth_mode="disabled",
+    )
+    second_app = create_app(
+        database_url=f"sqlite+pysqlite:///{(tmp_path / 'redis-worker-two.db').as_posix()}",
+        initialize_schema=True,
+        auth_mode="disabled",
+    )
+
+    first_app.state.rate_limiter.record_rejection("verify")
+    second_app.state.rate_limiter.record_rejection("verify")
+    second_app.state.services.store.record_audit_check_failure()
+    first_app.state.services.store.flush_metric_counters()
+    second_app.state.services.store.flush_metric_counters()
+
+    assert first_app.state.rate_limiter.rejection_counts() == {"verify": 2, "auth_fail": 0}
+    assert second_app.state.rate_limiter.rejection_counts() == {"verify": 2, "auth_fail": 0}
+    assert first_app.state.services.store.audit_check_failures() == 1
+    assert second_app.state.services.store.audit_check_failures() == 1
+    assert first_app.state.services.store.prometheus_metrics_snapshot()["audit_check_failures"] == 1
+
+    restarted_app = create_app(
+        database_url=f"sqlite+pysqlite:///{(tmp_path / 'redis-worker-restarted.db').as_posix()}",
+        initialize_schema=True,
+        auth_mode="disabled",
+    )
+    assert restarted_app.state.rate_limiter.rejection_counts() == {"verify": 2, "auth_fail": 0}
+    assert restarted_app.state.services.store.audit_check_failures() == 1
+
+    for app in (first_app, second_app, restarted_app):
+        app.state.services.store.close()
+
+
+def test_actual_redis_counters_are_shared_between_app_instances(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The CI Redis service backs counters from independent configured app instances."""
+    import os
+
+    import app.main as main_module
+    import pytest
+
+    redis_url = os.getenv("ASGP_TEST_REDIS_URL")
+    if not redis_url:
+        pytest.skip("requires the CI Redis service (ASGP_TEST_REDIS_URL)")
+
+    settings = get_settings().model_copy(
+        update={
+            "environment": "test",
+            "rate_limit_backend": "redis",
+            "rate_limit_redis_url": redis_url,
+            "rate_limit_enabled": False,
+        }
+    )
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+
+    apps = [
+        create_app(
+            database_url=f"sqlite+pysqlite:///{(tmp_path / f'redis-app-{index}.db').as_posix()}",
+            initialize_schema=True,
+            auth_mode="disabled",
+        )
+        for index in range(2)
+    ]
+    initial_rejections = apps[0].state.rate_limiter.rejection_counts()
+    initial_audit_failures = apps[0].state.services.store.audit_check_failures()
+
+    apps[0].state.rate_limiter.record_rejection("verify")
+    apps[1].state.rate_limiter.record_rejection("verify")
+    apps[1].state.services.store.record_audit_check_failure()
+    for app in apps:
+        app.state.services.store.flush_metric_counters()
+
+    for app in apps:
+        assert app.state.rate_limiter.rejection_counts()["verify"] == (
+            initial_rejections["verify"] + 2
+        )
+        assert app.state.services.store.audit_check_failures() == initial_audit_failures + 1
+
+    for app in apps:
+        app.state.services.store.close()
