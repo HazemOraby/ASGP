@@ -20,7 +20,7 @@ from app.core.config import (
     resolve_workers,
 )
 from app.core.ratelimit import RateLimiter
-from app.db.models import AuditHeadRecord
+from app.db.models import AuditHeadRecord, SessionRecord
 from app.main import create_app
 from asgp_sdk import ActionRequest, Ed25519KeyPair
 from fastapi.testclient import TestClient
@@ -32,6 +32,72 @@ AGENT = "agent-key-0123456789abcdef0123456789"
 KEYS = f"admin:ops:{ADMIN},user:reviewer:{USER},agent:demo-agent:{AGENT}"
 SIGNING_KEY = base64.b64encode(bytes(range(32))).decode("ascii")
 BROWSER = {"X-ASGP-Browser": "1"}
+
+
+@pytest.mark.parametrize("change", ["risk", "revoke", "intent"])
+def test_commit_rechecks_concurrent_session_changes(tmp_path: Path, monkeypatch, change) -> None:
+    app = _worker_app(_db_url(tmp_path), initialize_schema=True)
+    store = app.state.services.store
+    try:
+        with TestClient(app) as client:
+            client.post(
+                "/api/v1/tools/register",
+                json={"name": "read_file", "category": "read"},
+                headers=_headers(ADMIN),
+            ).raise_for_status()
+            session = client.post(
+                "/api/v1/sessions",
+                json={
+                    "intent": "Read project files",
+                    "allowed_tools": ["read_file"],
+                    "agent": "demo-agent",
+                },
+                headers=_headers(USER),
+            ).json()
+            sid = UUID(session["session_id"])
+            original = store.record_decision
+
+            def commit_after_other_worker(*args, **kwargs):
+                if change == "intent":
+                    from app.domain.sessions import IntentAnchorUpdate
+
+                    store.update_intent(
+                        sid,
+                        IntentAnchorUpdate(
+                            intent="Read different files",
+                            allowed_tools=["read_file"],
+                            expected_current_version=1,
+                        ),
+                    )
+                else:
+                    with store.database.session() as db:
+                        record = db.get(SessionRecord, str(sid))
+                        if change == "risk":
+                            record.risk_score = 80
+                        else:
+                            record.status = "revoked"
+                        db.commit()
+                return original(*args, **kwargs)
+
+            monkeypatch.setattr(store, "record_decision", commit_after_other_worker)
+            response = client.post(
+                "/api/v1/actions/verify",
+                json={"session_id": str(sid), "tool_name": "read_file", "parameters": {}},
+                headers=_headers(AGENT),
+            )
+            response.raise_for_status()
+            result = response.json()
+            expected = {
+                "risk": ("ESCALATE", "SESSION_RISK_REQUIRES_REVIEW"),
+                "revoke": ("BLOCK", "SESSION_NOT_ACTIVE"),
+                "intent": ("BLOCK", "INTENT_TOKEN_STALE"),
+            }[change]
+            assert result["outcome"] == expected[0]
+            assert result["reason_codes"] == [expected[1]]
+            assert (result["approval_id"] is not None) == (change == "risk")
+            assert store.verify_audit_chain(sid).valid
+    finally:
+        store.database.engine.dispose()
 
 
 def _headers(key: str) -> dict[str, str]:
@@ -166,9 +232,7 @@ def test_browser_session_sign_in_and_sign_out_work_across_workers(
             TestClient(worker_a, base_url="http://localhost") as client_a,
             TestClient(worker_b, base_url="http://localhost") as client_b,
         ):
-            signed_in = client_a.post(
-                "/api/v1/auth/session", json={"key": USER}, headers=BROWSER
-            )
+            signed_in = client_a.post("/api/v1/auth/session", json={"key": USER}, headers=BROWSER)
             assert signed_in.status_code == 200
             cookie_value = signed_in.cookies[DEV_COOKIE]
 
@@ -401,9 +465,7 @@ def test_concurrent_verify_across_workers_preserves_audit_chain_and_risk_monoton
                 f"/api/v1/audit/{sid}/verify", headers=_headers(USER)
             ).json()
             events = verifier_client.get(f"/api/v1/audit/{sid}", headers=_headers(USER)).json()
-            risk_changes = verifier_client.get(
-                f"/api/v1/risk/{sid}", headers=_headers(USER)
-            ).json()
+            risk_changes = verifier_client.get(f"/api/v1/risk/{sid}", headers=_headers(USER)).json()
             final_session = verifier_client.get(
                 f"/api/v1/sessions/{sid}", headers=_headers(USER)
             ).json()

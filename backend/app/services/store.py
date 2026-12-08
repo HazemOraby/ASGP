@@ -3,6 +3,7 @@ import math
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -52,7 +53,7 @@ from app.domain.tools import (
 )
 from app.services.behavior import Activity
 from app.services.intent_tokens import RENEWABLE_TOKEN_CODES
-from app.services.risk import RiskAssessment
+from app.services.risk import DecisionLayer, RiskAssessment, RiskEngine
 
 
 class VersionConflictError(ValueError):
@@ -613,7 +614,6 @@ class DatabaseStore:
     ) -> tuple[UUID | None, bool, RiskAssessment, tuple[str, ...]]:
         now = datetime.now(UTC)
         timings = stage_timings_ms or {}
-        approval_id = uuid4() if assessment.outcome is DecisionType.ESCALATE else None
         with self._locked_session() as db:
             head = self._lock_or_create_audit_head(db, str(action.session_id))
             session = db.scalar(
@@ -634,6 +634,45 @@ class DatabaseStore:
                 decided_by=assessment.decided_by,
             )
             effective_reasons = reason_codes
+            # Another worker can change the session while the pipeline is running.
+            # Reapply controls under the same lock as the committed decision.
+            if session is not None and effective_assessment.outcome is not DecisionType.BLOCK:
+                stale_code = None
+                if session.status != SessionStatus.ACTIVE.value:
+                    stale_code = "SESSION_NOT_ACTIVE"
+                elif intent_anchor_version is not None:
+                    latest_version = db.scalar(
+                        select(func.max(IntentAnchorRecord.version)).where(
+                            IntentAnchorRecord.session_id == str(action.session_id)
+                        )
+                    )
+                    if latest_version != intent_anchor_version:
+                        stale_code = "INTENT_TOKEN_STALE"
+                if stale_code is not None:
+                    effective_assessment = replace(
+                        effective_assessment,
+                        outcome=DecisionType.BLOCK,
+                        reason_code=stale_code,
+                        reason=stale_code,
+                        decided_by=DecisionLayer.RULES,
+                    )
+                    effective_reasons = (stale_code,)
+                elif effective_assessment.outcome is DecisionType.ALLOW and (
+                    risk_before >= RiskEngine.SESSION_REVIEW_AT
+                    or (
+                        effective_assessment.decided_by == DecisionLayer.USER_POLICY
+                        and risk_after >= RiskEngine.SESSION_REVIEW_AT
+                    )
+                ):
+                    effective_assessment = replace(
+                        effective_assessment,
+                        outcome=DecisionType.ESCALATE,
+                        reason_code="SESSION_RISK_REQUIRES_REVIEW",
+                        reason="Session risk requires human review",
+                        decided_by=DecisionLayer.SESSION,
+                    )
+                    effective_reasons = ("SESSION_RISK_REQUIRES_REVIEW",)
+            approval_id = uuid4() if effective_assessment.outcome is DecisionType.ESCALATE else None
             existing_action = db.get(ActionRecord, str(action.action_id))
             terminate = (
                 existing_action is None
