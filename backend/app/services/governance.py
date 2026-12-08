@@ -359,25 +359,13 @@ class GovernanceService:
         timer: PipelineTimer,
         actor: str | None,
     ) -> ActionVerification:
-        if (
-            assessment.outcome is DecisionType.BLOCK
-            and session is not None
-            and session.status is SessionStatus.ACTIVE
-            and not set(reason_codes) <= RENEWABLE_TOKEN_CODES  # an expired/stale token: renew
-            and self.store.count_blocks(session.session_id) + 1 >= self.max_blocks_per_session
-        ):
-            reason_codes = (*reason_codes, TERMINATION_REASON)
-            assessment = replace(assessment, reason=f"{assessment.reason}; {TERMINATION_REASON}")
-            terminate = True
-        else:
-            terminate = False
         digest = action_digest(
             session_id=str(action.session_id),
             action_id=str(action.action_id),
             tool_name=action.tool_name,
             parameters=action.parameters,
         )
-        approval_id, decision_created = self.store.record_decision(
+        approval_id, decision_created, assessment, reason_codes = self.store.record_decision(
             action,
             assessment,
             reason_codes,
@@ -391,11 +379,11 @@ class GovernanceService:
             intent_anchor_version=session.anchor_version if session else None,
             intent_anchor_hash=session.intent_anchor_hash if session else None,
             actor=actor,
+            max_blocks_per_session=self.max_blocks_per_session if session is not None else None,
+            termination_reason=TERMINATION_REASON if session is not None else None,
         )
         if approval_id is not None and decision_created and self.notifier is not None:
             self._notify_approver(approval_id, action, session, reason_codes)
-        if terminate and decision_created and session is not None:
-            self.store.revoke_session(session.session_id, reason=TERMINATION_REASON)
         total_latency_ms = timer.elapsed_ms
         if decision_created:
             self.store.update_decision_latency(action.action_id, total_latency_ms)

@@ -126,6 +126,7 @@ def test_hsts_enabled_only_in_production_including_asgp_env(
             "postgresql+psycopg://asgp:a-long-random-database-password@db:5432/asgp",
         )
         monkeypatch.setenv("ASGP_ALLOWED_ORIGINS", "https://asgp.example.org")
+        monkeypatch.setenv("ASGP_RATE_LIMIT_ENABLED", "false")
         get_settings.cache_clear()
         app = create_app()
         with TestClient(app) as env_client:

@@ -6,10 +6,11 @@
 #
 # Only the edge (nginx) is published: https on ASGP_HTTPS_PORT (443), and http on ASGP_HTTP_PORT
 # (80), which only redirects. The backend is reached through /api/ on the same origin, and
-# PostgreSQL is on an internal network with no route out and no published port. Every service
-# runs as a non-root user, with a read-only root filesystem and no Linux capabilities.
+# PostgreSQL and Redis sit on an internal network with no route out and no published ports. Every
+# service runs as a non-root user, with a read-only root filesystem and no Linux capabilities.
 # Secrets have no defaults: Compose refuses to start until deploy/prod.env sets them.
-# The backend runs with ASGP_ENVIRONMENT=production. See docs/DEPLOYMENT.md, "Production stack".
+# The backend runs with ASGP_ENVIRONMENT=production, CPU-scaled uvicorn workers (ASGP_WORKERS), and
+# Redis-backed shared rate limiting (ASGP-84). See docs/DEPLOYMENT.md, "Production stack".
 
 name: asgp-prod
 
@@ -43,18 +44,38 @@ services:
     networks: [data]
     # no ports: only the backend reaches the database
 
+  redis:
+    <<: *hardening
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: "999:1000"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    tmpfs:
+      - /data
+      - /tmp
+    networks: [data]
+    # no ports: only the backend reaches the rate-limit store
+
   backend:
     <<: *hardening
     build: ./backend
     user: "10001:10001"
     environment:
       ASGP_ENVIRONMENT: production
+      # Empty = default based on CPU count (app.core.config.resolve_workers, ASGP-84).
+      ASGP_WORKERS: ${ASGP_WORKERS:-}
       ASGP_DATABASE_URL: postgresql+psycopg://asgp:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/prod.env}@postgres:5432/asgp
       ASGP_API_KEYS: ${ASGP_API_KEYS:?set ASGP_API_KEYS in deploy/prod.env}
       ASGP_INTENT_SIGNING_KEY: ${ASGP_INTENT_SIGNING_KEY:?set ASGP_INTENT_SIGNING_KEY in deploy/prod.env}
       ASGP_ALLOWED_ORIGINS: ${ASGP_PUBLIC_ORIGIN:?set ASGP_PUBLIC_ORIGIN in deploy/prod.env}
       ASGP_ALIGNMENT_PROVIDER: ${ASGP_ALIGNMENT_PROVIDER:-lexical}
       ASGP_JUDGE: none
+      ASGP_RATE_LIMIT_BACKEND: redis
+      ASGP_RATE_LIMIT_REDIS_URL: redis://redis:6379/0
       # uvicorn takes the client address from X-Forwarded-For only for requests from the edge
       # network (nginx), so the per-IP auth-failure limit sees real clients.
       FORWARDED_ALLOW_IPS: 172.30.10.0/24
@@ -67,6 +88,8 @@ services:
       - /tmp
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks: [edge, data]
     # no ports: clients reach the API through the edge at /api/

@@ -43,18 +43,41 @@ pass "API through the edge, keys required"
 
 curl -s -m 3 -o /dev/null http://localhost:8000/api/v1/health && fail "backend port 8000 is published"
 (exec 3<>/dev/tcp/127.0.0.1/5432) 2>/dev/null && fail "PostgreSQL port 5432 is published"
-pass "backend and database not published"
+(exec 3<>/dev/tcp/127.0.0.1/6379) 2>/dev/null && fail "Redis port 6379 is published"
+pass "backend, database and redis not published"
 
 "${COMPOSE[@]}" exec -T postgres sh -c 'wget -q -T 4 -O /dev/null http://1.1.1.1' 2>/dev/null \
   && fail "the database network has a route out"
 pass "database network is internal"
 
-for service in postgres backend edge; do
+for service in postgres redis backend edge; do
   uid=$("${COMPOSE[@]}" exec -T "$service" id -u | tr -d '\r')
   [[ $uid != 0 ]] || fail "$service runs as root"
   "${COMPOSE[@]}" exec -T "$service" sh -c 'touch /.asgp-write-test' 2>/dev/null \
     && fail "$service root filesystem is writable"
   pass "$service runs as uid $uid on a read-only root filesystem"
 done
+
+# Multi-worker backend and Redis rate-limit store (ASGP-84).
+expected_workers=$("${COMPOSE[@]}" exec -T backend python -c 'from app.core.config import resolve_workers; print(resolve_workers())' | tr -d '\r')
+[[ $expected_workers =~ ^[0-9]+$ && $expected_workers -ge 2 ]] \
+  || fail "expected >= 2 backend workers, got '$expected_workers'"
+# With --workers > 1 uvicorn runs 1 supervisor + N worker python processes (exclude this probe).
+running_procs=$("${COMPOSE[@]}" exec -T backend python -c '
+import os, pathlib
+me = os.getpid()
+pids = [
+    int(p.name) for p in pathlib.Path("/proc").iterdir()
+    if p.name.isdigit() and int(p.name) != me
+    and b"uvicorn" in (p / "cmdline").read_bytes()
+]
+print(len(pids))
+' | tr -d '\r')
+expected_procs=$((expected_workers + 1))
+[[ $running_procs == "$expected_procs" ]] \
+  || fail "expected $expected_procs uvicorn processes (1 supervisor + $expected_workers workers), found $running_procs"
+redis_pong=$("${COMPOSE[@]}" exec -T redis redis-cli ping | tr -d '\r')
+[[ $redis_pong == "PONG" ]] || fail "redis health ping returned '$redis_pong'"
+pass "backend runs $expected_workers uvicorn workers sharing Redis rate limits"
 
 echo "Production stack checks passed."

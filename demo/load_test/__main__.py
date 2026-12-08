@@ -169,24 +169,12 @@ def latency_cell(endpoint: dict[str, Any]) -> str:
     return f"{endpoint['p50_ms']:g} / {endpoint['p95_ms']:g} / {endpoint['p99_ms']:g}"
 
 
-def report(result: dict[str, Any]) -> str:
-    m = result["machine"]
-    lines = [
-        "# ASGP backend under concurrent sessions",
-        "",
-        "Measured by `python -m demo.load_test` (Locust, closed loop: each simulated agent sends",
-        "its next request as soon as the previous one is answered). Each concurrency level ran",
-        f"for {result['duration_s']} s against the Compose stack: PostgreSQL 17 and one uvicorn",
-        "worker, on the same machine as the load generator. API rate limiting was off. Every",
-        "number below comes from this run and holds only for this machine and setup.",
-        "",
-        f"**Machine:** {m['processor']}, {m['logical_cpus']} logical CPUs, "
-        f"{m['memory_gb']} GB RAM,",
-        f"{m['system']}, Python {m['python']} (measured {result['measured_at']}).",
-        "",
-        "Per session: `POST /actions/verify` for an allowed `read_file` (3 of 4 requests) and",
-        "`POST /content/ingress` for its result (1 of 4). Session set-up requests are not counted.",
-        "",
+def _run_section(result: dict[str, Any], *, heading: str | None = None) -> list[str]:
+    workers = int(result.get("workers", 1))
+    lines: list[str] = []
+    if heading:
+        lines += [heading, ""]
+    lines += [
         "| Sessions | Throughput (req/s) | Error rate | verify p50 / p95 / p99 (ms) "
         "| ingress p50 / p95 / p99 (ms) | Host CPU busy |",
         "|---:|---:|---:|---|---|---:|",
@@ -212,15 +200,20 @@ def report(result: dict[str, Any]) -> str:
             for users, k in failures
         ]
     chains = result["audit"]
+    suffix = f" ({workers} worker{'s' if workers != 1 else ''})" if heading else ""
+    sub = "###" if heading else "##"
     lines += [
         "",
-        "## Audit chains after the run",
+        f"{sub} Audit chains after the run{suffix}",
         "",
         f"{chains['valid']} of {chains['sessions']} sessions verified ({chains['events']} audit "
         f"events). Broken chains: {len(chains['broken'])}.",
     ]
     stats = result["postgres"]
-    lines += ["", "## PostgreSQL table scans (whole run)", ""]
+    scan_note = (
+        f"whole run, {workers} worker{'s' if workers != 1 else ''}" if heading else "whole run"
+    )
+    lines += ["", f"{sub} PostgreSQL table scans ({scan_note})", ""]
     if isinstance(stats, str):
         lines.append(f"Table statistics {stats}.")
     else:
@@ -234,9 +227,61 @@ def report(result: dict[str, Any]) -> str:
             for s in stats
             if s["seq_scan"] or s["idx_scan"]
         ]
+    return lines
+
+
+def report(result: dict[str, Any], *, baseline: dict[str, Any] | None = None) -> str:
+    m = result["machine"]
+    workers = int(result.get("workers", 1))
+    worker_label = (
+        "one uvicorn worker" if workers == 1 else f"{workers} uvicorn workers"
+    )
+    if baseline is not None:
+        base_workers = int(baseline.get("workers", 1))
+        setup_text = (
+            f"PostgreSQL 17 with {base_workers} uvicorn worker and with {workers} uvicorn workers, "
+            "on the same machine as the load generator."
+        )
+        measured_text = (
+            f"measured {baseline['measured_at']} for {base_workers} worker, "
+            f"{result['measured_at']} for {workers} workers"
+        )
+    else:
+        setup_text = f"PostgreSQL 17 and {worker_label}, on the same machine as the load generator."
+        measured_text = f"measured {result['measured_at']}"
+    lines = [
+        "# ASGP backend under concurrent sessions",
+        "",
+        "Measured by `python -m demo.load_test` (Locust, closed loop: each simulated agent sends",
+        "its next request as soon as the previous one is answered). Each concurrency level ran",
+        f"for {result['duration_s']} s against the Compose stack: {setup_text}",
+        "API rate limiting was off. Every number below comes from these runs and holds only for",
+        "this machine and setup.",
+        "",
+        f"**Machine:** {m['processor']}, {m['logical_cpus']} logical CPUs, "
+        f"{m['memory_gb']} GB RAM,",
+        f"{m['system']}, Python {m['python']} ({measured_text}).",
+        "",
+        "Per session: `POST /actions/verify` for an allowed `read_file` (3 of 4 requests) and",
+        "`POST /content/ingress` for its result (1 of 4). Session set-up requests are not counted.",
+        "",
+    ]
+    if baseline is not None:
+        base_w = int(baseline.get("workers", 1))
+        base_heading = (
+            f"## {base_w} uvicorn worker{'s' if base_w != 1 else ''} (`ASGP_WORKERS={base_w}`)"
+        )
+        cur_heading = (
+            f"## {workers} uvicorn worker{'s' if workers != 1 else ''} (`ASGP_WORKERS={workers}`)"
+        )
+        lines += _run_section(baseline, heading=base_heading)
+        lines += [""]
+        lines += _run_section(result, heading=cur_heading)
+    else:
+        lines += _run_section(result)
     lines += [
         "",
-        "Findings from these runs (the missing indexes, the single worker's CPU limit) are in",
+        "Findings from these runs (missing indexes, single-worker vs multi-worker scaling) are in",
         "[evaluation/README.md](../README.md#load-test).",
     ]
     return "\n".join(lines).rstrip() + "\n"
@@ -247,6 +292,15 @@ def main() -> int:
     parser.add_argument("--host", default="http://127.0.0.1:8000")
     parser.add_argument("--levels", default="1,10,25,50")
     parser.add_argument("--duration", type=int, default=60, help="seconds per level")
+    parser.add_argument(
+        "--workers", type=int, default=1, help="uvicorn worker count of target stack"
+    )
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        default=None,
+        help="optional load.json from an earlier run on the same machine to compare in LOAD.md",
+    )
     parser.add_argument("--out", type=Path, default=ROOT / "evaluation" / "latest")
     parser.add_argument(
         "--psql",
@@ -277,14 +331,20 @@ def main() -> int:
     result = {
         "measured_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "machine": machine(),
+        "workers": args.workers,
         "duration_s": args.duration,
         "levels": results,
         "audit": audit,
         "postgres": postgres_stats(args.psql),
     }
+    baseline_data = (
+        json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
+    )
+    if baseline_data is not None:
+        result["baseline"] = baseline_data
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "load.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    (args.out / "LOAD.md").write_text(report(result), encoding="utf-8")
+    (args.out / "LOAD.md").write_text(report(result, baseline=baseline_data), encoding="utf-8")
     print(f"Wrote {args.out / 'LOAD.md'} and load.json")
     return exit_code(result)
 

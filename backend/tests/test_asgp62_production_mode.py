@@ -28,6 +28,8 @@ def production(monkeypatch: pytest.MonkeyPatch):
             "ASGP_ALLOWED_ORIGINS": "https://asgp.example.org,http://localhost:4173",
             "ASGP_RATE_LIMIT_ENABLED": "false",
         }
+        monkeypatch.delenv("ASGP_WORKERS", raising=False)
+        monkeypatch.delenv("ASGP_RATE_LIMIT_BACKEND", raising=False)
         values.update(overrides)
         for name, value in values.items():
             monkeypatch.setenv(name, value)
@@ -71,6 +73,13 @@ def test_a_secure_production_configuration_starts(production) -> None:
         (
             {"ASGP_ALLOWED_ORIGINS": "http://asgp.example.org"},
             "'http://asgp.example.org' must be https",
+        ),
+        (
+            {
+                "ASGP_RATE_LIMIT_ENABLED": "true",
+                "ASGP_RATE_LIMIT_BACKEND": "memory",
+            },
+            "ASGP_RATE_LIMIT_BACKEND=memory does not share rate limits across multiple workers",
         ),
     ],
 )

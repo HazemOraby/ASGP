@@ -32,8 +32,9 @@ prod_setup = _setup_module()
 
 
 def test_only_the_edge_is_published() -> None:
-    assert set(SERVICES) == {"postgres", "backend", "edge"}
+    assert set(SERVICES) == {"postgres", "redis", "backend", "edge"}
     assert "ports" not in SERVICES["postgres"]
+    assert "ports" not in SERVICES["redis"]
     assert "ports" not in SERVICES["backend"]
     assert SERVICES["edge"]["ports"] == [
         "${ASGP_HTTPS_PORT:-443}:8443",
@@ -41,7 +42,7 @@ def test_only_the_edge_is_published() -> None:
     ]
 
 
-@pytest.mark.parametrize("name", ["postgres", "backend", "edge"])
+@pytest.mark.parametrize("name", ["postgres", "redis", "backend", "edge"])
 def test_every_service_is_non_root_read_only_and_without_capabilities(name: str) -> None:
     service = SERVICES[name]
     uid = str(service["user"]).split(":")[0]
@@ -55,8 +56,20 @@ def test_every_service_is_non_root_read_only_and_without_capabilities(name: str)
 def test_the_database_is_on_an_internal_network_only() -> None:
     assert COMPOSE["networks"]["data"]["internal"] is True
     assert SERVICES["postgres"]["networks"] == ["data"]
+    assert SERVICES["redis"]["networks"] == ["data"]
     assert SERVICES["backend"]["networks"] == ["edge", "data"]
     assert SERVICES["edge"]["networks"] == ["edge"]
+
+
+def test_backend_runs_multiple_workers_with_redis_rate_limiting() -> None:
+    env = SERVICES["backend"]["environment"]
+    assert env["ASGP_WORKERS"] == "${ASGP_WORKERS:-}"
+    assert env["ASGP_RATE_LIMIT_BACKEND"] == "redis"
+    assert env["ASGP_RATE_LIMIT_REDIS_URL"] == "redis://redis:6379/0"
+    assert SERVICES["backend"]["depends_on"]["redis"] == {"condition": "service_healthy"}
+    dockerfile = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+    assert '".[redis]"' in dockerfile
+    assert "--workers" in dockerfile and "resolve_workers()" in dockerfile
 
 
 def test_secrets_have_no_defaults_and_the_backend_runs_in_production() -> None:
@@ -125,11 +138,11 @@ PINNED = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 
 def test_base_images_are_pinned_by_digest() -> None:
     """Tag and multi-arch index digest, so a re-pushed tag can't change a build."""
-    images = [SERVICES["postgres"]["image"]]
+    images = [SERVICES["postgres"]["image"], SERVICES["redis"]["image"]]
     for dockerfile in ("backend/Dockerfile", "frontend/Dockerfile.prod"):
         text = (ROOT / dockerfile).read_text(encoding="utf-8")
         images += re.findall(r"^FROM\s+(\S+)", text, flags=re.MULTILINE)
-    assert len(images) == 4
+    assert len(images) == 5
     unpinned = [image for image in images if not PINNED.match(image)]
     assert unpinned == []
 

@@ -46,8 +46,9 @@ bash scripts/check_prod_stack.sh                                     # optional:
 What it changes:
 
 - **One entry point.** An nginx container (`edge`, the unprivileged nginx image) serves the built dashboard and terminates TLS (1.2 and 1.3) on `ASGP_HTTPS_PORT` (443). It proxies `/api/` to the backend on the same origin, so agents and the SDK use `https://<host>/api/v1`. Plain http on `ASGP_HTTP_PORT` (80) only redirects to https on 443. It sends HSTS, CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options` and `Referrer-Policy` headers.
-- **Nothing else is published.** The backend and PostgreSQL have no host ports. PostgreSQL sits on an internal Docker network (`data`) that has no route in or out; only the backend joins both networks.
-- **Non-root, locked-down containers.** PostgreSQL runs as uid 70, the backend as uid 10001 and nginx as uid 101. Every container has a read-only root filesystem (writable `tmpfs` only where needed), no Linux capabilities and `no-new-privileges`.
+- **Nothing else is published.** The backend, PostgreSQL and Redis have no host ports. PostgreSQL and Redis sit on an internal Docker network (`data`) that has no route in or out; only the backend joins both networks.
+- **Multiple backend workers with shared rate limits.** The backend runs `ASGP_WORKERS` uvicorn worker processes (default based on the host CPU count, `max(2, min(cpus, 4))`), backed by Redis (`ASGP_RATE_LIMIT_BACKEND=redis`) for atomic shared rate limiting across workers.
+- **Non-root, locked-down containers.** PostgreSQL runs as uid 70, Redis as uid 999, the backend as uid 10001 and nginx as uid 101. Every container has a read-only root filesystem (writable `tmpfs` only where needed), no Linux capabilities and `no-new-privileges`.
 - **Secrets are required.** `POSTGRES_PASSWORD`, `ASGP_API_KEYS`, `ASGP_INTENT_SIGNING_KEY` and `ASGP_PUBLIC_ORIGIN` have no defaults, so Compose refuses to start without them. `deploy/prod.env` and `deploy/certs/` are git-ignored. The backend runs with `ASGP_ENVIRONMENT=production` (see Production mode).
 - **Pinned base images.** Every base image is pinned as `tag@sha256:<digest>`. The digest is the multi-arch index, so a re-pushed tag can't change what gets built. Dependabot (`docker` and `docker-compose` in `.github/dependabot.yml`) opens a weekly pull request when a digest changes. To bump one by hand, run `docker buildx imagetools inspect postgres:17-alpine --format '{{json .Manifest.Digest}}'` and replace the digest after `@` in `compose.yaml`, `compose.prod.yaml`, `backend/Dockerfile`, `Dockerfile.demo`, `frontend/Dockerfile` and `frontend/Dockerfile.prod`, wherever that image appears.
 - **Real client addresses.** uvicorn trusts `X-Forwarded-For` only from the edge network's subnet (`FORWARDED_ALLOW_IPS=172.30.10.0/24`), never `*`. See "Running behind a reverse proxy".
@@ -127,6 +128,7 @@ Open `http://127.0.0.1:5173`. For a non-default API location set `VITE_API_URL` 
 | `ASGP_ALLOWED_ORIGINS` | `*` or any wildcard; plain `http://` except `localhost`, `127.0.0.1` and `[::1]` |
 | `ASGP_AUTH_MODE` | `disabled` |
 | `ASGP_REQUIRE_INTENT_TOKEN` | `false` (it is `true` by default in production) |
+| `ASGP_RATE_LIMIT_BACKEND` | `memory` when `ASGP_WORKERS > 1` and rate limiting is enabled (use `redis` so limits are shared across workers) |
 
 Generate the secrets with:
 

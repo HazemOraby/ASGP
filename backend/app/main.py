@@ -93,6 +93,7 @@ def create_app(
         logging.getLogger(__name__).warning(
             "ASGP_API_KEYS is empty: every protected endpoint will return 401."
         )
+    rl_enabled = settings.rate_limit_enabled if rate_limit_enabled is None else rate_limit_enabled
     if settings.environment != "test":
         problems = insecure_settings(
             api_keys=None
@@ -103,6 +104,11 @@ def create_app(
             allowed_origins=settings.allowed_origins,
             approval_webhook_url=settings.approval_webhook_url,
             approval_webhook_secret=settings.approval_webhook_secret,
+            workers=settings.workers,
+            rate_limit_enabled=rl_enabled,
+            rate_limit_backend=(
+                "custom" if rate_limiter is not None else settings.rate_limit_backend
+            ),
         )
         if problems and settings.environment == "production":
             raise RuntimeError(refusal_message(problems))
@@ -152,7 +158,6 @@ def create_app(
         notifier=notifier,
     )
     application.state.auth = auth
-    rl_enabled = settings.rate_limit_enabled if rate_limit_enabled is None else rate_limit_enabled
     rl_verify_limit = (
         settings.rate_limit_verify_requests
         if rate_limit_verify_requests is None
