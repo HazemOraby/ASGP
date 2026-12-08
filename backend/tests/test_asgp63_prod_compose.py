@@ -120,17 +120,35 @@ def test_images_run_as_non_root() -> None:
     assert _final_user(ROOT / "frontend" / "Dockerfile.prod") == "101"
 
 
-PINNED = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
+PINNED = re.compile(r"^[\w./-]+:(?!latest@)[\w.-]+@sha256:[0-9a-f]{64}$")
 
 
 def test_base_images_are_pinned_by_digest() -> None:
-    """Tag and multi-arch index digest, so a re-pushed tag can't change a build."""
-    images = [SERVICES["postgres"]["image"]]
-    for dockerfile in ("backend/Dockerfile", "frontend/Dockerfile.prod"):
+    """Tag + multi-arch index digest across Compose files and Dockerfiles (ASGP-63, ASGP-82)."""
+    dev_compose = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+    dev_services = dev_compose["services"]
+    compose_images = [
+        *(svc["image"] for svc in dev_services.values() if "image" in svc),
+        *(svc["image"] for svc in SERVICES.values() if "image" in svc),
+    ]
+    assert len(compose_images) == 5  # postgres, backup, ollama, ollama-pull + prod postgres
+    assert dev_services["backup"]["image"] == dev_services["postgres"]["image"]
+    assert dev_services["postgres"]["image"] == SERVICES["postgres"]["image"]
+    assert dev_services["ollama"]["image"] == dev_services["ollama-pull"]["image"]
+
+    dockerfile_images: list[str] = []
+    for dockerfile in (
+        "backend/Dockerfile",
+        "Dockerfile.demo",
+        "frontend/Dockerfile",
+        "frontend/Dockerfile.prod",
+    ):
         text = (ROOT / dockerfile).read_text(encoding="utf-8")
-        images += re.findall(r"^FROM\s+(\S+)", text, flags=re.MULTILINE)
-    assert len(images) == 4
-    unpinned = [image for image in images if not PINNED.match(image)]
+        dockerfile_images += re.findall(r"^FROM\s+(\S+)", text, flags=re.MULTILINE)
+    assert len(dockerfile_images) == 5
+
+    all_images = [*compose_images, *dockerfile_images]
+    unpinned = [image for image in all_images if not PINNED.match(image)]
     assert unpinned == []
 
 
