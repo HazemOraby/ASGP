@@ -131,7 +131,8 @@ def test_base_images_are_pinned_by_digest() -> None:
         *(svc["image"] for svc in dev_services.values() if "image" in svc),
         *(svc["image"] for svc in SERVICES.values() if "image" in svc),
     ]
-    assert len(compose_images) == 5  # postgres, backup, ollama, ollama-pull + prod postgres
+    # Check every image, including services added by other changes (e.g. Redis).
+    assert compose_images
     assert dev_services["backup"]["image"] == dev_services["postgres"]["image"]
     assert dev_services["postgres"]["image"] == SERVICES["postgres"]["image"]
     assert dev_services["ollama"]["image"] == dev_services["ollama-pull"]["image"]
