@@ -46,8 +46,11 @@ $COMPOSE --profile ops build backup
 $COMPOSE --profile ops run --rm -e ASGP_BACKUP_ONCE=1 -e ASGP_BACKUP_AGE_RECIPIENT="$ASGP_BACKUP_AGE_RECIPIENT" backup
 service_dump=$(comm -13 <(echo "$before_files") <(ls -1 backups) | grep '\.dump\.age$' | tail -1)
 [[ -n $service_dump ]] || { echo "FAIL: the backup service wrote no encrypted dump" >&2; exit 1; }
-age -d -i "$ASGP_BACKUP_AGE_IDENTITY" -o "$keys/service.dump" "backups/$service_dump"
+# The service writes as root with mode 600, so read and remove it through the container.
+$COMPOSE --profile ops run --rm -T --no-deps --entrypoint cat backup "/backups/$service_dump" \
+  >"$keys/service.dump.age"
+age -d -i "$ASGP_BACKUP_AGE_IDENTITY" -o "$keys/service.dump" "$keys/service.dump.age"
 $COMPOSE exec -T postgres pg_restore --list >/dev/null <"$keys/service.dump"
-rm -f "backups/$service_dump"
+$COMPOSE --profile ops run --rm -T --no-deps --entrypoint rm backup -f "/backups/$service_dump"
 echo "The backup service wrote an encrypted dump that decrypts and lists."
 echo "Backup and restore check passed."
