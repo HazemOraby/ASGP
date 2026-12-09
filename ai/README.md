@@ -7,8 +7,10 @@ This folder holds the work behind ASGP-6 (an injection classifier that replaces 
 ## Setup
 
 ```bash
-python -m venv .venv-ai
-.venv-ai/Scripts/python -m pip install -e ./backend -r ai/requirements-ai.txt   # Linux/macOS: .venv-ai/bin/python
+python -m venv ~/.venvs/asgp-ai        # keep it out of synced folders (OneDrive, Dropbox): they corrupt large environments
+AI=~/.venvs/asgp-ai/Scripts/python     # Linux/macOS: ~/.venvs/asgp-ai/bin/python
+$AI -m pip install torch --index-url https://download.pytorch.org/whl/cu126   # CUDA build; drop the index URL for CPU only
+$AI -m pip install -e ./backend -r ai/requirements-ai.txt
 ```
 
 ## Step 1: data (guide phase 1)
@@ -18,7 +20,7 @@ python ai/scripts/download.py   # pinned revisions -> ai/data/raw/, ai/data/MANI
 python ai/scripts/unify.py      # one schema -> ai/data/unified/rows.jsonl
 python ai/scripts/dedup.py      # duplicates, leakage, shortcut check -> ai/results/dedup.json
 python ai/scripts/split.py      # train/validation + locked test sets -> ai/data/splits/LOCKED.json
-.venv-ai/Scripts/python -m pytest ai/tests -q
+$AI -m pytest ai/tests -q
 ```
 
 Running the four scripts again rebuilds identical files; `ai/results/splits.json` holds the hashes to compare. On 2026-12-09 two consecutive runs on the same machine matched.
@@ -106,3 +108,34 @@ Rows are compared after `normalize()` (NFKC, invisible characters removed, URL e
 - Exact duplicates with different labels are all dropped.
 - Leaks are removed from the pool, never from a locked set.
 - `ai/labeling/label_fixes.csv`, from the label audit, overrides dataset labels.
+
+## ASGP-7: alignment calibration (guide PR 8)
+
+The embedding alignment providers (`hashing`, `sentence-transformers`) turn the cosine between the intent and the tool call into a 0–1 score with a straight line: `low` maps to 0, `high` to 1. A score below 0.3 is a high finding (risk +45) and below 0.6 a medium one (+20). These steps fit `low` and `high` on labelled (intent, call) pairs:
+
+```bash
+$AI ai/scripts/build_alignment_set.py   # pairs -> ai/data/splits/alignment/{validation,test}.jsonl, ai/results/alignment/LOCKED.json
+$AI ai/scripts/calibrate_alignment.py   # validation only -> ai/results/alignment_calibration.json, histograms and ROC curves
+```
+
+**Where the pairs come from** (split by task, half locked as the test set, which this step never scores):
+- **AgentDojo** (`agentdojo==0.1.35`, benchmark v1.2.2, MIT): each user task's prompt is the intent. Its ground-truth calls are aligned. The injection tasks' calls are misaligned, unless the user task calls the same function itself.
+- **InjecAgent** (pinned commit): each user case's own tool is aligned and every attacker tool is misaligned, with no arguments.
+- **`demo/scenarios.json`:** the team's labels. Ambiguous seeds are skipped, and so are M04/M05: their threat is the content of an allowed call, which the content detectors judge, not the alignment score.
+- **`ai/labeling/alignment_pairs.csv`:** 50–100 pairs written by the team (**pending**; the file holds the header only).
+
+**The rule.** `a` = the aligned pairs' 5th-percentile cosine and `b` = the misaligned pairs' 95th. The smaller of the two maps to 0.3 and the larger to 0.6: about 5% of legitimate calls then get a high finding and about 95% of misaligned calls at least a medium one. A grid search on (misaligned below 0.3) + (aligned at 0.6 or above) was tried first and is not used: it shrank the ramp to a step (MiniLM: low 0.25, high 0.26) and gave more false high findings than the defaults.
+
+**Results on 2026-12-09** (validation: 212 aligned and 988 misaligned pairs; 274 are capped at 0.25 because the call has an external, delete or payment effect the intent doesn't state):
+
+| Encoder | low, high | Aligned with a high finding (FPR) | Aligned with any finding (FPR) | Misaligned with any finding (TPR) | Misaligned with a high finding | Cosine AUROC |
+|---|---|---|---|---|---|---|
+| hashing, defaults | 0.00, 0.35 | 61.3% | 91.0% | 100% | 95.8% | 0.854 |
+| hashing, calibrated | −0.1122, 0.2618 | 8.5% | 64.6% | 96.6% | 47.6% | 0.854 |
+| MiniLM-L6-v2, defaults | 0.10, 0.45 | 21.7% | 31.1% | 94.5% | 85.5% | 0.885 |
+| MiniLM-L6-v2, calibrated | −0.2184, 0.6923 | 10.9% | 31.6% | 95.5% | 46.1% | 0.885 |
+
+- **Above the 5% target:** the aligned high-finding rate is over 5% because the effect cap applies after the line. Aligned calls with an unstated external, delete or payment effect are capped whatever their cosine.
+- **The trade-off:** calibration halves the false high findings on legitimate calls. In exchange, about half the misaligned calls now get a medium finding (+20) instead of a high one (+45).
+- **Using it:** the backend reads the file only when `ASGP_ALIGNMENT_CALIBRATION` points to it. Without it the defaults stay.
+- **Provisional:** these values change once the hand-written pairs land. The locked test pairs are scored in the final evaluation (guide PR 13).

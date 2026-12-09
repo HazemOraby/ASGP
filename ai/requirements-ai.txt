@@ -1,6 +1,6 @@
 # Data, training and evaluation tools for the injection classifier (ASGP-6). Not needed by the
-# backend, the SDK or CI. Install in its own environment:
-#   python -m venv .venv-ai && .venv-ai/Scripts/python -m pip install -r requirements-dev.txt -r ai/requirements-ai.txt
+# backend, the SDK or CI.
+# Install in its own environment, outside synced folders; see ai/README.md (torch comes from the CUDA index first).
 # Later steps (baselines, training, ONNX export) add their packages here when they land.
 huggingface_hub==1.33.0
 datasketch==1.10.0
@@ -10,3 +10,9 @@ pandas==3.1.2
 pyarrow==26.0.1
 PyYAML==6.0.4
 pytest>=9.2.0,<10
+# Alignment calibration (ASGP-7). torch comes first from https://download.pytorch.org/whl/cu126
+torch==2.14.1
+sentence-transformers==5.7.0
+transformers==5.27.0
+matplotlib==3.11.2
+agentdojo==0.1.35

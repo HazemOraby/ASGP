@@ -34,6 +34,7 @@ class ServiceContainer:
 class PipelineOptions:
     alignment_provider: str = "lexical"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    alignment_calibration: str = ""
     judge: str = "none"
     ollama_url: str = "http://127.0.0.1:11434"
     judge_model: str = "qwen2.5:3b"
@@ -77,7 +78,9 @@ def build_container(
         ),
     )
     provider = ai_provider or build_alignment_provider(
-        options.alignment_provider, model=options.embedding_model
+        options.alignment_provider,
+        model=options.embedding_model,
+        calibration=options.alignment_calibration,
     )
     if judge is None:
         judge = build_judge(

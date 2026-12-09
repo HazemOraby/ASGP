@@ -159,6 +159,7 @@ def create_app(
         or PipelineOptions(
             alignment_provider=settings.alignment_provider,
             embedding_model=settings.embedding_model,
+            alignment_calibration=settings.alignment_calibration,
             judge=settings.judge,
             ollama_url=settings.ollama_url,
             judge_model=settings.judge_model,
