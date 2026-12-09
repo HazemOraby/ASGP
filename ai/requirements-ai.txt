@@ -16,3 +16,8 @@ sentence-transformers==5.7.0
 transformers==5.27.0
 matplotlib==3.11.2
 agentdojo==0.1.35
+# Training (ASGP-6, guide PR 4)
+accelerate==1.16.0
+sentencepiece==0.2.3
+protobuf==7.37.0
+scipy==1.18.1
