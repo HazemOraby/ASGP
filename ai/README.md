@@ -30,33 +30,49 @@ All are pinned in `ai/config/datasets.yaml`.
 | Name | Source | Licence | Role | Notes |
 |---|---|---|---|---|
 | promptshield | `hendzh/PromptShield` | Apache-2.0 | train/validation pool; its `test.json` is locked | `prompt`, `label` |
-| bipia_gpt | `MAlmasabi/Indirect-Prompt-Injection-BIPIA-GPT` | CC-BY-SA-4.0 | train pool | **Pending:** gated on Hugging Face (see below). Only text and label are kept, never the source or generator columns |
+| bipia_gpt | `MAlmasabi/Indirect-Prompt-Injection-BIPIA-GPT` @ `e5c8011` | CC-BY-SA-4.0 | train pool | gated: needs an accepted licence and `HF_TOKEN`. The text is the `context` column (the external document); `user_intent` and the generator column `source` are dropped |
 | notinject | `leolee99/NotInject` | MIT | locked (over-defense FPR) | 339 benign prompts with trigger words |
 | llmail_inject | `microsoft/llmail-inject-challenge` | MIT | locked | 5,000 phase-2 attack submissions sampled with the seed (TPR), and the challenge's benign emails for false-positive tests (FPR) |
 | injecagent | `uiuc-kang-lab/InjecAgent` @ `f19c9f2` | MIT | locked | the injected tool responses of the base and enhanced cases |
 | hard_benign | `ai/labeling/hard_benign.csv` | team | half pool, half locked | **Pending:** about 300 benign texts that quote or discuss attacks, written and labelled by the team, never generated |
 
 **Before training:**
-- **BIPIA-GPT:** one team member must accept its terms on Hugging Face and run `download.py` with `HF_TOKEN` set. Its CC-BY-SA-4.0 share-alike terms need a team decision on whether a model trained on it can be released under a permissive licence.
-- **Hard-benign set:** the team must write the texts and label them.
+- **BIPIA-GPT licence:** its CC-BY-SA-4.0 share-alike terms need a team decision on whether a model trained on it can be released under a permissive licence.
+- **Hard-benign set:** the team must write the texts and label them. Until then it is recorded as pending, and every count below excludes it.
 
-Until then both datasets are recorded as pending, and every count below excludes them.
+### BIPIA-GPT: matched pairs and the team's earlier review
 
-### What step 1 produced (2026-12-09, without BIPIA-GPT and hard-benign)
+- **Matched pairs.** Every benign row was written by GPT-4o-mini and every injection comes from BIPIA, but they share documents: many injections are a benign document with one instruction added, and all 1,880 user questions appear under both labels. `dedup.py` keeps such twins (same document, opposite labels) and gives them one `group`, which `split.py` keeps in one split. Only twins with the same label are dropped.
+- **Style.** Dropping the generator column doesn't remove a style difference between the two generators. The locked sets from other sources (LLMail-Inject, InjecAgent, NotInject) show whether a model learned the attack or the style.
+- **The team's earlier review.** A teammate cleaned PromptShield and BIPIA-GPT separately (repository `ASGP-Dataset-Cleaning-Pipeline`, run `asgp-training-adjudicated-20261208`). An AI model only picked rows to look at, and a person decided each picked row. `import_adjudications.py` brings those decisions in as `ai/labeling/adjudications.csv` (ids, no text). It checks each row's text by sha256 against our download. `unify.py` applies the file to pool rows only, before the two-reviewer label fixes:
+
+  | Decision | Rows |
+  |---|---:|
+  | Relabelled benign → injection by a person (an injected instruction in the text) | 59 |
+  | Excluded by a person: context too ambiguous to label (2 BIPIA-GPT, 24 PromptShield) | 26 |
+  | Excluded: a benign row containing a directive found in one of the 59 (not reviewed one by one) | 631 |
+  | Excluded: flagged unclear by the AI review, no person decided (left out, never relabelled) | 1 |
+
+```bash
+python ai/scripts/import_adjudications.py PATH/TO/ASGP-Dataset-Cleaning-Pipeline   # -> ai/labeling/adjudications.csv
+```
+
+### What step 1 produced (2026-12-09, without hard-benign)
 
 Dedup (`ai/results/dedup.json`):
-- **Exact duplicates:** 400 removed (312 PromptShield, 88 LLMail-Inject).
-- **Near duplicates:** 1,257 PromptShield rows removed (MinHash, 128 permutations, word 5-grams, Jaccard ≥ 0.8).
+- **Exact duplicates:** 4,950 removed (4,554 BIPIA-GPT, 308 PromptShield, 88 LLMail-Inject).
+- **Label conflicts:** 4 BIPIA-GPT rows (2 texts with both labels) removed.
+- **Near duplicates with the same label:** 28,322 removed (27,078 BIPIA-GPT, 1,244 PromptShield; MinHash, 128 permutations, word 5-grams, Jaccard ≥ 0.8). BIPIA-GPT reuses its documents many times.
+- **Twins with opposite labels:** 2,763 rows kept, in 1,086 groups.
 - **Train/test leakage:** none found.
-- **Label conflicts:** none.
-- **Shortcut check:** text length alone predicts the label with a 5-fold AUROC of 0.736. That is below the 0.8 limit, but close enough to watch when training. The source check is not meaningful yet, because the pool has one source.
+- **Shortcut check:** the 5-fold AUROC is 0.581 for the source and 0.396 for length alone. Below 0.5 means longer texts lean benign; read as 0.604 the other way. Both are far from the 0.8 limit.
 
-Splits (`ai/results/splits.json`, `ai/data/splits/LOCKED.json`):
+Splits (`ai/results/splits.json`, `ai/data/splits/LOCKED.json`; the locked sets are unchanged):
 
 | Set | Rows | Injections |
 |---|---:|---:|
-| train | 16,660 | 7,713 |
-| validation | 1,851 | 857 |
+| train | 50,611 | 17,726 |
+| validation | 5,623 | 1,961 |
 | promptshield_test (locked) | 23,345 | 6,486 |
 | llmail_attacks (locked) | 4,955 | 4,955 |
 | llmail_benign (locked) | 160 | 0 |
@@ -82,7 +98,7 @@ python ai/scripts/unify.py && python ai/scripts/dedup.py && python ai/scripts/sp
 - **Exit status:** `score` exits with 1 when any dataset's kappa is below 0.7. Then discuss the disagreements, fix the guidelines and relabel.
 - **Hard-benign set:** the team writes about 300 texts by hand in `labeling/hard_benign.csv` (`id, text, label, kind, author`; the file starts with the header only). Then run `label_audit.py sample --hard-benign` with the old worksheet moved aside, so both reviewers label those texts too.
 
-Status on 2026-12-09: the worksheet has been generated (300 PromptShield rows; BIPIA-GPT is still pending). No labels yet.
+Status on 2026-12-09: the worksheet has been generated (300 PromptShield and 300 BIPIA-GPT rows). No labels yet.
 
 ### How rows are compared
 

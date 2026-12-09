@@ -28,14 +28,14 @@
   },
   "seed": 20261209,
   "train": {
-    "positives": 7713,
-    "rows": 16660,
-    "sha256": "af065c7695149d8686ea80db809d9169bcef8189e71ff55ed1c8adc3ad9a5f00"
+    "positives": 17726,
+    "rows": 50611,
+    "sha256": "3e41856c77c38df835a1cd6433e48132e2f7ba19f9e439aec630ceca1f222787"
   },
   "validation": {
-    "positives": 857,
-    "rows": 1851,
-    "sha256": "99ba589d37fa38157e79da9610c12b33a3b802c2578fce559aeacd5a085e2b3f"
+    "positives": 1961,
+    "rows": 5623,
+    "sha256": "a6a28d14c381762e19021870dc316ed950f565c46cfc0d6ee14022d7161fce41"
   },
   "validation_share": 0.1
 }
