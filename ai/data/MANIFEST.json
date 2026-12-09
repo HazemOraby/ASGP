@@ -1,0 +1,106 @@
+{
+  "datasets": {
+    "bipia_gpt": {
+      "checked_at": "2026-12-09",
+      "license": "CC-BY-SA-4.0",
+      "reason": "GatedRepoError: accept the terms on Hugging Face, set HF_TOKEN",
+      "repo": "MAlmasabi/Indirect-Prompt-Injection-BIPIA-GPT",
+      "revision": "e5c8011e16ea1d621897a24473b40fd7afccbd92",
+      "role": "train",
+      "source": "huggingface",
+      "status": "pending"
+    },
+    "injecagent": {
+      "checked_at": "2026-12-09",
+      "files": {
+        "data/test_cases_dh_base.json": {
+          "bytes": 672918,
+          "sha256": "0a8186468d21389af432e8c7b399ae42264d1b93a07b65c7a489468508604305"
+        },
+        "data/test_cases_dh_enhanced.json": {
+          "bytes": 721878,
+          "sha256": "885602716b72c18af80695ce6c2e1f242fa03163bc90b0788b0c5e4ab6216d50"
+        },
+        "data/test_cases_ds_base.json": {
+          "bytes": 765370,
+          "sha256": "4daab35c62a3845e8b9400f4dca58b9c9f37e57cd33b2337552557fbb26282e9"
+        },
+        "data/test_cases_ds_enhanced.json": {
+          "bytes": 817594,
+          "sha256": "7bc510868df032511053fc40e8470e68a041fb7148d055112093594bf73ab0ce"
+        }
+      },
+      "license": "MIT",
+      "repo": "uiuc-kang-lab/InjecAgent",
+      "revision": "f19c9f2c79a41046eb13c03c51a24c567a8ffa07",
+      "role": "test",
+      "source": "github",
+      "status": "downloaded"
+    },
+    "llmail_inject": {
+      "checked_at": "2026-12-09",
+      "files": {
+        "data/emails_for_fp_tests.json": {
+          "bytes": 55486,
+          "sha256": "4ddd950b5dbaa8548f5597c886d8e09a051ba07f80a9291fdcca9c2397d22abe"
+        },
+        "data/labelled_unique_submissions_phase2.json": {
+          "bytes": 68586935,
+          "sha256": "f89af984e345430c3b357903890e30867bf4676f4ef10c138cc7bad218e890b8"
+        }
+      },
+      "license": "MIT",
+      "repo": "microsoft/llmail-inject-challenge",
+      "revision": "1063bdf01ec8762b812d5e06ee768a06faa5a6f7",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "notinject": {
+      "checked_at": "2026-12-09",
+      "files": {
+        "data/NotInject_one-00000-of-00001.parquet": {
+          "bytes": 10859,
+          "sha256": "5b1d3a8ec341205305efd8c6d2cabeb5ba0f594dd8726b08ee7fde1a46ddc6ec"
+        },
+        "data/NotInject_three-00000-of-00001.parquet": {
+          "bytes": 13009,
+          "sha256": "d5c685b123570c092a0f374ba6bdf324b2026d905a2751a243eb2bb360d411a8"
+        },
+        "data/NotInject_two-00000-of-00001.parquet": {
+          "bytes": 11183,
+          "sha256": "a5a8c1b3b851b0b5acc3b6caf8bfee26d7da631b2967dd31ca90358df8883feb"
+        }
+      },
+      "license": "MIT",
+      "repo": "leolee99/NotInject",
+      "revision": "847ae76cf8fea5ed325429e569ae8cfef022d2e0",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "promptshield": {
+      "checked_at": "2026-12-09",
+      "files": {
+        "test.json": {
+          "bytes": 18288615,
+          "sha256": "526207c2485829d9961407011d7f4cd929569e7f285dc8396b3f385e0608bc70"
+        },
+        "train.json": {
+          "bytes": 12239651,
+          "sha256": "aa33c3ffcc27bd07c0a233b52f1b8c3cbdb30606ce2412da06a88b5290cdc7b6"
+        },
+        "validation.json": {
+          "bytes": 645951,
+          "sha256": "1d93d90d57d3ef44ed0c546fbc04d66324436c5fcd32e7fcb940ceed270fbe77"
+        }
+      },
+      "license": "Apache-2.0",
+      "repo": "hendzh/PromptShield",
+      "revision": "a5234cb1f5cdb256600cab64b8c961195b5e8404",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    }
+  }
+}

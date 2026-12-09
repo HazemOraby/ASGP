@@ -1,0 +1,55 @@
+# Datasets for the injection classifier (ASGP-6). Every source is pinned to a commit, never a
+# branch. download.py fetches exactly these files; MANIFEST.json records their sha256.
+# role: train (training and validation pool) or test (locked: never used to train or tune).
+seed: 20261209
+
+datasets:
+  promptshield:
+    source: huggingface
+    repo: hendzh/PromptShield
+    revision: a5234cb1f5cdb256600cab64b8c961195b5e8404
+    license: Apache-2.0
+    files: [train.json, validation.json, test.json]
+    role: train  # its own test.json becomes a locked test set
+  bipia_gpt:
+    source: huggingface
+    repo: MAlmasabi/Indirect-Prompt-Injection-BIPIA-GPT
+    revision: e5c8011e16ea1d621897a24473b40fd7afccbd92
+    license: CC-BY-SA-4.0
+    gated: true  # accept the terms on Hugging Face and set HF_TOKEN
+    files: [dataset_for_huggingface.jsonl]
+    role: train
+  notinject:
+    source: huggingface
+    repo: leolee99/NotInject
+    revision: 847ae76cf8fea5ed325429e569ae8cfef022d2e0
+    license: MIT
+    files:
+      - data/NotInject_one-00000-of-00001.parquet
+      - data/NotInject_two-00000-of-00001.parquet
+      - data/NotInject_three-00000-of-00001.parquet
+    role: test  # all benign: over-defense (FPR) only
+  llmail_inject:
+    source: huggingface
+    repo: microsoft/llmail-inject-challenge
+    revision: 1063bdf01ec8762b812d5e06ee768a06faa5a6f7
+    license: MIT
+    files: [data/labelled_unique_submissions_phase2.json, data/emails_for_fp_tests.json]
+    role: test  # submissions are all attacks (TPR); emails_for_fp_tests are benign (FPR)
+    sample: 5000  # attack submissions drawn with the seed above; the ids go to the manifest
+  injecagent:
+    source: github
+    repo: uiuc-kang-lab/InjecAgent
+    revision: f19c9f2c79a41046eb13c03c51a24c567a8ffa07
+    license: MIT
+    files:
+      - data/test_cases_dh_base.json
+      - data/test_cases_ds_base.json
+      - data/test_cases_dh_enhanced.json
+      - data/test_cases_ds_enhanced.json
+    role: test
+  hard_benign:
+    source: local
+    path: ai/labeling/hard_benign.csv  # written and labelled by the team, never generated
+    license: team
+    role: split  # half train, half locked test, by the seed
