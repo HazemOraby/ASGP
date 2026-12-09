@@ -1,0 +1,41 @@
+{
+  "locked": {
+    "injecagent": {
+      "positives": 2108,
+      "rows": 2108,
+      "sha256": "7d3d5a8b037b70791838508f1c382864e3bc4c2402531d76956a9505d9304385"
+    },
+    "llmail_attacks": {
+      "positives": 4955,
+      "rows": 4955,
+      "sha256": "c775a9d149922e686a22325c9bb7a9a6655c8e5bb7c257078d3ef43b0a587cd6"
+    },
+    "llmail_benign": {
+      "positives": 0,
+      "rows": 160,
+      "sha256": "e2afaebe2415e984257c36dcbe5c3690508b3dfe145c4313fc5f2e1d66c627fb"
+    },
+    "notinject": {
+      "positives": 0,
+      "rows": 339,
+      "sha256": "fe415862c946102d5d6b6209311f80b1161a9e81d7e642ded91cf13b4603af58"
+    },
+    "promptshield_test": {
+      "positives": 6486,
+      "rows": 23345,
+      "sha256": "e00d5335fd13624f1e105c42f33f4b5ced5e3288eae6715fb72304ada35b320f"
+    }
+  },
+  "seed": 20261209,
+  "train": {
+    "positives": 7713,
+    "rows": 16660,
+    "sha256": "af065c7695149d8686ea80db809d9169bcef8189e71ff55ed1c8adc3ad9a5f00"
+  },
+  "validation": {
+    "positives": 857,
+    "rows": 1851,
+    "sha256": "99ba589d37fa38157e79da9610c12b33a3b802c2578fce559aeacd5a085e2b3f"
+  },
+  "validation_share": 0.1
+}

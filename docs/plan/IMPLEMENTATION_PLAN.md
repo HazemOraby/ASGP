@@ -115,6 +115,14 @@ Exporting audit heads outside the DB; multi-agent chain of trust; per-client ses
 - [x] ASGP-79 — `ToolGuard.check_intent` with a plain `{kid: public_key}` mapping no longer checks a token without a `kid` against whichever key the mapping lists first: it tries every listed key and accepts only a valid signature (an empty mapping is `INTENT_TOKEN_UNKNOWN_KEY`). With `IntentPublicKeyResult` such a token is still checked against the current key, as the backend does. Test in `sdk/tests/test_intent_key_rotation_sdk.py`
 - [x] ASGP-80 — rate-limit rejection and audit-check failure counters batch per-process increments and flush coalesced deltas every 5 seconds and on graceful shutdown; flushed totals are shared across app workers. Redis-backed totals survive Redis restarts only when Redis persistence is configured; a Redis reset or forced backend termination can lose unflushed increments. Approval webhook delivery counters remain database-backed. Deployment and limitations docs describe these durability limits. Tests cover coalesced writes, background flushing, store failure without changing 429 responses, separate app instances against shared Redis state, restart reads, and database fallback (`backend/tests/test_asgp80_metrics.py`, `test_observability_asgp70.py`).
 - [x] ASGP-81 — Python 3.14 in CI: pull requests run the backend, SDK and gateway tests, Ruff and mypy on 3.14 (the PostgreSQL job stays on 3.13, the version the Docker images run); `main` and the release workflow test 3.11–3.14; the packages list the 3.14 classifier, checked in `sdk/tests/test_packaging.py`
+- [x] ASGP-6 (part: data pipeline, guide PR 1) — `ai/` folder. The steps run as `download.py`, `unify.py`, `dedup.py` and `split.py`:
+  - `ai/config/datasets.yaml` pins every dataset to a commit;
+  - `download.py` records each file's sha256 in `ai/data/MANIFEST.json`;
+  - `unify.py` puts everything in one schema;
+  - `dedup.py` removes exact and MinHash near duplicates and train/test leaks (from the pool only), and runs the source and length shortcut check (`ai/results/dedup.json`);
+  - `split.py` writes a stratified train/validation split and the locked test sets (`ai/data/splits/LOCKED.json`).
+
+  The shared `normalize()` is in `backend/app/services/normalization.py`. Two rebuilds gave identical hashes. No data or weights are committed. Tests: `backend/tests/test_asgp6_normalization.py` (CI) and `ai/tests/test_pipeline.py` (AI environment). Pending, waiting on people: BIPIA-GPT (gated on Hugging Face, CC-BY-SA-4.0) and the team-written hard-benign set
 - [x] ASGP-7 (part: per-layer timings, guide PR 7) — every decision stores the five layer totals of the latency breakdown in `decisions.layer_timings_ms` and its `path` (migration 0017):
   - `t_crypto` = intent token + cryptographic verification;
   - `t_policy` = session validation + tool registry + policy evaluation + owner pre-approval;

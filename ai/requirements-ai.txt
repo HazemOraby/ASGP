@@ -1,0 +1,12 @@
+# Data, training and evaluation tools for the injection classifier (ASGP-6). Not needed by the
+# backend, the SDK or CI. Install in its own environment:
+#   python -m venv .venv-ai && .venv-ai/Scripts/python -m pip install -r requirements-dev.txt -r ai/requirements-ai.txt
+# Later steps (baselines, training, ONNX export) add their packages here when they land.
+huggingface_hub==1.33.0
+datasketch==1.10.0
+scikit-learn==1.10.0
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==26.0.1
+PyYAML==6.0.4
+pytest>=9.2.0,<10

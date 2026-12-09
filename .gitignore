@@ -27,3 +27,11 @@ demo/lab_data/output/
 # ASGP-66: local backups and audit checkpoints (compose.yaml, profile ops)
 /backups/
 /audit-checkpoints/
+
+# ASGP-6 AI work: datasets and model weights are never committed (ai/README.md)
+/ai/data/raw/
+/ai/data/unified/
+/ai/data/splits/*
+!/ai/data/splits/LOCKED.json
+/ai/models/
+/.venv-ai/
