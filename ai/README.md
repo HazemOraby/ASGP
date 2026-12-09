@@ -109,6 +109,38 @@ Rows are compared after `normalize()` (NFKC, invisible characters removed, URL e
 - Leaks are removed from the pool, never from a locked set.
 - `ai/labeling/label_fixes.csv`, from the label audit, overrides dataset labels.
 
+## Step 3: baselines (guide steps 2.1–2.2)
+
+`ai/scripts/metrics.py` computes the numbers every script reports:
+- **TPR at FPR ≤ 1%:** the threshold is chosen on the rows given, so validation only.
+- **AUROC and AUPRC.**
+- **FPR on benign and on hard-benign rows**, at that threshold and at 0.5.
+- **CPU latency** per 512-token window: median and P95 over 500 runs, batch size 1.
+- **Model size**, plus the run context (git commit, seed, model and dataset revisions).
+
+`ai/scripts/baselines.py` scores the validation split with:
+- the backend's regex `InjectionDetector`, as a 0/1 score on the raw text, as it runs today;
+- the models pinned in `ai/config/models.yaml`, on `normalize(text)`. Long texts are cut into 512-token windows and the highest score counts.
+
+Llama Prompt Guard 2 is a baseline only: its weights download to the git-ignored `ai/models/` and are never committed, shipped or loaded by the backend. It needs its licence accepted on Hugging Face.
+
+```bash
+$AI ai/scripts/baselines.py            # all; --only NAME ...; --skip-latency
+```
+
+**Results on 2026-12-09** (validation: 5,623 rows, 1,961 injections; full table in [results/baselines.md](results/baselines.md); CPU: Intel i5-11400H):
+
+| Detector | TPR @ FPR ≤ 1% | AUROC | BIPIA-GPT TPR @ FPR ≤ 1% | PromptShield TPR @ FPR ≤ 1% | CPU median per 512 tokens | Size |
+|---|---:|---:|---:|---:|---:|---:|
+| regex (current) | 0.4% | 0.500 | 0.0% | 0.8% | 0.4 ms | — |
+| ProtectAI DeBERTa-v3-base v2 | 22.3% | 0.743 | 2.8% | 68.7% | 1,022 ms | 738 MB |
+| Llama Prompt Guard 2 22M | 7.3% | 0.532 | 3.7% | 11.8% | 365 ms | 283 MB |
+| Llama Prompt Guard 2 86M | 34.5% | 0.792 | 7.9% | 69.5% | 1,016 ms | 1,115 MB |
+
+- **No ready model reaches the provisional target** (TPR ≥ 90% at FPR ≤ 1%, hard-benign FPR ≤ 5%; the team confirms it), so the classifier is trained (step 2.3).
+- **Injections inside documents are the gap:** on BIPIA-GPT every ready model catches under 8%, and the regex catches none.
+- **Pending:** the hard-benign FPR waits for the team's set.
+
 ## ASGP-7: alignment calibration (guide PR 8)
 
 The embedding alignment providers (`hashing`, `sentence-transformers`) turn the cosine between the intent and the tool call into a 0–1 score with a straight line: `low` maps to 0, `high` to 1. A score below 0.3 is a high finding (risk +45) and below 0.6 a medium one (+20). These steps fit `low` and `high` on labelled (intent, call) pairs:
