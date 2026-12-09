@@ -2,8 +2,9 @@
 
     python ai/scripts/split.py
 
-- ai/data/splits/train.jsonl and validation.jsonl: the pool, stratified by (source, label),
-  10 % validation, with the seed from datasets.yaml.
+- ai/data/splits/train.jsonl and validation.jsonl: the pool, 10 % validation, with the seed from
+  datasets.yaml. A ``group`` from dedup.py (near twins with opposite labels) stays in one split.
+  Groups are stratified by their source and the labels they hold.
 - ai/data/splits/test_<set>.jsonl: one file per locked test set.
 - ai/data/splits/LOCKED.json (committed): for every locked set its row count, the sha256 of its
   file, and its ids as index ranges. Any change to a locked set shows up in review.
@@ -27,17 +28,21 @@ _ID = re.compile(r"^(?P<prefix>.+)-(?P<index>\d+)$")
 
 
 def stratified_split(pool: list[dict], seed: int) -> tuple[list[dict], list[dict]]:
-    strata: dict[tuple[str, int], list[dict]] = {}
+    groups: dict[str, list[dict]] = {}
     for r in sorted(pool, key=lambda r: r["id"]):
-        strata.setdefault((r["source"], r["label"]), []).append(r)
+        groups.setdefault(r.get("group", r["id"]), []).append(r)
+    strata: dict[tuple, list[list[dict]]] = {}
+    for _, members in sorted(groups.items()):
+        key = (members[0]["source"], tuple(sorted({m["label"] for m in members})))
+        strata.setdefault(key, []).append(members)
     rng = seeded(seed)
     train, validation = [], []
     for key in sorted(strata):
-        group = strata[key]
-        rng.shuffle(group)
-        cut = round(len(group) * VALIDATION_SHARE)
-        validation += group[:cut]
-        train += group[cut:]
+        stratum = strata[key]
+        rng.shuffle(stratum)
+        cut = round(len(stratum) * VALIDATION_SHARE)
+        validation += [r for members in stratum[:cut] for r in members]
+        train += [r for members in stratum[cut:] for r in members]
     return sorted(train, key=lambda r: r["id"]), sorted(validation, key=lambda r: r["id"])
 
 
