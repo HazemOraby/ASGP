@@ -2,13 +2,18 @@
   "datasets": {
     "bipia_gpt": {
       "checked_at": "2026-12-09",
+      "files": {
+        "dataset_for_huggingface.jsonl": {
+          "bytes": 104450532,
+          "sha256": "d7695c0ab744ffc97c2ff586fc57a21ccc936fa800da784ef81fb4a4166eb3c6"
+        }
+      },
       "license": "CC-BY-SA-4.0",
-      "reason": "GatedRepoError: accept the terms on Hugging Face, set HF_TOKEN",
       "repo": "MAlmasabi/Indirect-Prompt-Injection-BIPIA-GPT",
       "revision": "e5c8011e16ea1d621897a24473b40fd7afccbd92",
       "role": "train",
       "source": "huggingface",
-      "status": "pending"
+      "status": "downloaded"
     },
     "injecagent": {
       "checked_at": "2026-12-09",

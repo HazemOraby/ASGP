@@ -9,7 +9,10 @@ Texts are compared after ``normalize()``, lower-cased with whitespace collapsed.
 2. Leakage. A pool row equal to, or a near duplicate of, any test row is removed from the pool.
    Test rows are never removed for leakage.
 3. Near duplicates in the pool: MinHash (128 permutations, word 5-gram shingles), Jaccard >= 0.8
-   by the MinHash estimate. One row per cluster is kept.
+   by the MinHash estimate. A near twin with the same label is dropped. A near twin with the other
+   label is kept: it is usually the same document with and without an injection (BIPIA-GPT is
+   built that way), the clearest example of what an injection adds. Such twins get one ``group``,
+   and split.py keeps a group in one split. Every other row is its own group.
 4. Shortcut check on what remains of the pool: a logistic regression on ``source`` alone and on
    text length alone. A 5-fold AUROC above 0.8 means a model could learn the label from that
    column instead of the text; it is reported (``shortcut``) and must be balanced before training.
@@ -109,6 +112,15 @@ def near_pass(rows: list[dict], seed: int) -> tuple[list[dict], dict[str, int]]:
         test_index.insert(r["id"], test_signatures[r["id"]])
     pool_index = MinHashLSH(threshold=THRESHOLD, num_perm=NUM_PERM)
     signatures = {}
+    labels: dict[str, int] = {}
+    parent: dict[str, str] = {}
+
+    def find(id_: str) -> str:
+        while parent[id_] != id_:
+            parent[id_] = parent[parent[id_]]
+            id_ = parent[id_]
+        return id_
+
     kept = []
     for r in (r for r in rows if r["split"] == "pool"):
         signature = minhash(r["text"], seed)
@@ -124,13 +136,20 @@ def near_pass(rows: list[dict], seed: int) -> tuple[list[dict], dict[str, int]]:
             for other in pool_index.query(signature)
             if signature.jaccard(signatures[other]) >= THRESHOLD
         ]
-        if twins:
+        if any(labels[other] == r["label"] for other in twins):
             r["_removed"] = "near_duplicate"
             removed["near_duplicate"] += 1
             continue
         pool_index.insert(r["id"], signature)
         signatures[r["id"]] = signature
+        labels[r["id"]] = r["label"]
+        parent[r["id"]] = r["id"]
+        for other in twins:  # the other label: same group
+            a, b = sorted((find(r["id"]), find(other)))
+            parent[b] = a
         kept.append(r)
+    for r in kept:
+        r["group"] = find(r["id"])
     return kept + test_rows, removed
 
 
@@ -187,6 +206,11 @@ def main() -> int:
         "rows_after": len(kept),
         "removed": {**exact_removed, **near_removed},
         "removed_per_source": per_source,
+        "label_twins": {
+            "rows": sum(1 for r in pool if r["group"] != r["id"])
+            + len({r["group"] for r in pool if r["group"] != r["id"]}),
+            "groups": len({r["group"] for r in pool if r["group"] != r["id"]}),
+        },
         "shortcut_check": shortcut_check(pool, seed),
     }
     for r in kept:
