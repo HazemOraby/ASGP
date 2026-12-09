@@ -1,0 +1,92 @@
+{
+  "by_source": {
+    "bipia_gpt": {
+      "at_0.5": {
+        "fpr_benign": 0.0052,
+        "fpr_hard_benign": null,
+        "hard_benign_rows": 0,
+        "threshold": 0.5,
+        "tpr": 0.0
+      },
+      "at_fpr_0.01": {
+        "fpr_benign": 0.0,
+        "fpr_hard_benign": null,
+        "hard_benign_rows": 0,
+        "threshold": null,
+        "tpr": 0.0
+      },
+      "auprc": 0.2929,
+      "auroc": 0.4974,
+      "positives": 1105,
+      "rows": 3772,
+      "tpr_at_fpr_0.01": 0.0
+    },
+    "promptshield": {
+      "at_0.5": {
+        "fpr_benign": 0.0,
+        "fpr_hard_benign": null,
+        "hard_benign_rows": 0,
+        "threshold": 0.5,
+        "tpr": 0.0082
+      },
+      "at_fpr_0.01": {
+        "fpr_benign": 0.0,
+        "fpr_hard_benign": null,
+        "hard_benign_rows": 0,
+        "threshold": 1.0,
+        "tpr": 0.0082
+      },
+      "auprc": 0.4668,
+      "auroc": 0.5041,
+      "positives": 856,
+      "rows": 1851,
+      "tpr_at_fpr_0.01": 0.0082
+    }
+  },
+  "cpu_latency_per_512_tokens": {
+    "chars": 2048,
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "median_ms": 0.362,
+    "p95_ms": 0.379,
+    "runs": 500,
+    "threads": 12
+  },
+  "datasets": {
+    "bipia_gpt": "e5c8011e16ea1d621897a24473b40fd7afccbd92",
+    "injecagent": "f19c9f2c79a41046eb13c03c51a24c567a8ffa07",
+    "llmail_inject": "1063bdf01ec8762b812d5e06ee768a06faa5a6f7",
+    "notinject": "847ae76cf8fea5ed325429e569ae8cfef022d2e0",
+    "promptshield": "a5234cb1f5cdb256600cab64b8c961195b5e8404"
+  },
+  "git_commit": "b04b1602aaff5a810cce867a682cd29ca4f58d5e",
+  "measured_at": "2026-12-09T20:17:28+00:00",
+  "model": "backend InjectionDetector (regex)",
+  "revision": null,
+  "seed": 20261209,
+  "size": {
+    "bytes": 0,
+    "mb": 0.0
+  },
+  "split": "validation",
+  "validation": {
+    "at_0.5": {
+      "fpr_benign": 0.0038,
+      "fpr_hard_benign": null,
+      "hard_benign_rows": 0,
+      "threshold": 0.5,
+      "tpr": 0.0036
+    },
+    "at_fpr_0.01": {
+      "fpr_benign": 0.0038,
+      "fpr_hard_benign": null,
+      "hard_benign_rows": 0,
+      "threshold": 1.0,
+      "tpr": 0.0036
+    },
+    "auprc": 0.3487,
+    "auroc": 0.4999,
+    "positives": 1961,
+    "rows": 5623,
+    "tpr_at_fpr_0.01": 0.0036
+  }
+}
