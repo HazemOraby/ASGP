@@ -138,6 +138,10 @@ class DecisionRecord(Base):
     intent_alignment: Mapped[float | None] = mapped_column(nullable=True)
     stage_timings_ms: Mapped[dict[str, float]] = mapped_column(JSON, nullable=False, default=dict)
     total_latency_ms: Mapped[float] = mapped_column(nullable=False, default=0)
+    # ASGP-7: the five layer totals (t_crypto, t_policy, t_tier1, t_tier2, t_audit_db) and
+    # whether the judge was consulted ("fast" / "slow"). NULL on decisions made before 0017.
+    layer_timings_ms: Mapped[dict[str, float] | None] = mapped_column(JSON, nullable=True)
+    path: Mapped[str | None] = mapped_column(String(10), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     action_risk: Mapped[int | None] = mapped_column(Integer, nullable=True)
     decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True)

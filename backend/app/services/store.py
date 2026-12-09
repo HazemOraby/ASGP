@@ -1019,13 +1019,24 @@ class DatabaseStore:
                 )
             )
 
-    def update_decision_latency(self, action_id: UUID, total_latency_ms: float) -> None:
+    def update_decision_latency(
+        self,
+        action_id: UUID,
+        total_latency_ms: float,
+        *,
+        layer_timings_ms: dict[str, float] | None = None,
+        path: str | None = None,
+    ) -> None:
         with self.database.session() as db:
             record = db.scalar(
                 select(DecisionRecord).where(DecisionRecord.action_id == str(action_id))
             )
             if record is not None:
                 record.total_latency_ms = total_latency_ms
+                if layer_timings_ms is not None:
+                    record.layer_timings_ms = layer_timings_ms
+                if path is not None:
+                    record.path = path
                 db.commit()
 
     def get_approval(self, approval_id: UUID) -> Approval | None:

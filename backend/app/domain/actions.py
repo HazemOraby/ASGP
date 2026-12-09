@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -39,6 +39,9 @@ class ActionVerification(BaseModel):
     findings: tuple[SecurityFinding, ...] = ()
     stage_timings_ms: dict[str, float] = Field(default_factory=dict)
     total_latency_ms: float = Field(default=0, ge=0)
+    # ASGP-7: t_crypto, t_policy, t_tier1, t_tier2, t_audit_db, and fast (no judge) / slow.
+    layer_timings_ms: dict[str, float] = Field(default_factory=dict)
+    path: Literal["fast", "slow"] = "fast"
     action_risk: int = Field(default=0, ge=0, le=100)
     decided_by: str = "score"
     intent_anchor_version: int | None = Field(default=None, ge=1)
