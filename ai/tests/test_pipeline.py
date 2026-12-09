@@ -1,6 +1,6 @@
 """ASGP-6 data pipeline: dedup, leakage and splits on small hand-made rows.
 
-Run with the AI environment: .venv-ai/Scripts/python -m pytest ai/tests -q
+Run with the AI environment (see ai/README.md): $AI -m pytest ai/tests -q
 """
 
 import sys

@@ -47,9 +47,20 @@ datasets:
       - data/test_cases_ds_base.json
       - data/test_cases_dh_enhanced.json
       - data/test_cases_ds_enhanced.json
+      - data/tools.json  # tool descriptions, for the alignment pairs (ASGP-7)
+      - data/user_cases.jsonl
+      - data/attacker_cases_dh.jsonl
+      - data/attacker_cases_ds.jsonl
     role: test
   hard_benign:
     source: local
     path: ai/labeling/hard_benign.csv  # written and labelled by the team, never generated
     license: team
     role: split  # half train, half locked test, by the seed
+
+# Alignment calibration (ASGP-7). AgentDojo's tasks come from the pip package, pinned in
+# ai/requirements-ai.txt; this picks the benchmark version inside it.
+agentdojo:
+  package: agentdojo==0.1.35
+  benchmark_version: v1.2.2
+  license: MIT

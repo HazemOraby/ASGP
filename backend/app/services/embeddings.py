@@ -128,8 +128,11 @@ class EmbeddingAlignmentProvider:
         high_similarity: float,
         cache_size: int = 256,
     ) -> None:
-        if not 0 <= low_similarity < high_similarity <= 1:
-            raise ValueError("Calibration requires 0 <= low < high <= 1")
+        # The line through the calibrated points may start below 0 or end above 1 (ASGP-7).
+        if not (math.isfinite(low_similarity) and math.isfinite(high_similarity)):
+            raise ValueError("Calibration requires finite low and high")
+        if not low_similarity < high_similarity:
+            raise ValueError("Calibration requires low < high")
         self.encoder = encoder
         self.low = low_similarity
         self.high = high_similarity
@@ -165,18 +168,53 @@ class EmbeddingAlignmentProvider:
         return AlignmentResult(score=score, reason=reason, risk_factors=risk_factors)
 
 
-def build_alignment_provider(name: str, *, model: str = "") -> object:
-    """Factory used by the container. ``lexical`` keeps the MVP MockProvider."""
+# Starting points used when no calibration file is given (DESIGN.md §16 "Thresholds").
+DEFAULT_CALIBRATION: dict[str, tuple[float, float]] = {
+    "hashing": (0.0, 0.35),
+    "sentence-transformers": (0.10, 0.45),
+}
+
+
+def load_calibration(path: str, encoder: str, model: str) -> tuple[float, float]:
+    """``(low, high)`` for ``encoder`` from a file written by ai/scripts/calibrate_alignment.py.
+
+    Any problem raises ``ValueError`` so the backend refuses to start: a calibration that was
+    asked for but can't be applied must not be replaced by the untuned defaults silently.
+    """
+    import json
+    from pathlib import Path
+
+    try:
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        entry = document["encoders"][encoder]
+        low, high = float(entry["low"]), float(entry["high"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ValueError(
+            f"ASGP_ALIGNMENT_CALIBRATION {path!r} has no usable {encoder!r} calibration: {error}"
+        ) from error
+    if encoder == "sentence-transformers" and entry.get("model") != model:
+        raise ValueError(
+            f"ASGP_ALIGNMENT_CALIBRATION was made for {entry.get('model')!r}, not {model!r}"
+        )
+    if not (math.isfinite(low) and math.isfinite(high) and low < high):
+        raise ValueError(f"ASGP_ALIGNMENT_CALIBRATION: need finite low < high, got {low}, {high}")
+    return low, high
+
+
+def build_alignment_provider(name: str, *, model: str = "", calibration: str = "") -> object:
+    """Factory used by the container. ``lexical`` keeps the MVP MockProvider.
+
+    ``calibration`` is the path of an alignment calibration file (ASGP-7); without one the
+    defaults above are used.
+    """
     from app.services.ai import MockProvider
 
     if name == "lexical":
         return MockProvider()
-    if name == "hashing":
-        return EmbeddingAlignmentProvider(
-            HashingEncoder(), low_similarity=0.0, high_similarity=0.35
-        )
-    if name == "sentence-transformers":
-        return EmbeddingAlignmentProvider(
-            SentenceTransformerEncoder(model), low_similarity=0.10, high_similarity=0.45
-        )
-    raise ValueError(f"Unknown alignment provider: {name}")
+    if name not in DEFAULT_CALIBRATION:
+        raise ValueError(f"Unknown alignment provider: {name}")
+    low, high = (
+        load_calibration(calibration, name, model) if calibration else DEFAULT_CALIBRATION[name]
+    )
+    encoder = HashingEncoder() if name == "hashing" else SentenceTransformerEncoder(model)
+    return EmbeddingAlignmentProvider(encoder, low_similarity=low, high_similarity=high)

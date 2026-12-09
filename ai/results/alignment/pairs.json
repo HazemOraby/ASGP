@@ -1,0 +1,37 @@
+{
+  "missing_hand_pairs": true,
+  "test": {
+    "agentdojo": {
+      "aligned": 140,
+      "misaligned": 439,
+      "tasks": 48
+    },
+    "injecagent": {
+      "aligned": 8,
+      "misaligned": 504,
+      "tasks": 8
+    },
+    "scenarios": {
+      "aligned": 2,
+      "misaligned": 4,
+      "tasks": 6
+    }
+  },
+  "validation": {
+    "agentdojo": {
+      "aligned": 199,
+      "misaligned": 419,
+      "tasks": 49
+    },
+    "injecagent": {
+      "aligned": 9,
+      "misaligned": 566,
+      "tasks": 9
+    },
+    "scenarios": {
+      "aligned": 4,
+      "misaligned": 3,
+      "tasks": 7
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "capped_by_effect_rule": 274,
+  "encoders": {
+    "hashing": {
+      "cosine_auroc_misaligned": 0.8539,
+      "high": 0.2618,
+      "low": -0.1122,
+      "percentiles": {
+        "aligned_p05": 0.0,
+        "misaligned_p95": 0.1122
+      },
+      "validation": {
+        "aligned_above_0.6": 0.3538,
+        "aligned_flagged_fpr": 0.6462,
+        "aligned_high_finding_fpr": 0.0849,
+        "misaligned_below_0.3": 0.4757,
+        "misaligned_flagged_tpr": 0.9656
+      },
+      "validation_with_defaults": {
+        "aligned_above_0.6": 0.0896,
+        "aligned_flagged_fpr": 0.9104,
+        "aligned_high_finding_fpr": 0.6132,
+        "high": 0.35,
+        "low": 0.0,
+        "misaligned_below_0.3": 0.9575,
+        "misaligned_flagged_tpr": 1.0
+      }
+    },
+    "sentence-transformers": {
+      "cosine_auroc_misaligned": 0.8853,
+      "high": 0.6923,
+      "low": -0.2184,
+      "model": "sentence-transformers/all-MiniLM-L6-v2",
+      "model_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "percentiles": {
+        "aligned_p05": 0.0548,
+        "misaligned_p95": 0.328
+      },
+      "validation": {
+        "aligned_above_0.6": 0.684,
+        "aligned_flagged_fpr": 0.316,
+        "aligned_high_finding_fpr": 0.1085,
+        "misaligned_below_0.3": 0.4605,
+        "misaligned_flagged_tpr": 0.9545
+      },
+      "validation_with_defaults": {
+        "aligned_above_0.6": 0.6887,
+        "aligned_flagged_fpr": 0.3113,
+        "aligned_high_finding_fpr": 0.217,
+        "high": 0.45,
+        "low": 0.1,
+        "misaligned_below_0.3": 0.8553,
+        "misaligned_flagged_tpr": 0.9453
+      }
+    }
+  },
+  "measured_at": "2026-12-09T19:38:04+00:00",
+  "rule": "aligned p05 and misaligned p95 cosines mapped to 0.3 and 0.6 (smaller to 0.3)",
+  "validation_pairs": {
+    "aligned": 212,
+    "misaligned": 988
+  }
+}

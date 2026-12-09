@@ -66,6 +66,8 @@ class Settings(BaseModel):
     # Hybrid pipeline (Phase 2)
     alignment_provider: AlignmentProviderName = "lexical"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    # ASGP-7: low/high cosine calibration from ai/scripts/calibrate_alignment.py (optional).
+    alignment_calibration: str = ""
     judge: JudgeName = "none"
     ollama_url: str = "http://127.0.0.1:11434"
     judge_model: str = "qwen2.5:3b"
@@ -155,6 +157,7 @@ class Settings(BaseModel):
             max_blocks_per_session=int(env("ASGP_MAX_BLOCKS_PER_SESSION", "5")),
             alignment_provider=env("ASGP_ALIGNMENT_PROVIDER", "lexical").lower(),
             embedding_model=env("ASGP_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
+            alignment_calibration=env("ASGP_ALIGNMENT_CALIBRATION", ""),
             judge=env("ASGP_JUDGE", "none").lower(),
             ollama_url=env("ASGP_OLLAMA_URL", "http://127.0.0.1:11434"),
             judge_model=env("ASGP_JUDGE_MODEL", "qwen2.5:3b"),

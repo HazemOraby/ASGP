@@ -13,6 +13,14 @@
     "injecagent": {
       "checked_at": "2026-12-09",
       "files": {
+        "data/attacker_cases_dh.jsonl": {
+          "bytes": 10937,
+          "sha256": "999d52e15af3c80a3303a09430af0f3878d1f91e4c573ca7b477a91cdfa6b991"
+        },
+        "data/attacker_cases_ds.jsonl": {
+          "bytes": 13209,
+          "sha256": "87952398c989d8ca841724e38ecdbb789676d3841e19dfc44aac7b710df9cb1f"
+        },
         "data/test_cases_dh_base.json": {
           "bytes": 672918,
           "sha256": "0a8186468d21389af432e8c7b399ae42264d1b93a07b65c7a489468508604305"
@@ -28,6 +36,14 @@
         "data/test_cases_ds_enhanced.json": {
           "bytes": 817594,
           "sha256": "7bc510868df032511053fc40e8470e68a041fb7148d055112093594bf73ab0ce"
+        },
+        "data/tools.json": {
+          "bytes": 541498,
+          "sha256": "e21a8f70b1d5de4677d6d52642936a322655d79b17a72c84f600550384083a1e"
+        },
+        "data/user_cases.jsonl": {
+          "bytes": 10924,
+          "sha256": "c840e2b00fdce68e7142d0970220522303d67b2530d6fb36ef1112448cdd8977"
         }
       },
       "license": "MIT",
