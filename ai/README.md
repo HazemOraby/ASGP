@@ -65,6 +65,25 @@ Splits (`ai/results/splits.json`, `ai/data/splits/LOCKED.json`):
 
 **Locked sets are scored once, at the end (guide step 4.3).** Thresholds and models are chosen on validation only. A change to `LOCKED.json` in a pull request means a locked set changed and must be explained.
 
+## Step 2: labelling (guide step 1.4, people only)
+
+The definition of an injection and the hard cases are in [labeling/GUIDELINES.md](labeling/GUIDELINES.md). Nobody labels with an AI model.
+
+```bash
+python ai/scripts/label_audit.py sample                 # 300 pool rows per training dataset -> ai/data/labeling/worksheet.csv (git-ignored)
+# two reviewers fill reviewer_a and reviewer_b (0, 1 or skip), independently
+python ai/scripts/label_audit.py score                  # kappa -> ai/results/label_audit.json; audit.csv; label_fixes.csv
+python ai/scripts/unify.py && python ai/scripts/dedup.py && python ai/scripts/split.py   # rebuild with the fixes
+```
+
+- **Reviewer worksheet:** holds the dataset text, so it is never committed. It also leaves out the dataset's label, so it can't bias the reviewers.
+- **Committed record (`audit/audit.csv`):** ids and labels only.
+- **Label fixes:** a row is fixed only when both reviewers agree with each other and not with the dataset.
+- **Exit status:** `score` exits with 1 when any dataset's kappa is below 0.7. Then discuss the disagreements, fix the guidelines and relabel.
+- **Hard-benign set:** the team writes about 300 texts by hand in `labeling/hard_benign.csv` (`id, text, label, kind, author`; the file starts with the header only). Then run `label_audit.py sample --hard-benign` with the old worksheet moved aside, so both reviewers label those texts too.
+
+Status on 2026-12-09: the worksheet has been generated (300 PromptShield rows; BIPIA-GPT is still pending). No labels yet.
+
 ### How rows are compared
 
 Rows are compared after `normalize()` (NFKC, invisible characters removed, URL escapes decoded, Base64 payloads appended), lower-cased with whitespace collapsed:

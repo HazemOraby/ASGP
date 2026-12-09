@@ -31,6 +31,7 @@ demo/lab_data/output/
 # ASGP-6 AI work: datasets and model weights are never committed (ai/README.md)
 /ai/data/raw/
 /ai/data/unified/
+/ai/data/labeling/
 /ai/data/splits/*
 !/ai/data/splits/LOCKED.json
 /ai/models/
