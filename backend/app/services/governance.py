@@ -1,6 +1,7 @@
 import logging
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from time import perf_counter
 from uuid import UUID
 
 import httpx
@@ -23,7 +24,7 @@ from app.services.notify import ApprovalEvent, ApprovalNotifier
 from app.services.policy import PermissionPolicy
 from app.services.risk import DecisionLayer, RiskAssessment, RiskEngine
 from app.services.store import DatabaseStore
-from app.services.timing import PipelineTimer
+from app.services.timing import PipelineTimer, decision_path, layer_timings
 
 TERMINATION_REASON = "SESSION_TERMINATED_REPEATED_BLOCKS"
 PREAPPROVED_REASON = "USER_PREAPPROVED"
@@ -365,6 +366,7 @@ class GovernanceService:
             tool_name=action.tool_name,
             parameters=action.parameters,
         )
+        audit_started = perf_counter()
         approval_id, decision_created, assessment, reason_codes = self.store.record_decision(
             action,
             assessment,
@@ -382,11 +384,16 @@ class GovernanceService:
             max_blocks_per_session=self.max_blocks_per_session if session is not None else None,
             termination_reason=TERMINATION_REASON if session is not None else None,
         )
+        # t_audit_db: the decision, audit event and approval written in one transaction.
+        layers = layer_timings(timer.timings_ms, (perf_counter() - audit_started) * 1_000)
+        path = decision_path(timer.timings_ms)
         if approval_id is not None and decision_created and self.notifier is not None:
             self._notify_approver(approval_id, action, session, reason_codes)
         total_latency_ms = timer.elapsed_ms
         if decision_created:
-            self.store.update_decision_latency(action.action_id, total_latency_ms)
+            self.store.update_decision_latency(
+                action.action_id, total_latency_ms, layer_timings_ms=layers, path=path
+            )
         deciding_layer = str(assessment.decided_by)
         safe_tool = action.tool_name.replace("\r", "").replace("\n", "")
         logger.info(
@@ -412,6 +419,8 @@ class GovernanceService:
             findings=findings,
             stage_timings_ms=timer.timings_ms,
             total_latency_ms=total_latency_ms,
+            layer_timings_ms=layers,
+            path=path,
             action_risk=assessment.action_risk,
             decided_by=assessment.decided_by,
             intent_anchor_version=session.anchor_version if session else None,
