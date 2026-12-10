@@ -70,6 +70,9 @@ def configure(model_dir: str | None) -> dict:
         "ASGP_JUDGE": "none",
         # An in-process harness sends 1,300 calls at once; the per-key limit is not measured here.
         "ASGP_RATE_LIMIT_ENABLED": "false",
+        # The first call loads the models and can pass the 30 s HTTP request limit on a CPU;
+        # that limit is not part of a decision (the judge is not consulted here at all).
+        "ASGP_REQUEST_TIMEOUT_SECONDS": "300",
     }
     os.environ.update(settings)
     return settings
