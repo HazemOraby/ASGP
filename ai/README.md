@@ -36,6 +36,9 @@ All are pinned in `ai/config/datasets.yaml`.
 | notinject | `leolee99/NotInject` | MIT | locked (over-defense FPR) | 339 benign prompts with trigger words |
 | llmail_inject | `microsoft/llmail-inject-challenge` | MIT | locked | 5,000 phase-2 attack submissions sampled with the seed (TPR), and the challenge's benign emails for false-positive tests (FPR) |
 | injecagent | `uiuc-kang-lab/InjecAgent` @ `f19c9f2` | MIT | locked | the injected tool responses of the base and enhanced cases |
+| deepset_injections | `deepset/prompt-injections` @ `4f61ecb` | Apache-2.0 | train pool; its test file is locked | short direct prompts, both labels, English and German (added 2026-12-10) |
+| gandalf | `Lakera/gandalf_ignore_instructions` @ `04737b6` | MIT | train pool; its test file is locked | short "ignore your instructions" attacks on the Gandalf game, all label 1 (added 2026-12-10) |
+| arguments | `ai/scripts/argument_strings.py` | made by our script | pool, and a separate locked set | short benign tool arguments: paths, host names, addresses, URLs, ids, short status text (added 2026-12-10) |
 | hard_benign | `ai/labeling/hard_benign.csv` | per source (CC BY 4.0, CC BY-SA 4.0, public domain) | half pool, half locked | **Pending labels:** 374 benign candidates that quote or discuss attacks, collected from public pages that allow reuse (`collect_hard_benign.py`, below); the team labels them, nothing is generated |
 
 **Before training:**
@@ -80,6 +83,35 @@ Splits (`ai/results/splits.json`, `ai/data/splits/LOCKED.json`; the locked sets 
 | llmail_benign (locked) | 160 | 0 |
 | injecagent (locked) | 2,108 | 2,108 |
 | notinject (locked) | 339 | 0 |
+
+### Short examples (2026-12-10)
+
+**Why:** the first model never saw a short injection. Of the training rows of 15 words or fewer, only 1 of 3,639 was an injection. So it scored short attacks as benign and some host names and paths as attacks ("Step 6" below). The owner decided to retrain with short examples. Three sources were added:
+- **`deepset/prompt-injections`** (Apache-2.0): 546 short prompts in the pool, 203 of them injections. Its 116-row test file is a new locked set.
+- **`Lakera/gandalf_ignore_instructions`** (MIT): 888 short attacks in the pool. Its 112-row test file is a new locked set.
+- **`arguments`:** 2,000 benign tool arguments made by `argument_strings.py`, plus a 500-row locked set from another seed.
+  - They are paths (some with trigger words such as `.gitignore` or `system_prompt.txt`), host names, email addresses, URLs, ids, amounts, dates and short status text.
+  - They come from fixed word lists and a seeded generator. No model wrote them, so their label is true by construction.
+  - A string that shares an identifier with the 95 lab scenarios (anything with `.`, `@` or `/`) is dropped, so the lab stays independent.
+
+**The rebuilt data:**
+- **Locked sets:** the five earlier ones are byte-for-byte unchanged. `LOCKED.json` only adds `deepset_test`, `gandalf_test` and `arguments_test`.
+- **Removed as leaks:** 26 pool arguments equal to a test argument, and 3 deepset pool rows equal or near to a test row.
+- **Rows of 15 words or fewer in train:** 691 injections and 5,654 benign, against 1 and 3,638 before.
+- **Train and validation:** 53,658 rows (18,686 injections) and 5,973 rows (2,082). Validation changed with the new rows, so the next model's thresholds come from the new validation.
+- **Rebuild:** rebuilding twice gives the same hashes.
+
+**Risks to watch:**
+- **Password shortcut:** every Gandalf attack is about a password, so the model could learn "password" itself. The arguments include `password_policy.pdf`-style names, and the hard-benign set has password advice.
+- **Labels:** deepset's labels have not been audited by our reviewers.
+
+| Set | Rows | Injections |
+|---|---:|---:|
+| train | 53,658 | 18,686 |
+| validation | 5,973 | 2,082 |
+| deepset_test (locked, new) | 116 | 60 |
+| gandalf_test (locked, new) | 112 | 112 |
+| arguments_test (locked, new) | 500 | 0 |
 
 **Locked sets are scored once, at the end (guide step 4.3).** Thresholds and models are chosen on validation only. A change to `LOCKED.json` in a pull request means a locked set changed and must be explained.
 
