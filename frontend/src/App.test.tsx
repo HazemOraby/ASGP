@@ -225,6 +225,16 @@ describe('browser sign-in', () => {
     expect(localStorage.getItem('asgp.apiKey')).toBeNull()
     expect(sessionStorage.getItem('asgp.apiKey')).toBeNull()
   })
+  it('styles the sign-in form controls (ASGP-89)', async () => {
+    mockApi()
+    openApprovals(null)
+    const input=await screen.findByLabelText('API key')
+    const button=screen.getByRole('button',{name:'Sign in'})
+    expect(input.closest('form')).toHaveClass('signin-form')
+    expect(input.closest('main')).toHaveClass('signin-card')
+    // The control is not left as a bare, unstyled element: it lives inside the styled form.
+    expect(button.closest('form')).toHaveClass('signin-form')
+  })
   it('exchanges a key, uses cookies, and revokes on change key', async () => {
     const calls=mockApi()
     openApprovals(null)
