@@ -10,7 +10,7 @@ This folder holds the work behind ASGP-6 (an injection classifier that replaces 
 python -m venv ~/.venvs/asgp-ai        # keep it out of synced folders (OneDrive, Dropbox): they corrupt large environments
 AI=~/.venvs/asgp-ai/Scripts/python     # Linux/macOS: ~/.venvs/asgp-ai/bin/python
 $AI -m pip install torch --index-url https://download.pytorch.org/whl/cu126   # CUDA build; drop the index URL for CPU only
-$AI -m pip install -e ./backend -r ai/requirements-ai.txt
+$AI -m pip install -e ./backend -e ./sdk -r ai/requirements-ai.txt
 ```
 
 ## Step 1: data (guide phase 1)
