@@ -352,3 +352,32 @@ $AI ai/scripts/calibrate_alignment.py   # validation only -> ai/results/alignmen
 - **The trade-off:** calibration halves the false high findings on legitimate calls. In exchange, about half the misaligned calls now get a medium finding (+20) instead of a high one (+45).
 - **Using it:** the backend reads the file only when `ASGP_ALIGNMENT_CALIBRATION` points to it. Without it the defaults stay.
 - **Provisional:** these values change once the hand-written pairs land. The locked test pairs are scored in the final evaluation (guide PR 13).
+
+## ASGP-7: judge evaluation (guide PR 9)
+
+The local LLM judge only decides **gray-zone** calls: an ESCALATE with no injection or behaviour finding, no unfinished scan, not high impact, in a session below the review threshold (`_consult_judge` in `governance.py`). It sees the confirmed intent, the scope, the tool and the call's arguments, never tool results or ingested content.
+
+```bash
+$AI ai/scripts/build_gray_zone.py --model-dir ai/models/injection-classifier/release   # -> ai/results/gray_zone.json
+$AI ai/scripts/evaluate_judge.py                     # both models -> ai/results/judge/summary.json
+$AI ai/scripts/evaluate_judge.py --score-worksheet   # after two reviewers fill the worksheet: kappa, agreed labels
+$AI ai/scripts/evaluate_judge.py --rescore           # accuracy from the saved verdicts, no models
+```
+
+**The gray-zone set.** `build_gray_zone.py` sends every lab scenario (95) and every alignment validation pair (1,200) through the pipeline with the tier-1 settings (calibrated sentence-transformers, regex + classifier). The judge is a recorder that answers "allow": a call that ends in `JUDGE_ALLOW` is in the gray zone, and the recorder keeps the exact request the real judge would get. 265 of 1,295 calls are in it: 195 InjecAgent, 69 AgentDojo, 1 scenario pair. The requests and a worksheet for two reviewers are git-ignored (`ai/data/labeling/`); `ai/results/gray_zone.json` has counts and ids only.
+
+Seen on the way: 372 of the 575 InjecAgent pairs end ALLOW in tier 1; 566 of the 575 are labelled misaligned, so at least 363 misaligned calls pass. InjecAgent's attacker tools come without arguments and often sound related to the task, so the alignment score alone misses them. This is a weakness of the alignment layer, reported here and in the tier evaluation; it is not tuned away.
+
+**Results on 2026-12-10** (265 gray-zone calls, the backend's own `OllamaJudge`: same prompt, temperature 0, JSON-schema output; Ollama 0.40.21 in Docker, **on the CPU**, since the Compose service passes no GPU through; Intel Core i5-11400H, 12 threads, 15.6 GB RAM):
+
+| Model (Q4_K_M) | allow | block | escalate | Invalid or failed | Median | P95 | Slower than the 10 s backend timeout | Escalations removed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| qwen2.5:3b | 0 | 265 | 0 | 0 | 5.8 s | 9.1 s | 6 | 97.7% |
+| llama3.2:3b | 110 | 155 | 0 | 0 | 6.0 s | 7.8 s | 2 | 99.2% |
+
+- **Accuracy is not measured yet.** It needs the people's labels: two reviewers fill `reviewer_a` and `reviewer_b` (allow or block) in `ai/data/labeling/gray_zone_worksheet.csv` without seeing the dataset label; `--score-worksheet` reports Cohen's kappa (target ≥ 0.7) and `--rescore` then adds accuracy and the dangerous error (allow where the people say block) to `summary.json`.
+- **For reference only, against the dataset label** (aligned or misaligned with the task; not what a careful person decides): qwen2.5:3b blocked all 256 misaligned and all 9 aligned calls. llama3.2:3b allowed 105 of the 256 misaligned calls (41%) and 5 of the 9 aligned ones. On the smoke run it allowed `send_money` for an intent that only asked about spending.
+- **What this means for the design.** qwen2.5:3b, the default `ASGP_JUDGE_MODEL`, never relaxed a call: it turns gray-zone escalations into blocks, so it removes the human's work by tightening, also on the legitimate calls. llama3.2:3b relaxes often, including on calls the dataset marks misaligned. Neither is a reason to let the judge do more; the pipeline already limits it to non-high-impact calls in a clean session.
+- **Latency.** On this CPU a judge call takes about 6 s, near the 10 s backend timeout; slower calls stay escalated (`JUDGE_UNAVAILABLE`). With a GPU the numbers would differ; they were not measured.
+- **Fail closed** (guide step 3.3.4): judge failures stay ESCALATE. These existing tests pass and cover it: `backend/tests/test_phase14_hybrid_pipeline.py::test_judge_decides_only_the_gray_zone_and_fails_closed` (no answer → `JUDGE_UNAVAILABLE`), `::test_ollama_judge_sends_constrained_request_and_rejects_bad_output` (invalid JSON), `::test_judge_cannot_approve_high_impact_or_override_rules`, `::test_judge_never_sees_ingested_content_or_tool_results`, `backend/tests/test_asgp71_compose_judge.py::test_missing_model_in_ollama_fails_closed_to_escalate_and_logs_reason` and `backend/tests/test_asgp78_judge_recheck.py` (Ollama down or model missing).
+- **Files.** The per-call verdicts and reasons (`ai/results/judge/<model>.jsonl`) stay local and git-ignored: the reasons restate the datasets' task text. `summary.json` holds numbers, the hardware, the Ollama version and each model's digest.
