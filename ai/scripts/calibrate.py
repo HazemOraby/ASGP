@@ -10,6 +10,10 @@
    - ``t_review``: the lowest score where the validation FPR is at most 2%.
 3. ``ai/results/calibration.json``: the model's sha256, ``T``, both thresholds and the
    validation TPR and FPR at each. This file ships with the model.
+4. ``--min-words N`` records the shortest text the backend sends the model (16 when absent). It
+   is a decision, not a fit: the retrained model, which learned short text, uses 1
+   (ai/README.md). On text under 16 words the classifier only adds findings
+   (``DEMOTE_MIN_WORDS`` in backend/app/services/injection.py).
 
 The seed defaults to ``chosen_seed`` in ai/results/train/summary.json (best validation AUPRC).
 Only the validation split is read.
@@ -102,6 +106,11 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--seed", type=int, help="default: chosen_seed in the training summary")
+    parser.add_argument(
+        "--min-words",
+        type=int,
+        help="the shortest text the backend sends this model (default: the backend's 16)",
+    )
     args = parser.parse_args()
     seed = args.seed
     if seed is None:
@@ -123,6 +132,10 @@ def main() -> int:
         "validation_rows": len(rows),
         **calibrate(np, logits, labels, [r["source"] for r in rows]),
     }
+    if args.min_words is not None:
+        if args.min_words < 1:
+            parser.error("--min-words must be at least 1")
+        result["min_words"] = args.min_words
     path = RESULTS / "calibration.json"
     path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2, sort_keys=True))

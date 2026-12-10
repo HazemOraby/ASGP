@@ -148,8 +148,16 @@ def main() -> int:
     parser.add_argument("--seed", type=int, help="default: the seed calibration.json was made for")
     parser.add_argument("--limit", type=int, help="score only the first N validation rows (smoke)")
     parser.add_argument("--latency-runs", type=int, default=metrics.LATENCY_RUNS)
+    parser.add_argument(
+        "--package-only",
+        action="store_true",
+        help="rebuild the release from the exported model with the current calibration.json "
+        "(same model, e.g. a new min_words): no export, no scoring",
+    )
     args = parser.parse_args()
     calibration = json.loads((RESULTS / "calibration.json").read_text(encoding="utf-8"))
+    if args.package_only:
+        return repackage(calibration)
     seed = args.seed or calibration["seed"]
     checkpoint = OUT / f"seed-{seed}"
     if sha256(checkpoint / "model.safetensors") != calibration["model_sha256"]:
@@ -211,6 +219,37 @@ def main() -> int:
     path = RESULTS / ("onnx_export.smoke.json" if args.limit else "onnx_export.json")
     path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("chosen", "release")}, indent=2))
+    return 0
+
+
+def repackage(calibration: dict) -> int:
+    """The shipped variant again, with the current calibration.json, when only a decision in it
+    changed. Refuses a calibration made for another checkpoint or thresholds that moved."""
+    report_path = RESULTS / "onnx_export.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if report["model_sha256"] != calibration["model_sha256"]:
+        raise SystemExit("calibration.json is for another checkpoint: run the full export")
+    frozen = {"t_review": calibration["t_review"], "t_block": calibration["t_block"]}
+    if report["thresholds"] != frozen:
+        raise SystemExit("The thresholds changed: run the full export, which scores them")
+    chosen = OUT / "onnx" / report["chosen"]
+    if sha256(chosen / "model.onnx") != report["release"]["files"]["model.onnx"]:
+        raise SystemExit(f"{chosen / 'model.onnx'} is not the exported model: run the full export")
+    checkpoint = OUT / f"seed-{report['seed']}"
+    package(chosen, checkpoint, calibration, report["chosen"] == "int8")
+    shutil.rmtree(RELEASE, ignore_errors=True)
+    shutil.copytree(chosen, RELEASE)
+    with zipfile.ZipFile(OUT / ASSET, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in PACKAGED:
+            archive.write(RELEASE / name, name)
+    report["release"] = {
+        "asset": ASSET,
+        "asset_sha256": sha256(OUT / ASSET),
+        "files": {name: sha256(RELEASE / name) for name in PACKAGED},
+    }
+    report["min_words"] = calibration.get("min_words")
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps(report["release"], indent=2))
     return 0
 
 

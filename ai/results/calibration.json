@@ -1,32 +1,33 @@
 {
   "base_revision": "a36c739020e01763fe789b4b85e2df55d6180012",
   "ece": {
-    "after": 0.0023,
-    "before": 0.0044
+    "after": 0.0033,
+    "before": 0.004
   },
-  "git_commit": "ef94f89e5a5ecc0fd6eec482b05ff0c3dc5d1b3e",
-  "measured_at": "2026-12-10T01:33:29+00:00",
-  "model": "microsoft/deberta-v3-small fine-tuned, seed 20261210",
-  "model_sha256": "f285a1cd2b230c68e592fd6491fc755c0de9032072488a6d4a06f68a9eb37df4",
-  "seed": 20261210,
-  "t_block": 0.132513,
-  "t_review": 0.007822,
+  "git_commit": "7aaff09868e89a66ee6733f26582c5140ab939d7",
+  "measured_at": "2026-12-10T12:23:57+00:00",
+  "min_words": 1,
+  "model": "microsoft/deberta-v3-small fine-tuned, seed 20261209",
+  "model_sha256": "bc6cb88ba7c4ffba78785372fb15efa72f9a169c2be244733eea88e60b311f2c",
+  "seed": 20261209,
+  "t_block": 0.009382,
+  "t_review": 0.003728,
   "targets": {
     "t_block": "FPR <= 0.005",
     "t_review": "FPR <= 0.02"
   },
-  "temperature": 1.555086,
+  "temperature": 1.918096,
   "validation_fpr_at": {
-    "t_block": 0.0049,
-    "t_review": 0.0137
+    "t_block": 0.0044,
+    "t_review": 0.0108
   },
   "validation_hard_benign_fpr_at": {
     "t_block": null,
     "t_review": null
   },
-  "validation_rows": 5623,
+  "validation_rows": 5973,
   "validation_tpr_at": {
-    "t_block": 0.9964,
-    "t_review": 0.9995
+    "t_block": 0.9966,
+    "t_review": 0.9981
   }
 }
