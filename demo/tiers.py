@@ -388,6 +388,7 @@ def evaluate(
     result: dict[str, Any] = {
         "mock": mock,
         "judge_model": None if mock else judge_model,
+        "classifier": None if mock else classifier_facts(model_dir),
         "hardware": hardware(),
         "datasets": {s: sum(item["source"] == s for item in items) for s in sources},
         "pairs_file": pairs.relative_to(ROOT).as_posix() if pairs.exists() else None,
@@ -397,7 +398,9 @@ def evaluate(
     done: dict[str, Any] = {}
     if checkpoint and checkpoint.exists():
         saved = json.loads(checkpoint.read_text(encoding="utf-8"))
-        same = all(saved.get(k) == result[k] for k in ("mock", "judge_model", "datasets"))
+        same = all(
+            saved.get(k) == result[k] for k in ("mock", "judge_model", "classifier", "datasets")
+        )
         done = saved if same else {}
     for mode in modes:
         if mode in done.get("modes", {}):
@@ -708,6 +711,13 @@ def write_report(result: dict[str, Any], output: Path = OUTPUT) -> None:
         "",
         f"- Platform: {hw['platform']}; CPU: {hw['cpu']} ({hw['cpus']} logical); Python {hw['python']}",
         f"- GPU: {hw['gpu'] or 'none found'}",
+        f"- Judge (Ollama) ran on: {result.get('judge_processor') or 'not recorded'}",
+        "- Injection classifier: "
+        + (
+            f"{c['model']} (ONNX sha256 `{c['onnx_sha256'][:12]}`), t_review {c['t_review']}, t_block {c['t_block']}"
+            if (c := result.get("classifier"))
+            else "not recorded"
+        ),
         "",
     ]
     (output / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
@@ -731,6 +741,10 @@ def main(argv: list[str] | None = None) -> int:
         progress=print,
         checkpoint=args.output / "checkpoint.json",
     )
+    if not args.mock and "full" in args.modes:
+        from demo.benchmarks.injecagent import ollama_processor
+
+        result["judge_processor"] = ollama_processor(args.ollama_url, args.judge_model)
     write_report(result, args.output)
     (args.output / "checkpoint.json").unlink(missing_ok=True)
     for mode, numbers in result["modes"].items():
