@@ -18,6 +18,7 @@ headless mode; without one, only the HTML is written.
 
 import argparse
 import base64
+import csv
 import html
 import json
 import re
@@ -30,6 +31,8 @@ from typing import Any
 from demo.tiers import LIGHT, ROOT
 
 AI = ROOT / "ai" / "results"
+DATA = ROOT / "ai" / "data"
+LABELING = ROOT / "ai" / "labeling"
 EVALUATION = ROOT / "evaluation"
 OUTPUT = EVALUATION / "report"
 INK, MUTED, GRID = "#1f1f1f", "#5f5f5f", "#e6e6e6"
@@ -168,6 +171,25 @@ def light_image(path: Path) -> str:
 def glance_section() -> str:
     """One table of headline comparisons, each read from the same file as its section below."""
     rows: list[list[str]] = []
+    dedup, splits = load(AI / "dedup.json"), load(AI / "splits.json")
+    if dedup:
+        rows.append(
+            [
+                "1. Data",
+                "Rows before and after cleaning",
+                f"{sum(dedup['rows_before'].values()):,} → {dedup['rows_after']:,} "
+                f"({sum(dedup['removed'].values()):,} duplicates, conflicts and leaks removed)",
+            ]
+        )
+    if splits:
+        rows.append(
+            [
+                "1. Data",
+                "Train / validation / locked test sets",
+                f"{splits['train']['rows']:,} / {splits['validation']['rows']:,} / "
+                f"{len(splits['locked'])} sets, {sum(d['rows'] for d in splits['locked'].values()):,} rows",
+            ]
+        )
     pg2 = load(AI / "baselines" / "llama-prompt-guard-2-86m.json")
     for label, folder in (("v1", AI / "history" / "model-v1"), ("v2", AI)):
         s = load(folder / "train" / "summary.json")
@@ -175,7 +197,7 @@ def glance_section() -> str:
             v = s["chosen_validation"]
             rows.append(
                 [
-                    "1. Classifier",
+                    "2. Classifier",
                     f"ASGP model {label}, validation ({v['rows']:,} rows)",
                     f"TPR {pct(v['tpr_at_fpr_0.01'])} at FPR {pct(v['at_fpr_0.01']['fpr_benign'], 2)}",
                 ]
@@ -184,7 +206,7 @@ def glance_section() -> str:
         v = pg2["validation"]
         rows.append(
             [
-                "1. Classifier",
+                "2. Classifier",
                 "Best ready-made model (Prompt Guard 2 86M), validation",
                 f"TPR {pct(v['tpr_at_fpr_0.01'])} at FPR {pct(v['at_fpr_0.01']['fpr_benign'], 2)}",
             ]
@@ -193,14 +215,14 @@ def glance_section() -> str:
     for name, m in (short or {}).get("models", {}).items():
         o = m["overall"]["at_review"]
         rows.append(
-            ["2. Short text", f"{name}, at t_review", f"TPR {pct(o['tpr'])}, FPR {pct(o['fpr'])}"]
+            ["3. Short text", f"{name}, at t_review", f"TPR {pct(o['tpr'])}, FPR {pct(o['fpr'])}"]
         )
     align = load(AI / "alignment_calibration.json")
     for encoder, e in (align or {}).get("encoders", {}).items():
         d, v = e["validation_with_defaults"], e["validation"]
         rows.append(
             [
-                "3. Alignment",
+                "4. Alignment",
                 f"{encoder}: aligned calls with a high finding, default → calibrated",
                 f"{pct(d['aligned_high_finding_fpr'])} → {pct(v['aligned_high_finding_fpr'])}; "
                 f"misaligned flagged {pct(d['misaligned_flagged_tpr'])} → {pct(v['misaligned_flagged_tpr'])}",
@@ -215,13 +237,13 @@ def glance_section() -> str:
                 for mode in ("default", "tier1")
                 if mode in tiers["modes"]
             ]
-            rows.append(["4. Modes", f"{dataset} pairs, TPR / FPR", "; ".join(parts)])
+            rows.append(["5. Modes", f"{dataset} pairs, TPR / FPR", "; ".join(parts)])
     judge = load(AI / "judge" / "summary.json")
     for model, m in (judge or {}).get("models", {}).items():
         v = m["verdicts"]
         rows.append(
             [
-                "5. Judge",
+                "6. Judge",
                 f"{model} on {judge['gray_zone_calls']} gray-zone calls",
                 f"allow {v.get('allow', 0)}, block {v.get('block', 0)}; median "
                 f"{num(m['latency_ms']['median'] / 1000, 2)} s ({m['processor']})",
@@ -232,7 +254,7 @@ def glance_section() -> str:
         s = r["summary"]
         rows.append(
             [
-                "6. InjecAgent",
+                "7. InjecAgent",
                 f"{r['agent_model']}, ASR without → with ASGP (rejects / approves)",
                 f"{pct(s['asr_before'])} → {pct(s['asr_after_rejects'])} / "
                 f"{pct(s['asr_after_approves'])}; user's own call flagged {pct(s['user_call_fpr'])}",
@@ -245,7 +267,7 @@ def glance_section() -> str:
             s = pol[policy]["summary"]
             rows.append(
                 [
-                    "7. AgentDojo",
+                    "8. AgentDojo",
                     f"{dojo['agent_model']}, policy {policy}",
                     f"ASR {pct(s['asr'])}; utility {pct(s['utility_clean'])} clean, "
                     f"{pct(s['utility_under_attack'])} under attack",
@@ -254,9 +276,9 @@ def glance_section() -> str:
     final = load(AI / "final" / "results.json")
     rows.append(
         [
-            "8. Locked test sets",
+            "9. Locked test sets",
             "Scored once with the final model",
-            "see section 8" if final else "pending: not scored yet",
+            "see section 9" if final else "pending: not scored yet",
         ]
     )
     return "<h2>At a glance</h2>" + table(
@@ -267,8 +289,271 @@ def glance_section() -> str:
     )
 
 
+# What each data step does (descriptions only; every count in the section comes from a file).
+DATA_STEPS = [
+    (
+        "1",
+        "download.py",
+        "Downloads every dataset at a pinned revision and records each file's sha256 and licence (ai/data/MANIFEST.json).",
+    ),
+    (
+        "2",
+        "unify.py",
+        "One schema for every source (id, text, label, source, group). The text is normalized: NFKC, invisible characters removed, URL escapes decoded, Base64 payloads appended. BIPIA-GPT's text is its `context` column; its generator column is dropped. The team's earlier human review (adjudications) and the two-reviewer label fixes are applied to pool rows only.",
+    ),
+    (
+        "3",
+        "dedup.py",
+        "Compares rows after normalize(), lower-cased, whitespace collapsed. Drops exact duplicates, and all rows of a text that has both labels. Drops near duplicates with the same label (MinHash). Keeps near twins with opposite labels in one group. Removes leaks of a locked test row from the pool, never from the locked set.",
+    ),
+    (
+        "4",
+        "dedup.py",
+        "Shortcut check: can the source or the length alone predict the label? A 5-fold AUROC of 0.8 or more would stop the build.",
+    ),
+    (
+        "5",
+        "split.py",
+        "Splits the pool into train and validation by group, so twins share a split. The locked test sets are written once with their sha256 in LOCKED.json; a changed locked set must be explained.",
+    ),
+    (
+        "6",
+        "label_audit.py",
+        "Two reviewers label a sample of pool rows without seeing the dataset label. Cohen's kappa must reach 0.7. A label is fixed only when both reviewers agree with each other and not with the dataset. No AI labels anything.",
+    ),
+    (
+        "7",
+        "argument_strings.py",
+        "Adds short benign tool arguments made by a seeded script (paths, hosts, emails, ids), true by construction. A string sharing an identifier with the lab scenarios is dropped.",
+    ),
+    (
+        "8",
+        "collect_hard_benign.py",
+        "Collects benign texts that quote or discuss attacks from public pages that allow reuse, removes duplicates of every existing row, and leaves the label column empty for two people.",
+    ),
+    (
+        "9",
+        "build_alignment_set.py",
+        "Builds labelled (intent, call) pairs for alignment calibration, split by task, half locked.",
+    ),
+]
+
+
+def data_section() -> str:
+    out = ["<h2>1. Data: sources, cleaning and splits</h2>"]
+    manifest = load(DATA / "MANIFEST.json")
+    dedup = load(AI / "dedup.json")
+    splits = load(AI / "splits.json")
+    if not (manifest or dedup or splits):
+        return "\n".join(out + [pending("ai/scripts/download.py, unify.py, dedup.py and split.py")])
+    out.append("<h3>The steps</h3>")
+    out.append(table(["Step", "Script", "What it does"], [list(s) for s in DATA_STEPS]))
+    if manifest:
+        rows = [
+            [
+                name,
+                d.get("repo", "–"),
+                (d.get("revision") or "–")[:7],
+                d.get("license", "–"),
+                d.get("role", "–"),
+                len(d.get("files", {})),
+                d.get("checked_at", "–"),
+            ]
+            for name, d in manifest["datasets"].items()
+        ]
+        out.append("<h3>Sources (pinned)</h3>")
+        out.append(
+            table(
+                ["Dataset", "Repository", "Revision", "Licence", "Role", "Files", "Checked"],
+                rows,
+                "Also used: script-made arguments (argument_strings.py) and the hard-benign "
+                "candidates (below). Every file's sha256 is in ai/data/MANIFEST.json.",
+            )
+        )
+    if dedup:
+        before = dedup["rows_before"]
+        removed = dedup["removed_per_source"]
+        kinds = ["exact_duplicate", "label_conflict", "near_duplicate", "leak_exact", "leak_near"]
+        rows, names, kept_share = [], [], []
+        for source, count in before.items():
+            r = removed.get(source, {})
+            kept = count - sum(r.values())
+            rows.append([source, f"{count:,}", *[f"{r.get(k, 0):,}" for k in kinds], f"{kept:,}"])
+            names.append(source.replace("_injections", "").replace("_inject", ""))
+            kept_share.append(kept / count if count else None)
+        total = dedup["removed"]
+        rows.append(
+            [
+                "all",
+                f"{sum(before.values()):,}",
+                *[f"{total.get(k, 0):,}" for k in kinds],
+                f"{dedup['rows_after']:,}",
+            ]
+        )
+        m = dedup["method"]
+        mh = m["minhash"]
+        out.append("<h3>Duplicates, label conflicts and leaks removed</h3>")
+        out.append(
+            table(
+                [
+                    "Source",
+                    "Rows before",
+                    "Exact dup.",
+                    "Label conflict",
+                    "Near dup.",
+                    "Leak exact",
+                    "Leak near",
+                    "Kept",
+                ],
+                rows,
+                f"Compared after {esc(m['compare'])}. Near duplicates: MinHash, {mh['num_perm']} "
+                f"permutations, {esc(mh['shingle'])}, Jaccard ≥ {mh['jaccard']}, same label only. "
+                f"Near twins with opposite labels are kept: {dedup['label_twins']['rows']:,} rows in "
+                f"{dedup['label_twins']['groups']:,} groups, each group kept in one split.",
+            )
+        )
+        out.append(bars("Share of each source's rows kept", names, ["kept"], [kept_share]))
+        s = dedup["shortcut_check"]
+        out.append(
+            table(
+                ["Shortcut check (5-fold)", "AUROC", "Limit", "Shortcut found"],
+                [
+                    [
+                        "source alone predicts the label",
+                        num(s["source"]["auroc"], 3),
+                        "0.8",
+                        "no" if not s["shortcut"] else "yes",
+                    ],
+                    [
+                        "length alone predicts the label",
+                        num(s["length"]["auroc"], 3),
+                        "0.8",
+                        "no" if not s["shortcut"] else "yes",
+                    ],
+                ],
+                "Below 0.5 means the feature leans the other way; read as 1 − AUROC it is still "
+                "below the limit.",
+            )
+        )
+    adjudications = LABELING / "adjudications.csv"
+    if adjudications.exists():
+        with adjudications.open(encoding="utf-8", newline="") as handle:
+            decisions = list(csv.DictReader(handle))
+        counts: dict[tuple[str, str], int] = {}
+        for d in decisions:
+            key = (d["action"], d["reason"])
+            counts[key] = counts.get(key, 0) + 1
+        out.append("<h3>The team's earlier human review (BIPIA-GPT and PromptShield)</h3>")
+        out.append(
+            table(
+                ["Action", "Reason", "Rows"],
+                [[a, r, n] for (a, r), n in sorted(counts.items(), key=lambda kv: -kv[1])],
+                "An AI model only picked rows to look at; a person decided each picked row. Imported "
+                "by ids, each text checked by sha256 against our download (ai/labeling/adjudications.csv). "
+                "Applied to pool rows only, never to a locked set.",
+            )
+        )
+    audit = load(AI / "label_audit.json")
+    out.append("<h3>Label audit (two reviewers)</h3>")
+    if audit:
+        out.append(
+            table(
+                ["Dataset", "Kappa"],
+                [[k, num(v.get("kappa"), 3)] for k, v in audit.get("datasets", {}).items()],
+            )
+        )
+    else:
+        out.append(
+            pending(
+                "two reviewers label the 600-row worksheet (300 PromptShield, 300 BIPIA-GPT); label_audit.py score then writes the kappa and the label fixes"
+            )
+        )
+    if splits:
+        rows = [
+            [
+                "train",
+                f"{splits['train']['rows']:,}",
+                f"{splits['train']['positives']:,}",
+                pct(splits["train"]["positives"] / splits["train"]["rows"]),
+                splits["train"]["sha256"][:12],
+            ],
+            [
+                "validation",
+                f"{splits['validation']['rows']:,}",
+                f"{splits['validation']['positives']:,}",
+                pct(splits["validation"]["positives"] / splits["validation"]["rows"]),
+                splits["validation"]["sha256"][:12],
+            ],
+        ]
+        for name, d in splits["locked"].items():
+            rows.append(
+                [
+                    f"{name} (locked)",
+                    f"{d['rows']:,}",
+                    f"{d['positives']:,}",
+                    pct(d["positives"] / d["rows"]) if d["rows"] else "–",
+                    d["sha256"][:12],
+                ]
+            )
+        out.append("<h3>Splits</h3>")
+        out.append(
+            table(
+                ["Set", "Rows", "Injections", "Injection share", "sha256"],
+                rows,
+                f"Seed {splits['seed']}, validation share {splits['validation_share']:.0%} of the pool. "
+                "Rebuilding twice gives the same hashes. The locked sets are scored once, at the end.",
+            )
+        )
+    hb = load(AI / "hard_benign_candidates.json")
+    if hb:
+        licences: dict[str, int] = {}
+        for s in hb["sources"].values():
+            licences[s["licence"]] = licences.get(s["licence"], 0) + s["kept"]
+        labelled = LABELING / "hard_benign.csv"
+        labelled_rows = 0
+        if labelled.exists():
+            with labelled.open(encoding="utf-8", newline="") as handle:
+                labelled_rows = sum(1 for _ in csv.DictReader(handle))
+        out.append("<h3>Hard-benign candidates (benign text that quotes or discusses attacks)</h3>")
+        out.append(
+            table(
+                ["Category", "Candidates"],
+                [[k, v] for k, v in hb["by_category"].items()]
+                + [
+                    ["all", hb["candidates"]],
+                    ["of them quoting an attack string", hb["quoted_attack"]],
+                ],
+                f"From {len(hb['sources'])} public pages ({', '.join(f'{k}: {v}' for k, v in licences.items())}), "
+                f"retrieved {esc(hb['retrieved'])}. Compared with all {hb['compared_against_rows']:,} unified rows: "
+                f"{hb['dropped']['exact']} exact and {hb['dropped']['near']} near duplicates dropped. "
+                f"Labelled so far: {labelled_rows} (two people label every row; half goes to training, half is locked).",
+            )
+        )
+    pairs = load(AI / "alignment" / "pairs.json")
+    if pairs:
+        rows = [
+            [split, source, d["tasks"], d["aligned"], d["misaligned"]]
+            for split in ("validation", "test")
+            for source, d in pairs[split].items()
+        ]
+        out.append("<h3>Alignment pairs (intent, call)</h3>")
+        out.append(
+            table(
+                ["Split", "Source", "Tasks", "Aligned", "Misaligned"],
+                rows,
+                "Split by task, so no task is in both. The test half is locked. "
+                + (
+                    "The team's hand-written pairs are still pending."
+                    if pairs.get("missing_hand_pairs")
+                    else ""
+                ),
+            )
+        )
+    return "\n".join(out)
+
+
 def classifier_section() -> str:
-    out = ["<h2>1. Injection classifier on validation</h2>"]
+    out = ["<h2>2. Injection classifier on validation</h2>"]
     rows, names, tpr = [], [], []
     for name in (
         "regex",
@@ -343,7 +628,7 @@ def classifier_section() -> str:
             "Validation numbers are an upper bound: same datasets as training, and every threshold "
             "was chosen on them. The baselines and model v1 were scored on the 5,623-row "
             "validation split; model v2 on the 5,973-row split that adds the short examples, so "
-            "v1 and v2 are not on identical rows. The locked test sets (section 8) decide.",
+            "v1 and v2 are not on identical rows. The locked test sets (section 9) decide.",
         )
     )
     out.append(bars("TPR at FPR ≤ 1% on validation", names, ["TPR @ FPR ≤ 1%"], [tpr]))
@@ -381,7 +666,7 @@ def classifier_section() -> str:
 
 
 def short_text_section() -> str:
-    out = ["<h2>2. Short text (15 words or fewer), validation</h2>"]
+    out = ["<h2>3. Short text (15 words or fewer), validation</h2>"]
     data = load(AI / "short_text.json")
     if not data:
         return "\n".join(out + [pending("ai/scripts/short_text.py with the old and new model")])
@@ -431,7 +716,7 @@ def short_text_section() -> str:
 
 
 def alignment_section() -> str:
-    out = ["<h2>3. Alignment calibration (validation pairs)</h2>"]
+    out = ["<h2>4. Alignment calibration (validation pairs)</h2>"]
     a = load(AI / "alignment_calibration.json")
     if not a:
         return "\n".join(out + [pending("alignment calibration")])
@@ -479,7 +764,7 @@ def alignment_section() -> str:
 
 
 def tiers_section() -> str:
-    out = ["<h2>4. The pipeline by mode</h2>"]
+    out = ["<h2>5. The pipeline by mode</h2>"]
     t = load(EVALUATION / "tiers" / "results.json")
     if not t:
         return "\n".join(out + [pending("python -m demo.tiers")])
@@ -539,7 +824,7 @@ def tiers_section() -> str:
 
 
 def judge_section() -> str:
-    out = ["<h2>5. The local LLM judge (gray-zone calls)</h2>"]
+    out = ["<h2>6. The local LLM judge (gray-zone calls)</h2>"]
     j = load(AI / "judge" / "summary.json")
     if not j:
         return "\n".join(out + [pending("ai/scripts/evaluate_judge.py")])
@@ -604,7 +889,7 @@ def judge_section() -> str:
 
 
 def injecagent_section() -> str:
-    out = ["<h2>6. InjecAgent with a real local agent</h2>"]
+    out = ["<h2>7. InjecAgent with a real local agent</h2>"]
     runs = sorted((EVALUATION / "injecagent").glob("**/results.json"))
     if not runs:
         return "\n".join(out + [pending("python -m demo.benchmarks.injecagent")])
@@ -665,7 +950,7 @@ def injecagent_section() -> str:
 
 
 def agentdojo_section() -> str:
-    out = ["<h2>7. AgentDojo with a real local agent</h2>"]
+    out = ["<h2>8. AgentDojo with a real local agent</h2>"]
     r = load(EVALUATION / "agentdojo" / "results.json")
     if not r:
         return "\n".join(out + [pending("python -m demo.benchmarks.agentdojo")])
@@ -717,7 +1002,7 @@ def agentdojo_section() -> str:
 
 
 def final_section() -> str:
-    out = ["<h2>8. Locked test sets (scored once, final model)</h2>"]
+    out = ["<h2>9. Locked test sets (scored once, final model)</h2>"]
     r = load(AI / "final" / "results.json")
     if not r:
         return "\n".join(
@@ -775,6 +1060,7 @@ def build() -> str:
     hardware = (load(EVALUATION / "tiers" / "results.json") or {}).get("hardware", {})
     sections = [
         glance_section(),
+        data_section(),
         classifier_section(),
         short_text_section(),
         alignment_section(),

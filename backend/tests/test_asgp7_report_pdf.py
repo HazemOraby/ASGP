@@ -12,8 +12,11 @@ def test_missing_results_are_pending_never_numbers(
 ) -> None:
     monkeypatch.setattr(report, "AI", tmp_path / "ai")
     monkeypatch.setattr(report, "EVALUATION", tmp_path / "evaluation")
+    monkeypatch.setattr(report, "DATA", tmp_path / "data")
+    monkeypatch.setattr(report, "LABELING", tmp_path / "labeling")
     page = report.build()
     for section in (
+        "download.py",
         "baselines.py",
         "short_text.py",
         "demo.tiers",
@@ -21,7 +24,7 @@ def test_missing_results_are_pending_never_numbers(
         "demo.benchmarks.agentdojo",
     ):
         assert section in page
-    assert page.count('class="pending"') >= 7
+    assert page.count('class="pending"') >= 8
     assert "pending: not scored yet" in page
     assert "<td>" not in page.split("<h2>1.")[1]  # no table row anywhere without a result
 
@@ -29,6 +32,7 @@ def test_missing_results_are_pending_never_numbers(
 def test_the_committed_results_build_a_page_without_local_paths() -> None:
     page = report.build()
     assert "At a glance" in page and "InjecAgent" in page and "AgentDojo" in page
+    assert "Duplicates, label conflicts and leaks removed" in page and "Splits" in page
     assert ":\\Users" not in page and "/home/" not in page
 
 
