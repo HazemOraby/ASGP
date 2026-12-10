@@ -3,7 +3,8 @@ WORKDIR /app
 COPY pyproject.toml alembic.ini ./
 COPY app ./app
 COPY migrations ./migrations
-RUN pip install --no-cache-dir ".[redis]"
+# classifier: onnxruntime, tokenizers and numpy, for ASGP_INJECTION_CLASSIFIER=onnx (ASGP-6).
+RUN pip install --no-cache-dir ".[redis,classifier]"
 # Run as an unprivileged user (ASGP-63); the app writes nothing to its own directory.
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin asgp
 USER 10001
