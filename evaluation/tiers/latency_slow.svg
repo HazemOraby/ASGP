@@ -19,16 +19,20 @@ text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;fill:var(--ink)}
 <text class="t2" x="347" y="53">Audit and database write</text>
 <line x1="150.0" x2="150.0" y1="84" y2="126" stroke="var(--grid)" stroke-width="1"/>
 <text class="t2" x="150.0" y="144" text-anchor="middle">0</text>
-<line x1="323.3" x2="323.3" y1="84" y2="126" stroke="var(--grid)" stroke-width="1"/>
-<text class="t2" x="323.3" y="144" text-anchor="middle">2000</text>
-<line x1="496.7" x2="496.7" y1="84" y2="126" stroke="var(--grid)" stroke-width="1"/>
-<text class="t2" x="496.7" y="144" text-anchor="middle">4000</text>
+<line x1="280.0" x2="280.0" y1="84" y2="126" stroke="var(--grid)" stroke-width="1"/>
+<text class="t2" x="280.0" y="144" text-anchor="middle">200</text>
+<line x1="410.0" x2="410.0" y1="84" y2="126" stroke="var(--grid)" stroke-width="1"/>
+<text class="t2" x="410.0" y="144" text-anchor="middle">400</text>
+<line x1="540.0" x2="540.0" y1="84" y2="126" stroke="var(--grid)" stroke-width="1"/>
+<text class="t2" x="540.0" y="144" text-anchor="middle">600</text>
 <line x1="670.0" x2="670.0" y1="84" y2="126" stroke="var(--grid)" stroke-width="1"/>
-<text class="t2" x="670.0" y="144" text-anchor="middle">6000</text>
+<text class="t2" x="670.0" y="144" text-anchor="middle">800</text>
 <text class="t2" x="410.0" y="162" text-anchor="middle">mean milliseconds per call</text>
 <text x="140" y="109" font-size="13" text-anchor="end">full</text>
-<rect x="150.00" y="96" width="0.50" height="24" fill="var(--s2)"><title>Tier 1 (alignment, injection, behaviour, risk): 23.532 ms</title></rect>
-<path d="M152.04,96 h498.92 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-498.92 z" fill="var(--s3)"><title>Tier 2 (LLM judge): 5802.944 ms</title></path>
-<text x="663.0" y="113" font-size="12">5,833.5 ms</text>
+<rect x="150.00" y="96" width="0.50" height="24" fill="var(--s1)"><title>Policy (session, registry, rules): 2.464 ms</title></rect>
+<rect x="151.60" y="96" width="20.45" height="24" fill="var(--s2)"><title>Tier 1 (alignment, injection, behaviour, risk): 34.543 ms</title></rect>
+<rect x="174.05" y="96" width="442.43" height="24" fill="var(--s3)"><title>Tier 2 (LLM judge): 683.735 ms</title></rect>
+<rect x="618.48" y="96" width="3.20" height="24" fill="var(--s4)"><title>Audit and database write: 4.916 ms</title></rect>
+<text x="629.7" y="113" font-size="12">725.7 ms</text>
 <line x1="150" x2="150" y1="84" y2="126" stroke="var(--axis)" stroke-width="1"/>
 </svg>

@@ -145,3 +145,21 @@ def test_a_stopped_run_resumes_from_its_checkpoint(tmp_path: Path, monkeypatch) 
     )
     assert ran == ["default"]  # policy_only came from the checkpoint
     assert second["calls"]["policy_only"] == first["calls"]["policy_only"]
+
+
+def test_the_report_names_the_classifier_and_where_the_judge_ran(
+    mock_run: dict, tmp_path: Path
+) -> None:
+    folder = tmp_path / "model"
+    folder.mkdir()
+    (folder / "calibration.json").write_text(
+        json.dumps({"model": "m", "onnx_sha256": "ab" * 32, "t_review": 0.1, "t_block": 0.2}),
+        encoding="utf-8",
+    )
+    facts = tiers.classifier_facts(folder)
+    assert facts == {"model": "m", "onnx_sha256": "ab" * 32, "t_review": 0.1, "t_block": 0.2}
+    assert tiers.classifier_facts(None) is None and mock_run["classifier"] is None
+    tiers.write_report(mock_run | {"classifier": facts, "judge_processor": "GPU"}, tmp_path)
+    report = (tmp_path / "REPORT.md").read_text(encoding="utf-8")
+    assert "Judge (Ollama) ran on: GPU" in report
+    assert "Injection classifier: m (ONNX sha256 `abababababab`), t_review 0.1" in report
