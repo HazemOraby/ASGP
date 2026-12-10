@@ -7,8 +7,32 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ## [Unreleased]
 
+## [0.1.0] - not yet released
+
+First packaged release.
+
 ### asgp-sdk
 
+- `ToolGuard`: verifies every tool call with ASGP before it runs and never edits arguments. It
+  fails closed, caches decisions per call ID, stops the run after `max_blocks` blocked calls,
+  waits for or polls human approvals, and can scan tool results through content ingress.
+- `ASGPClient` for the ASGP HTTP API, with optional Ed25519 request signing and intent tokens.
+  It reuses one HTTP connection, and retries connection errors, `5xx` and `429` (honouring
+  `Retry-After`, capped) with backoff. Every retry is signed again.
+- Outages are reported apart from policy blocks: `ASGP_UNAVAILABLE` and `ASGP_RATE_LIMITED` still
+  block the call, but only `max_unavailable` consecutive outages end the run
+  (`RUN_TERMINATED_ASGP_UNAVAILABLE`). They don't count toward `max_blocks`.
+- Approval waits that end without approval give the model the reason: `APPROVAL_REJECTED`,
+  `APPROVAL_EXPIRED`, `APPROVAL_TIMEOUT` or `ASGP_UNAVAILABLE`, with what to do next.
+- Adapters: LangChain / LangGraph middleware and `ToolNode` wrapper (interrupt or wait mode); a
+  raw tool loop for OpenAI, Anthropic and Ollama message formats; Claude Agent SDK permission
+  callback, `PreToolUse` hook and optional `PostToolUse` result scanning; OpenAI Agents SDK tool
+  guardrails, including native tool approval (`approval_mode="interrupt"`).
+- `protect_tool` decorator and `guard_content` helper.
+- Intent token providers: `ToolGuard` and `ASGPClient` accept a callable (or `IntentTokenFile`)
+  as well as a fixed token. `INTENT_TOKEN_EXPIRED` / `INTENT_TOKEN_STALE` blocks tell the user to
+  renew the token, are not counted toward `max_blocks` and are not cached, so a renewed token is
+  picked up without a restart.
 - OpenAI Agents adapter: the tool output guardrail now scans the whole output in overlapping 100,000-character chunks. It used to scan only the first 100,000 characters and then forward the whole output, so text past that point reached the model unscanned. It also withholds output whose scan changed the text, as the Claude hook does.
 
 - `ASGPClient` and `AsyncASGPClient` now expose `create_intent_draft(IntentDraftRequest)`,
@@ -36,6 +60,23 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ### asgp-gateway
 
+- `asgp-gateway`: an MCP server in front of stdio or Streamable-HTTP MCP servers that routes
+  every `tools/call` through ASGP. Serves MCP over stdio or Streamable-HTTP (with an optional
+  bearer token, required off loopback).
+- Advertises only tools registered in ASGP by default, and `asgp-gateway register` registers
+  configured tools before an intent is drafted.
+- `ASGP_INTENT_TOKEN_FILE` / `asgp.intent_token_file`: the intent token is read from a file on
+  every call, so the session owner renews an expired or stale token without restarting the host.
+- Upstream headers from environment variables, separate connect and call timeouts, and
+  reconnection with backoff.
+- With `scan_results`, `structuredContent` is scanned instead of dropped. Clean structured output
+  and the tool's `outputSchema` pass through. A quarantined, unscannable or oversized structured
+  result is withheld and marked `isError`.
+- While a call waits for human approval, the gateway sends MCP progress notifications. Streamable
+  HTTP now streams responses (SSE) by default, so they reach the client. The wait ends with a
+  distinct `APPROVAL_*` reason.
+- `asgp.max_retries`, `asgp.max_retry_after_seconds`, `asgp.max_unavailable` and
+  `asgp.approval_poll_seconds` settings.
 - Faster stdio start-up (ASGP-60): `initialize` is answered as soon as the ASGP backend check passes, while upstreams start and tools are discovered in the background. Requests wait for that, so no tool is listed before its checks pass. Tool metadata is scanned concurrently, and `uvicorn` and the OAuth verifier are imported only when needed. `gateway/benchmarks/startup.py` measures start-up.
 - Security (ASGP-73): in per-client HTTP mode a guard is now keyed by session, intent token and OAuth client. Before, any authenticated client that knew another client's session ID could send a forged token with it, replacing that client's token, ending its run through blocks, or racing it for its valid token. A renewed token on the same MCP session keeps the guard.
 
@@ -87,59 +128,12 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
   refuses to connect if it would. Upstream log messages go to the gateway log, never to the
   model.
 
-## [0.1.0] - not yet released
-
-First packaged release.
-
-### asgp-sdk
-
-- `ToolGuard`: verifies every tool call with ASGP before it runs and never edits arguments. It
-  fails closed, caches decisions per call ID, stops the run after `max_blocks` blocked calls,
-  waits for or polls human approvals, and can scan tool results through content ingress.
-- `ASGPClient` for the ASGP HTTP API, with optional Ed25519 request signing and intent tokens.
-  It reuses one HTTP connection, and retries connection errors, `5xx` and `429` (honouring
-  `Retry-After`, capped) with backoff. Every retry is signed again.
-- Outages are reported apart from policy blocks: `ASGP_UNAVAILABLE` and `ASGP_RATE_LIMITED` still
-  block the call, but only `max_unavailable` consecutive outages end the run
-  (`RUN_TERMINATED_ASGP_UNAVAILABLE`). They don't count toward `max_blocks`.
-- Approval waits that end without approval give the model the reason: `APPROVAL_REJECTED`,
-  `APPROVAL_EXPIRED`, `APPROVAL_TIMEOUT` or `ASGP_UNAVAILABLE`, with what to do next.
-- Adapters: LangChain / LangGraph middleware and `ToolNode` wrapper (interrupt or wait mode); a
-  raw tool loop for OpenAI, Anthropic and Ollama message formats; Claude Agent SDK permission
-  callback, `PreToolUse` hook and optional `PostToolUse` result scanning; OpenAI Agents SDK tool
-  guardrails, including native tool approval (`approval_mode="interrupt"`).
-- `protect_tool` decorator and `guard_content` helper.
-- Intent token providers: `ToolGuard` and `ASGPClient` accept a callable (or `IntentTokenFile`)
-  as well as a fixed token. `INTENT_TOKEN_EXPIRED` / `INTENT_TOKEN_STALE` blocks tell the user to
-  renew the token, are not counted toward `max_blocks` and are not cached, so a renewed token is
-  picked up without a restart.
-
-### asgp-gateway
-
-- `asgp-gateway`: an MCP server in front of stdio or Streamable-HTTP MCP servers that routes
-  every `tools/call` through ASGP. Serves MCP over stdio or Streamable-HTTP (with an optional
-  bearer token, required off loopback).
-- Advertises only tools registered in ASGP by default, and `asgp-gateway register` registers
-  configured tools before an intent is drafted.
-- `ASGP_INTENT_TOKEN_FILE` / `asgp.intent_token_file`: the intent token is read from a file on
-  every call, so the session owner renews an expired or stale token without restarting the host.
-- Upstream headers from environment variables, separate connect and call timeouts, and
-  reconnection with backoff.
-- With `scan_results`, `structuredContent` is scanned instead of dropped. Clean structured output
-  and the tool's `outputSchema` pass through. A quarantined, unscannable or oversized structured
-  result is withheld and marked `isError`.
-- While a call waits for human approval, the gateway sends MCP progress notifications. Streamable
-  HTTP now streams responses (SSE) by default, so they reach the client. The wait ends with a
-  distinct `APPROVAL_*` reason.
-- `asgp.max_retries`, `asgp.max_retry_after_seconds`, `asgp.max_unavailable` and
-  `asgp.approval_poll_seconds` settings.
-
 ### Packaging
 
 - MIT `LICENSE`, complete package metadata, `py.typed` in both packages, and the version
   defined once in each package's `__init__.py`.
 - `asgp-gateway` installs without a repository checkout from the release wheels.
-- CI tests Python 3.11, 3.12 and 3.13, and builds, checks (`twine check`) and installs the
+- CI tests Python 3.11, 3.12, 3.13 and 3.14, and builds, checks (`twine check`) and installs the
   wheels into clean virtual environments. A tag `vX.Y.Z` publishes them to a GitHub release.
 
 [Unreleased]: https://github.com/HazemOraby/ASGP/compare/v0.1.0...HEAD
