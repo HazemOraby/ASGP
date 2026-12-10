@@ -333,6 +333,22 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def classifier_facts(model_dir: str | Path | None) -> dict[str, Any] | None:
+    """Which injection classifier a run used: its model name and ONNX hash, from calibration.json."""
+    if not model_dir:
+        return None
+    path = Path(model_dir) / "calibration.json"
+    if not path.exists():
+        return None
+    calibration = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        "model": calibration.get("model"),
+        "onnx_sha256": calibration.get("onnx_sha256"),
+        "t_review": calibration.get("t_review"),
+        "t_block": calibration.get("t_block"),
+    }
+
+
 def hardware() -> dict[str, Any]:
     info: dict[str, Any] = {
         "platform": platform.platform(),
