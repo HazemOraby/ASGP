@@ -17,6 +17,7 @@ from app.domain.tools import ToolDefinition
 from app.services.ai import IntentAlignmentService
 from app.services.behavior import BehavioralAnalyzer
 from app.services.crypto import RequestCryptoVerifier
+from app.services.injection import SCAN_GAPS as INJECTION_SCAN_GAPS
 from app.services.injection import InjectionDetector
 from app.services.intent_tokens import RENEWABLE_TOKEN_CODES, IntentTokenService
 from app.services.judge import Judge, JudgeRequest, judge_available
@@ -291,14 +292,16 @@ class GovernanceService:
                 ("JUDGE_BLOCK",),
                 self._judge_finding("JUDGE_BLOCK", FindingSeverity.HIGH, evidence),
             )
-        # The judge may only relax plain gray-zone calls. Injection or behavior evidence, high
-        # impact, or a suspicious session always keep the human in the loop.
+        # The judge may only relax plain gray-zone calls. Injection or behavior evidence, an
+        # injection scan that could not finish, high impact, or a suspicious session always
+        # keep the human in the loop.
         may_relax = (
             assessment.decided_by == DecisionLayer.SCORE
             and not tool.is_high_impact
             and session.risk_score < self.risk.SESSION_REVIEW_AT
             and not any(
                 finding.kind in {FindingKind.PROMPT_INJECTION, FindingKind.BEHAVIOR}
+                or finding.code in INJECTION_SCAN_GAPS
                 for finding in findings
             )
         )

@@ -12,15 +12,16 @@ from app.domain.security import (
     ContentScanResult,
     SecurityFinding,
 )
-from app.services.injection import InjectionDetector
 
 router = APIRouter(tags=["security"])
 logger = logging.getLogger(__name__)
 
 
 @router.post("/content/scan", response_model=ContentScanResult)
-async def scan_content(request: ContentScanRequest, _: AgentOrUser) -> ContentScanResult:
-    result = InjectionDetector().scan_text(request.content)
+async def scan_content(
+    request: ContentScanRequest, services: Services, _: AgentOrUser
+) -> ContentScanResult:
+    result = services.injection.scan_text(request.content)
     logger.info(
         "Content scan completed: suspicious=%s finding_count=%d",
         result.suspicious,
@@ -43,7 +44,8 @@ async def guard_content_ingress(
     )
     if session is None or not allowed:
         raise HTTPException(status_code=404, detail="Session not found")
-    scan = InjectionDetector().scan_text(request.content)
+    # Quarantined when anything was found, the classifier failure and a truncated scan included.
+    scan = services.injection.scan_text(request.content)
     disposition = ContentDisposition.QUARANTINED if scan.suspicious else ContentDisposition.CLEAN
     safe_source = request.source.replace("\r", "").replace("\n", "")
     logger.info(

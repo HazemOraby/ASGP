@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 AlignmentProviderName = Literal["lexical", "hashing", "sentence-transformers"]
 JudgeName = Literal["none", "ollama", "auto"]
+InjectionClassifierName = Literal["none", "mock", "onnx"]
 
 
 DEFAULT_MAX_WORKERS = 4
@@ -68,6 +69,10 @@ class Settings(BaseModel):
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     # ASGP-7: low/high cosine calibration from ai/scripts/calibrate_alignment.py (optional).
     alignment_calibration: str = ""
+    # ASGP-6: none keeps the regex detector alone; onnx needs ASGP_INJECTION_MODEL_DIR.
+    injection_classifier: InjectionClassifierName = "none"
+    injection_model_dir: str = ""
+    injection_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
     judge: JudgeName = "none"
     ollama_url: str = "http://127.0.0.1:11434"
     judge_model: str = "qwen2.5:3b"
@@ -158,6 +163,9 @@ class Settings(BaseModel):
             alignment_provider=env("ASGP_ALIGNMENT_PROVIDER", "lexical").lower(),
             embedding_model=env("ASGP_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
             alignment_calibration=env("ASGP_ALIGNMENT_CALIBRATION", ""),
+            injection_classifier=env("ASGP_INJECTION_CLASSIFIER", "none").strip().lower(),
+            injection_model_dir=env("ASGP_INJECTION_MODEL_DIR", "").strip(),
+            injection_timeout_seconds=float(env("ASGP_INJECTION_TIMEOUT_SECONDS", "2")),
             judge=env("ASGP_JUDGE", "none").lower(),
             ollama_url=env("ASGP_OLLAMA_URL", "http://127.0.0.1:11434"),
             judge_model=env("ASGP_JUDGE_MODEL", "qwen2.5:3b"),
