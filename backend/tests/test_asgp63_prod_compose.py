@@ -68,7 +68,7 @@ def test_backend_runs_multiple_workers_with_redis_rate_limiting() -> None:
     assert env["ASGP_RATE_LIMIT_REDIS_URL"] == "redis://redis:6379/0"
     assert SERVICES["backend"]["depends_on"]["redis"] == {"condition": "service_healthy"}
     dockerfile = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
-    assert '".[redis]"' in dockerfile
+    assert '".[redis,classifier]"' in dockerfile  # redis for shared limits; classifier (ASGP-6)
     assert "--workers" in dockerfile and "resolve_workers()" in dockerfile
 
 

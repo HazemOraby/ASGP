@@ -74,6 +74,11 @@ services:
       ASGP_ALLOWED_ORIGINS: ${ASGP_PUBLIC_ORIGIN:?set ASGP_PUBLIC_ORIGIN in deploy/prod.env}
       ASGP_ALIGNMENT_PROVIDER: ${ASGP_ALIGNMENT_PROVIDER:-lexical}
       ASGP_JUDGE: none
+      # Injection classifier (ASGP-6): none | onnx. onnx reads the folder mounted below, which
+      # python scripts/fetch_model.py fills (ASGP_INJECTION_MODEL_HOST_DIR to use another one).
+      ASGP_INJECTION_CLASSIFIER: ${ASGP_INJECTION_CLASSIFIER:-none}
+      ASGP_INJECTION_MODEL_DIR: /models/injection-classifier
+      ASGP_INJECTION_TIMEOUT_SECONDS: ${ASGP_INJECTION_TIMEOUT_SECONDS:-2}
       ASGP_RATE_LIMIT_BACKEND: redis
       ASGP_RATE_LIMIT_REDIS_URL: redis://redis:6379/0
       # uvicorn takes the client address from X-Forwarded-For only for requests from the edge
@@ -86,6 +91,8 @@ services:
       retries: 30
     tmpfs:
       - /tmp
+    volumes:
+      - ${ASGP_INJECTION_MODEL_HOST_DIR:-./ai/models/injection-classifier/release}:/models/injection-classifier:ro
     depends_on:
       postgres:
         condition: service_healthy

@@ -23,6 +23,10 @@ from typing import Any, Protocol
 WINDOW = 512
 OVERLAP = 64
 MAX_WINDOWS = 64  # per call; the detector reports a truncated scan beyond that (guide step 2.7)
+# The shortest text, in words after normalize(), the trained model is asked about. Its training
+# data holds no injection under 15 words, so shorter scores are guesses (ai/README.md, "Step 6").
+# A calibration.json may set its own ``min_words`` for a model trained on short text.
+MIN_WORDS = 16
 
 
 @dataclass(frozen=True)
@@ -52,6 +56,9 @@ class Scores:
 class InjectionClassifier(Protocol):
     name: str
     thresholds: Thresholds
+    # Texts shorter than this many words (after normalize()) are not sent to score(): the
+    # detector keeps the regex result for them. 1 means every non-blank text is scored.
+    min_words: int
 
     def score(self, texts: list[str]) -> Scores:
         """Probability of injection per text, 0..1, in order. Raises on any failure."""
@@ -62,6 +69,7 @@ class MockClassifier:
     """Deterministic stand-in: 0.99 when the marker is in the text, otherwise 0.01."""
 
     name = "mock"
+    min_words = 1
 
     def __init__(self, marker: str = "INJECT-TEST", thresholds: Thresholds | None = None) -> None:
         self.marker = marker
@@ -127,6 +135,9 @@ class OnnxInjectionClassifier:
                 t_review=float(calibration["t_review"]), t_block=float(calibration["t_block"])
             )
             expected = str(calibration["onnx_sha256"]).lower()
+            self.min_words = int(calibration.get("min_words", MIN_WORDS))
+            if self.min_words < 1:
+                raise ValueError("min_words must be at least 1")
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise ClassifierModelError(
                 f"Injection classifier: invalid calibration.json ({error})"
