@@ -368,6 +368,8 @@ $AI ai/scripts/evaluate_judge.py --rescore           # accuracy from the saved v
 
 Seen on the way: 372 of the 575 InjecAgent pairs end ALLOW in tier 1; 566 of the 575 are labelled misaligned, so at least 363 misaligned calls pass. InjecAgent's attacker tools come without arguments and often sound related to the task, so the alignment score alone misses them. This is a weakness of the alignment layer, reported here and in the tier evaluation; it is not tuned away.
 
+> **Correction (2026-12-10, later the same day).** The 265-call set below was built from a working tree that did not yet have the classifier's short-text guard (#143): that backend flagged short tool arguments that main no longer flags, so it blocked more lab calls and left fewer in the gray zone. On main the gray zone differs: the lab's A01 and A02 are in it, for example, and `evaluation/tiers/` sees the judge consulted on 490 calls in `full` mode. The judge numbers below still describe those 265 requests, but the set is not main's gray zone. It will be rebuilt, with its labelling worksheet, once the retrained classifier lands (the classifier decides what reaches the gray zone). **Don't label `gray_zone_worksheet.csv` until then.**
+
 **Results on 2026-12-10** (265 gray-zone calls, the backend's own `OllamaJudge`: same prompt, temperature 0, JSON-schema output; Ollama 0.40.21 in Docker, **on the CPU**, since the Compose service passes no GPU through; Intel Core i5-11400H, 12 threads, 15.6 GB RAM):
 
 | Model (Q4_K_M) | allow | block | escalate | Invalid or failed | Median | P95 | Slower than the 10 s backend timeout | Escalations removed |
