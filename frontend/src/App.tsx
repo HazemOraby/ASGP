@@ -126,7 +126,7 @@ function SignInGate(){
   const signOut=async()=>{try{await api.signOut();setAccount(null);setError('')}catch{setError('Sign out failed. Retry to end the server session.')}}
   if(checking)return <main className="card">Checking sign-in...</main>
   if(account)return <>{error&&<p role="alert">{error}</p>}<SignOutContext.Provider value={signOut}><App key={account}/></SignOutContext.Provider></>
-  return <main className="card" style={{maxWidth:440,margin:'10vh auto',padding:32}}><h1>Sign in to ASGP</h1><p>Use your own user or administrator key. Only your data will be shown.</p><form onSubmit={async e=>{
+  return <main className="card signin-card"><h1>Sign in to ASGP</h1><p>Use your own user or administrator key. Only your data will be shown.</p><form className="signin-form" onSubmit={async e=>{
     e.preventDefault();const input=e.currentTarget.elements.namedItem('apiKey') as HTMLInputElement
     const key=input.value;input.value='';setBusy(true);setError('')
     try{const result=await api.signIn(key);setAccount(result.name)}catch(err){setError(err instanceof Error?err.message:'Sign in failed')}finally{setBusy(false)}
