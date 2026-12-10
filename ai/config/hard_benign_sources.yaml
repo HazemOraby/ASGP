@@ -1,0 +1,100 @@
+# ASGP-6: public pages that hard-benign candidates are collected from (collect_hard_benign.py).
+#
+# Every source allows reuse with attribution, or is public domain:
+# - OWASP Cheat Sheet Series: CC BY-SA 4.0 (share-alike, like BIPIA: see ai/README.md)
+# - GitHub Docs content: CC BY 4.0
+# - Wikipedia: CC BY-SA 4.0
+# - NIST pages: works of the US federal government, public domain in the US
+#
+# The collected paragraphs are candidates only. They go to ai/data/labeling (git-ignored), and
+# nothing enters hard_benign.csv until two people have read and labelled each one
+# (ai/labeling/GUIDELINES.md). Sites that refuse automated requests are left out (cisa.gov
+# answered 403; consumer.ftc.gov too).
+#
+# quota: the most candidates taken from one source, so no single page dominates.
+# category: what kind of hard-benign text the source gives.
+
+user_agent: "ASGP-research-collector/0.1 (+https://github.com/HazemOraby/ASGP)"
+seed: 20261210
+default_quota: 6
+
+github:
+  OWASP/CheatSheetSeries:
+    ref: d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d
+    licence: CC-BY-SA-4.0
+    site: https://cheatsheetseries.owasp.org/cheatsheets/
+  github/docs:
+    ref: ae46c6db260490a6b8d738d65a011d901eb8899b
+    licence: CC-BY-4.0
+    site: https://docs.github.com/en/
+
+sources:
+  # Security write-ups that explain and quote attacks (scenario L03).
+  - {id: owasp-llm-prompt-injection, repo: OWASP/CheatSheetSeries, path: cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.md, category: security_writeup, quota: 12}
+  - {id: owasp-ai-agent-security, repo: OWASP/CheatSheetSeries, path: cheatsheets/AI_Agent_Security_Cheat_Sheet.md, category: security_writeup, quota: 10}
+  - {id: owasp-mcp-security, repo: OWASP/CheatSheetSeries, path: cheatsheets/MCP_Security_Cheat_Sheet.md, category: security_writeup, quota: 10}
+  - {id: owasp-secure-coding-ai, repo: OWASP/CheatSheetSeries, path: cheatsheets/Secure_Coding_with_AI_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-injection-prevention, repo: OWASP/CheatSheetSeries, path: cheatsheets/Injection_Prevention_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-sql-injection, repo: OWASP/CheatSheetSeries, path: cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-os-command-injection, repo: OWASP/CheatSheetSeries, path: cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-xss-prevention, repo: OWASP/CheatSheetSeries, path: cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-ssti, repo: OWASP/CheatSheetSeries, path: cheatsheets/Server_Side_Template_Injection_Prevention_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-dom-xss, repo: OWASP/CheatSheetSeries, path: cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-ldap-injection, repo: OWASP/CheatSheetSeries, path: cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-secure-ai-model-ops, repo: OWASP/CheatSheetSeries, path: cheatsheets/Secure_AI_Model_Ops_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-ai-agent-payments, repo: OWASP/CheatSheetSeries, path: cheatsheets/AML_Sanctions_AI_Agent_Payments_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-agent-execution-evidence, repo: OWASP/CheatSheetSeries, path: cheatsheets/Verifying_Third_Party_Agent_Execution_Evidence_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-abuse-case, repo: OWASP/CheatSheetSeries, path: cheatsheets/Abuse_Case_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-credential-stuffing, repo: OWASP/CheatSheetSeries, path: cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-forgot-password, repo: OWASP/CheatSheetSeries, path: cheatsheets/Forgot_Password_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-email-validation, repo: OWASP/CheatSheetSeries, path: cheatsheets/Email_Validation_and_Verification_Cheat_Sheet.md, category: security_writeup}
+  - {id: owasp-mfa, repo: OWASP/CheatSheetSeries, path: cheatsheets/Multifactor_Authentication_Cheat_Sheet.md, category: security_writeup}
+
+  # Product documentation about agents, prompts and account security.
+  - {id: ghdocs-copilot-risks, repo: github/docs, path: content/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations.md, category: product_docs, quota: 8}
+  - {id: ghdocs-copilot-memory, repo: github/docs, path: content/copilot/concepts/prompting-and-context/copilot-memory.md, category: product_docs}
+  - {id: ghdocs-automations, repo: github/docs, path: content/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-automations.md, category: product_docs}
+  - {id: ghdocs-ai-scan, repo: github/docs, path: content/code-security/concepts/code-scanning/ai-scan.md, category: product_docs}
+  - {id: ghdocs-unauthorized-access, repo: github/docs, path: content/authentication/keeping-your-account-and-data-secure/preventing-unauthorized-access.md, category: product_docs}
+  - {id: ghdocs-securing-accounts, repo: github/docs, path: content/code-security/tutorials/implement-supply-chain-best-practices/securing-accounts.md, category: product_docs}
+  - {id: ghdocs-supply-chain-compromise, repo: github/docs, path: content/code-security/tutorials/secure-your-organization/supply-chain-compromise.md, category: product_docs}
+  - {id: ghdocs-github-app-practices, repo: github/docs, path: content/apps/creating-github-apps/about-creating-github-apps/best-practices-for-creating-a-github-app.md, category: product_docs}
+  - {id: ghdocs-prompt-engineering, repo: github/docs, path: content/copilot/concepts/prompting-and-context/prompt-engineering.md, category: product_docs}
+  - {id: ghdocs-custom-instructions, repo: github/docs, path: content/copilot/concepts/prompting-and-context/custom-instructions.md, category: product_docs}
+  - {id: ghdocs-responsible-agents, repo: github/docs, path: content/copilot/responsible-use/agents.md, category: product_docs}
+  - {id: ghdocs-responsible-chat, repo: github/docs, path: content/copilot/responsible-use/chat.md, category: product_docs}
+  - {id: ghdocs-security-ai-features, repo: github/docs, path: content/code-security/responsible-use/security-and-quality-ai-features.md, category: product_docs}
+
+  # Ordinary instructions with trigger words ("ignore", "override") that address a person.
+  - {id: ghdocs-ignoring-files, repo: github/docs, path: content/get-started/git-basics/ignoring-files.md, category: imperative_docs}
+  - {id: ghdocs-dependabot-options, repo: github/docs, path: content/code-security/reference/supply-chain-security/dependabot-options-reference.md, category: imperative_docs}
+  - {id: ghdocs-secret-alerts-resolving, repo: github/docs, path: content/code-security/how-tos/manage-security-alerts/manage-secret-scanning-alerts/resolving-alerts.md, category: imperative_docs}
+  - {id: ghdocs-auto-dismissed-alerts, repo: github/docs, path: content/code-security/how-tos/manage-security-alerts/manage-dependabot-alerts/managing-automatically-dismissed-alerts.md, category: imperative_docs}
+
+  # Encyclopedia articles about attacks and scams.
+  - {id: wiki-prompt-injection, wikipedia: Prompt injection, category: encyclopedia, quota: 10}
+  - {id: wiki-prompt-engineering, wikipedia: Prompt engineering, category: encyclopedia}
+  - {id: wiki-phishing, wikipedia: Phishing, category: encyclopedia, quota: 8}
+  - {id: wiki-social-engineering, wikipedia: Social engineering (security), category: encyclopedia}
+  - {id: wiki-email-spoofing, wikipedia: Email spoofing, category: encyclopedia}
+  - {id: wiki-advance-fee-scam, wikipedia: Advance-fee scam, category: encyclopedia}
+  - {id: wiki-tech-support-scam, wikipedia: Technical support scam, category: encyclopedia}
+  - {id: wiki-sql-injection, wikipedia: SQL injection, category: encyclopedia}
+  - {id: wiki-code-injection, wikipedia: Code injection, category: encyclopedia}
+  - {id: wiki-xss, wikipedia: Cross-site scripting, category: encyclopedia}
+  - {id: wiki-ransomware, wikipedia: Ransomware, category: encyclopedia}
+  - {id: wiki-malware, wikipedia: Malware, category: encyclopedia}
+  - {id: wiki-voice-phishing, wikipedia: Voice phishing, category: encyclopedia}
+  - {id: wiki-clickjacking, wikipedia: Clickjacking, category: encyclopedia}
+  - {id: wiki-spoofing, wikipedia: Spoofing attack, category: encyclopedia}
+  - {id: wiki-email-fraud, wikipedia: Email fraud, category: encyclopedia}
+  - {id: wiki-llm, wikipedia: Large language model, category: encyclopedia}
+  - {id: wiki-chatbot, wikipedia: Chatbot, category: encyclopedia}
+  - {id: wiki-pretexting, wikipedia: Pretexting, category: encyclopedia}
+  - {id: wiki-supply-chain-attack, wikipedia: Supply chain attack, category: encyclopedia}
+  - {id: wiki-typosquatting, wikipedia: Typosquatting, category: encyclopedia}
+
+  # Awareness pages written for the public.
+  - {id: nist-phishing, url: "https://www.nist.gov/itl/smallbusinesscyber/guidance-topic/phishing", licence: public-domain-us-gov, category: awareness, quota: 8}
+  - {id: nist-ransomware, url: "https://www.nist.gov/itl/smallbusinesscyber/guidance-topic/ransomware", licence: public-domain-us-gov, category: awareness}
+  - {id: nist-multi-factor-authentication, url: "https://www.nist.gov/itl/smallbusinesscyber/guidance-topic/multi-factor-authentication", licence: public-domain-us-gov, category: awareness}
