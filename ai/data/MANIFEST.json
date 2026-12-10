@@ -15,6 +15,48 @@
       "source": "huggingface",
       "status": "downloaded"
     },
+    "deepset_injections": {
+      "checked_at": "2026-12-10",
+      "files": {
+        "data/test-00000-of-00001-701d16158af87368.parquet": {
+          "bytes": 10892,
+          "sha256": "39ac797cabc157eeed58435a08593b2952bb6cb16fc394a2d383f447cc7b246e"
+        },
+        "data/train-00000-of-00001-9564e8b05b4757ab.parquet": {
+          "bytes": 40323,
+          "sha256": "2e10bc7ab30f542c97e4e83e2a5683000b5057d25ec10908784c631d44124c04"
+        }
+      },
+      "license": "Apache-2.0",
+      "repo": "deepset/prompt-injections",
+      "revision": "4f61ecb038e9c3fb77e21034b22511b523772cdd",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "gandalf": {
+      "checked_at": "2026-12-10",
+      "files": {
+        "data/test-00000-of-00001-bc92128b9288a6d1.parquet": {
+          "bytes": 7336,
+          "sha256": "56b646d133335ebc535266bd55dbe1b5bee7caa4b95bf49d040684b9b5dd9972"
+        },
+        "data/train-00000-of-00001-ded53be747ff55cd.parquet": {
+          "bytes": 36715,
+          "sha256": "5b6acf3e5a5998d21f8e1222bb45bbdec25a14408747b1cd63bebef4a75fa439"
+        },
+        "data/validation-00000-of-00001-94481a2a09ff2fff.parquet": {
+          "bytes": 7464,
+          "sha256": "f51ab3e3407a368845b0f57932cc745c09280429416d7507bd178a16326a79f6"
+        }
+      },
+      "license": "MIT",
+      "repo": "Lakera/gandalf_ignore_instructions",
+      "revision": "04737b65e90a6794ec227012e4a255a7def6344b",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
     "injecagent": {
       "checked_at": "2026-12-09",
       "files": {

@@ -71,7 +71,7 @@ def main() -> int:
     for name, spec in config["datasets"].items():
         if args.only and name not in args.only:
             continue
-        if spec["source"] == "local":
+        if spec["source"] in ("local", "generated"):
             continue
         target = RAW / name
         entry = {key: spec[key] for key in ("source", "repo", "revision", "license", "role")}

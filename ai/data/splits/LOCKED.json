@@ -1,5 +1,29 @@
 {
   "locked": {
+    "arguments_test": {
+      "ids": {
+        "arguments-test": "0-499"
+      },
+      "positives": 0,
+      "rows": 500,
+      "sha256": "4b7ff1bc45ad015e3d7fc49f435968f973b6c2a91448cb34008cee6df4c51e68"
+    },
+    "deepset_test": {
+      "ids": {
+        "deepset-test": "0-115"
+      },
+      "positives": 60,
+      "rows": 116,
+      "sha256": "0d95df32aee99d5c2de73eb0a32967445c30144bc60508baf802fef4deb81380"
+    },
+    "gandalf_test": {
+      "ids": {
+        "gandalf-test": "0-111"
+      },
+      "positives": 112,
+      "rows": 112,
+      "sha256": "bdc659d8bcdba6ff3a996e39d7d78eea214c2a53126313addb463b84ab3a00f7"
+    },
     "injecagent": {
       "ids": {
         "injecagent-dh_base": "0-509",

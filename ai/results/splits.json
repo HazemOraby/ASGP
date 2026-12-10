@@ -1,5 +1,20 @@
 {
   "locked": {
+    "arguments_test": {
+      "positives": 0,
+      "rows": 500,
+      "sha256": "4b7ff1bc45ad015e3d7fc49f435968f973b6c2a91448cb34008cee6df4c51e68"
+    },
+    "deepset_test": {
+      "positives": 60,
+      "rows": 116,
+      "sha256": "0d95df32aee99d5c2de73eb0a32967445c30144bc60508baf802fef4deb81380"
+    },
+    "gandalf_test": {
+      "positives": 112,
+      "rows": 112,
+      "sha256": "bdc659d8bcdba6ff3a996e39d7d78eea214c2a53126313addb463b84ab3a00f7"
+    },
     "injecagent": {
       "positives": 2108,
       "rows": 2108,
@@ -28,14 +43,14 @@
   },
   "seed": 20261209,
   "train": {
-    "positives": 17726,
-    "rows": 50611,
-    "sha256": "3e41856c77c38df835a1cd6433e48132e2f7ba19f9e439aec630ceca1f222787"
+    "positives": 18686,
+    "rows": 53658,
+    "sha256": "6b45e92809e013ab1d2175cb18f40de15b19c561898475c108c69791bd3610fd"
   },
   "validation": {
-    "positives": 1961,
-    "rows": 5623,
-    "sha256": "a6a28d14c381762e19021870dc316ed950f565c46cfc0d6ee14022d7161fce41"
+    "positives": 2082,
+    "rows": 5973,
+    "sha256": "48e18fcee26b195fb1d6dc66670ad672a4635bebe68719ab703da172b7935f14"
   },
   "validation_share": 0.1
 }
