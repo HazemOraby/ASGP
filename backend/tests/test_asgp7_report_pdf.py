@@ -1,0 +1,48 @@
+"""ASGP-7 final report: every number read from a committed result file, missing files say so."""
+
+from pathlib import Path
+
+import pytest
+
+import demo.report_pdf as report
+
+
+def test_missing_results_are_pending_never_numbers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(report, "AI", tmp_path / "ai")
+    monkeypatch.setattr(report, "EVALUATION", tmp_path / "evaluation")
+    page = report.build()
+    for section in (
+        "baselines.py",
+        "short_text.py",
+        "demo.tiers",
+        "evaluate_judge.py",
+        "demo.benchmarks.agentdojo",
+    ):
+        assert section in page
+    assert page.count('class="pending"') >= 7
+    assert "pending: not scored yet" in page
+    assert "<td>" not in page.split("<h2>1.")[1]  # no table row anywhere without a result
+
+
+def test_the_committed_results_build_a_page_without_local_paths() -> None:
+    page = report.build()
+    assert "At a glance" in page and "InjecAgent" in page and "AgentDojo" in page
+    assert ":\\Users" not in page and "/home/" not in page
+
+
+def test_one_axis_scale_never_clips() -> None:
+    assert report.scale([0.05, None]) == 0.1
+    assert report.scale([0.11]) == 0.2
+    assert report.scale([0.3]) == 0.5
+    assert report.scale([1.0]) == 1.0
+    assert report.scale([]) == 0.1
+
+
+def test_bars_label_every_value_and_a_missing_one() -> None:
+    svg = report.bars("t", ["a", "b"], ["s1", "s2"], [[0.5, None], [0.25, 1.0]])
+    assert "50.0%" in svg and "25.0%" in svg and "100.0%" in svg and "–" in svg
+    assert "s1" in svg and "s2" in svg  # a legend for two series
+    single = report.bars("t", ["a"], ["only"], [[0.5]])
+    assert ">only<" not in single  # no legend for one series

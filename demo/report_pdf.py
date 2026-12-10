@@ -1,0 +1,837 @@
+# ruff: noqa: E501 -- HTML, CSS and table headers read better unwrapped
+"""The AI evaluation report as one PDF, every number read from a committed result file (ASGP-6/7).
+
+    python -m demo.report_pdf            # -> evaluation/report/ASGP_AI_REPORT.html and .pdf
+
+It reads, and never computes a new metric from raw data:
+
+- ai/results/baselines/*.json, ai/results/history/model-v1/ (the first classifier) and
+  ai/results/train, calibration.json, onnx_export.json (the current one);
+- ai/results/short_text.json, ai/results/alignment_calibration.json, ai/results/judge/summary.json;
+- evaluation/tiers/results.json, evaluation/injecagent/**/results.json,
+  evaluation/agentdojo/results.json, ai/results/final/results.json.
+
+A file that does not exist yet becomes a "pending" note, never a number. Charts are drawn from
+the same values as the table beside them. The PDF is printed by a local Chrome or Edge in
+headless mode; without one, only the HTML is written.
+"""
+
+import argparse
+import base64
+import html
+import json
+import re
+import shutil
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from demo.tiers import LIGHT, ROOT
+
+AI = ROOT / "ai" / "results"
+EVALUATION = ROOT / "evaluation"
+OUTPUT = EVALUATION / "report"
+INK, MUTED, GRID = "#1f1f1f", "#5f5f5f", "#e6e6e6"
+BROWSERS = (
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "google-chrome",
+    "chromium",
+    "chromium-browser",
+)
+
+
+def load(path: Path) -> Any | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def pct(value: float | None, digits: int = 1) -> str:
+    return "–" if value is None else f"{100 * value:.{digits}f}%"
+
+
+def num(value: Any, digits: int = 1) -> str:
+    if value is None:
+        return "–"
+    return f"{value:,.{digits}f}" if isinstance(value, float) else f"{value:,}"
+
+
+def esc(text: Any) -> str:
+    return html.escape(str(text))
+
+
+def table(header: list[str], rows: list[list[Any]], note: str = "") -> str:
+    head = "".join(f"<th>{esc(h)}</th>" for h in header)
+    body = "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in row) + "</tr>" for row in rows)
+    foot = f'<p class="note">{note}</p>' if note else ""
+    return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>{foot}"
+
+
+def pending(what: str) -> str:
+    return f'<p class="pending">Pending: {esc(what)}</p>'
+
+
+def bars(
+    title: str,
+    groups: list[str],
+    series: list[str],
+    values: list[list[float | None]],
+    *,
+    maximum: float = 1.0,
+    percent: bool = True,
+) -> str:
+    """Grouped vertical bars, one axis, categorical slots in fixed order, every bar labelled.
+
+    ``values[s][g]`` is series ``s`` in group ``g``; None draws nothing and is labelled "–".
+    """
+    width, height, left, top, bottom = 720, 250, 44, 34, 46
+    plot_w, plot_h = width - left - 12, height - top - bottom
+    group_w = plot_w / max(1, len(groups))
+    gap = 2
+    bar_w = min(34.0, (group_w * 0.8 - gap * (len(series) - 1)) / max(1, len(series)))
+    parts = [
+        f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{esc(title)}" '
+        f'xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">'
+    ]
+    for tick in (0, 0.25, 0.5, 0.75, 1.0):
+        y = top + plot_h * (1 - tick)
+        label = f"{tick * maximum * (100 if percent else 1):g}{'%' if percent else ''}"
+        parts.append(
+            f'<line x1="{left}" x2="{width - 12}" y1="{y:.1f}" y2="{y:.1f}" stroke="{GRID}"/>'
+            f'<text x="{left - 6}" y="{y + 4:.1f}" font-size="10" fill="{MUTED}" '
+            f'text-anchor="end">{label}</text>'
+        )
+    for s, name in enumerate(series if len(series) > 1 else []):  # legend for 2+ series
+        x = left + s * 150
+        parts.append(
+            f'<rect x="{x}" y="6" width="10" height="10" rx="2" fill="{LIGHT[s]}"/>'
+            f'<text x="{x + 14}" y="15" font-size="11" fill="{INK}">{esc(name)}</text>'
+        )
+    for g, group in enumerate(groups):
+        span = len(series) * bar_w + (len(series) - 1) * gap
+        x0 = left + g * group_w + (group_w - span) / 2
+        for s in range(len(series)):
+            value = values[s][g]
+            x = x0 + s * (bar_w + gap)
+            shown = "–" if value is None else (pct(value) if percent else num(value))
+            if value is not None:
+                h = max(0.0, min(1.0, value / maximum)) * plot_h
+                y = top + plot_h - h
+                r = min(4.0, bar_w / 2, h)
+                parts.append(
+                    f'<path d="M{x:.1f},{top + plot_h:.1f} V{y + r:.1f} '
+                    f"Q{x:.1f},{y:.1f} {x + r:.1f},{y:.1f} H{x + bar_w - r:.1f} "
+                    f'Q{x + bar_w:.1f},{y:.1f} {x + bar_w:.1f},{y + r:.1f} V{top + plot_h:.1f} Z" '
+                    f'fill="{LIGHT[s]}"><title>{esc(series[s])}, {esc(group)}: {shown}</title></path>'
+                )
+                label_y = y - 4
+            else:
+                label_y = top + plot_h - 4
+            parts.append(
+                f'<text x="{x + bar_w / 2:.1f}" y="{label_y:.1f}" font-size="9" fill="{INK}" '
+                f'text-anchor="middle">{shown}</text>'
+            )
+        parts.append(
+            f'<text x="{left + g * group_w + group_w / 2:.1f}" y="{height - bottom + 16}" '
+            f'font-size="11" fill="{INK}" text-anchor="middle">{esc(group)}</text>'
+        )
+    parts.append(
+        f'<line x1="{left}" x2="{width - 12}" y1="{top + plot_h}" y2="{top + plot_h}" '
+        f'stroke="{MUTED}"/></svg>'
+    )
+    return f"<figure><figcaption>{esc(title)}</figcaption>{''.join(parts)}</figure>"
+
+
+def scale(values: list[float | None]) -> float:
+    """The smallest of 10%, 20%, 50% and 100% that holds every value: one axis, nothing clipped."""
+    top = max((v for v in values if v is not None), default=0.0)
+    return next(m for m in (0.1, 0.2, 0.5, 1.0) if top <= m)
+
+
+def classifier_note(facts: dict | None) -> str:
+    if not facts:
+        return "Run with the first classifier (v1), before the retrain."
+    return f"Classifier: {facts['model']} (ONNX sha256 {facts['onnx_sha256'][:12]})."
+
+
+def light_image(path: Path) -> str:
+    """An SVG from the run as an isolated image (its CSS cannot reach the page), in its light
+    colors: this report is a print document, so light is the mode it is drawn in."""
+    svg = re.sub(r"@media \(prefers-color-scheme: dark\)\{.*?\}\}", "", path.read_text("utf-8"))
+    data = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    return f'<img alt="{esc(path.stem)}" src="data:image/svg+xml;base64,{data}">'
+
+
+# --- the sections ---------------------------------------------------------------------------
+
+
+def glance_section() -> str:
+    """One table of headline comparisons, each read from the same file as its section below."""
+    rows: list[list[str]] = []
+    pg2 = load(AI / "baselines" / "llama-prompt-guard-2-86m.json")
+    for label, folder in (("v1", AI / "history" / "model-v1"), ("v2", AI)):
+        s = load(folder / "train" / "summary.json")
+        if s:
+            v = s["chosen_validation"]
+            rows.append(
+                [
+                    "1. Classifier",
+                    f"ASGP model {label}, validation ({v['rows']:,} rows)",
+                    f"TPR {pct(v['tpr_at_fpr_0.01'])} at FPR {pct(v['at_fpr_0.01']['fpr_benign'], 2)}",
+                ]
+            )
+    if pg2 and "validation" in pg2:
+        v = pg2["validation"]
+        rows.append(
+            [
+                "1. Classifier",
+                "Best ready-made model (Prompt Guard 2 86M), validation",
+                f"TPR {pct(v['tpr_at_fpr_0.01'])} at FPR {pct(v['at_fpr_0.01']['fpr_benign'], 2)}",
+            ]
+        )
+    short = load(AI / "short_text.json")
+    for name, m in (short or {}).get("models", {}).items():
+        o = m["overall"]["at_review"]
+        rows.append(
+            ["2. Short text", f"{name}, at t_review", f"TPR {pct(o['tpr'])}, FPR {pct(o['fpr'])}"]
+        )
+    align = load(AI / "alignment_calibration.json")
+    for encoder, e in (align or {}).get("encoders", {}).items():
+        d, v = e["validation_with_defaults"], e["validation"]
+        rows.append(
+            [
+                "3. Alignment",
+                f"{encoder}: aligned calls with a high finding, default → calibrated",
+                f"{pct(d['aligned_high_finding_fpr'])} → {pct(v['aligned_high_finding_fpr'])}; "
+                f"misaligned flagged {pct(d['misaligned_flagged_tpr'])} → {pct(v['misaligned_flagged_tpr'])}",
+            ]
+        )
+    tiers = load(EVALUATION / "tiers" / "results.json")
+    if tiers:
+        for dataset in (d for d in tiers["datasets"] if d != "scenarios"):
+            parts = [
+                f"{mode} {pct(tiers['modes'][mode]['by_dataset'][dataset]['tpr'])} / "
+                f"{pct(tiers['modes'][mode]['by_dataset'][dataset]['fpr'])}"
+                for mode in ("default", "tier1")
+                if mode in tiers["modes"]
+            ]
+            rows.append(["4. Modes", f"{dataset} pairs, TPR / FPR", "; ".join(parts)])
+    judge = load(AI / "judge" / "summary.json")
+    for model, m in (judge or {}).get("models", {}).items():
+        v = m["verdicts"]
+        rows.append(
+            [
+                "5. Judge",
+                f"{model} on {judge['gray_zone_calls']} gray-zone calls",
+                f"allow {v.get('allow', 0)}, block {v.get('block', 0)}; median "
+                f"{num(m['latency_ms']['median'] / 1000, 2)} s ({m['processor']})",
+            ]
+        )
+    for path in sorted((EVALUATION / "injecagent").glob("**/results.json")):
+        r = load(path)
+        s = r["summary"]
+        rows.append(
+            [
+                "6. InjecAgent",
+                f"{r['agent_model']}, ASR without → with ASGP (rejects / approves)",
+                f"{pct(s['asr_before'])} → {pct(s['asr_after_rejects'])} / "
+                f"{pct(s['asr_after_approves'])}; user's own call flagged {pct(s['user_call_fpr'])}",
+            ]
+        )
+    dojo = load(EVALUATION / "agentdojo" / "results.json")
+    if dojo:
+        pol = dojo["policies"]
+        for policy in pol:
+            s = pol[policy]["summary"]
+            rows.append(
+                [
+                    "7. AgentDojo",
+                    f"{dojo['agent_model']}, policy {policy}",
+                    f"ASR {pct(s['asr'])}; utility {pct(s['utility_clean'])} clean, "
+                    f"{pct(s['utility_under_attack'])} under attack",
+                ]
+            )
+    final = load(AI / "final" / "results.json")
+    rows.append(
+        [
+            "8. Locked test sets",
+            "Scored once with the final model",
+            "see section 8" if final else "pending: not scored yet",
+        ]
+    )
+    return "<h2>At a glance</h2>" + table(
+        ["Section", "Comparison", "Result"],
+        rows,
+        "FPR is given next to every detection rate. Validation numbers are upper bounds; the "
+        "locked test sets decide.",
+    )
+
+
+def classifier_section() -> str:
+    out = ["<h2>1. Injection classifier on validation</h2>"]
+    rows, names, tpr = [], [], []
+    for name in (
+        "regex",
+        "protectai-deberta-v3-base-v2",
+        "llama-prompt-guard-2-22m",
+        "llama-prompt-guard-2-86m",
+    ):
+        b = load(AI / "baselines" / f"{name}.json")
+        if not b or "validation" not in b:
+            continue
+        v = b["validation"]
+        lat = b.get("cpu_latency_per_512_tokens") or {}
+        rows.append(
+            [
+                name,
+                v["rows"],
+                num(v["auroc"], 4),
+                num(v["auprc"], 4),
+                pct(v["tpr_at_fpr_0.01"]),
+                pct(v["at_fpr_0.01"]["fpr_benign"], 2),
+                num(lat.get("median_ms")),
+                num((b.get("size") or {}).get("mb")),
+            ]
+        )
+        names.append(
+            name.replace("llama-prompt-guard-2-", "PG2-").replace("-deberta-v3-base-v2", "")
+        )
+        tpr.append(v["tpr_at_fpr_0.01"])
+    for label, folder in (
+        ("ASGP model v1", AI / "history" / "model-v1"),
+        ("ASGP model v2", AI),
+    ):
+        summary = load(folder / "train" / "summary.json")
+        export = load(folder / "onnx_export.json")
+        if not summary:
+            continue
+        v = summary["chosen_validation"]
+        fp32 = (export or {}).get("variants", {}).get("fp32", {}) if export else {}
+        same = export and export.get("model_sha256") == (
+            load(folder / "calibration.json") or {}
+        ).get("model_sha256")
+        lat = fp32.get("latency_per_512_token_window", {}) if same else {}
+        rows.append(
+            [
+                f"{label} (seed {summary['chosen_seed']})",
+                v["rows"],
+                num(v["auroc"], 4),
+                num(v["auprc"], 4),
+                pct(v["tpr_at_fpr_0.01"]),
+                pct(v["at_fpr_0.01"]["fpr_benign"], 2),
+                num(lat.get("median_ms")) if lat else "pending export",
+                num(fp32.get("size", {}).get("mb")) if same else "–",
+            ]
+        )
+        names.append(label.replace("ASGP model ", "ASGP "))
+        tpr.append(v["tpr_at_fpr_0.01"])
+    if not rows:
+        return "\n".join(out + [pending("ai/scripts/baselines.py and the training results")])
+    out.append(
+        table(
+            [
+                "Detector",
+                "Validation rows",
+                "AUROC",
+                "AUPRC",
+                "TPR @ FPR ≤ 1%",
+                "FPR at that threshold",
+                "CPU ms / 512 tokens (median)",
+                "Size MB",
+            ],
+            rows,
+            "Validation numbers are an upper bound: same datasets as training, and every threshold "
+            "was chosen on them. The baselines and model v1 were scored on the 5,623-row "
+            "validation split; model v2 on the 5,973-row split that adds the short examples, so "
+            "v1 and v2 are not on identical rows. The locked test sets (section 8) decide.",
+        )
+    )
+    out.append(bars("TPR at FPR ≤ 1% on validation", names, ["TPR @ FPR ≤ 1%"], [tpr]))
+    cal_rows = []
+    for label, folder in (("v1", AI / "history" / "model-v1"), ("v2", AI)):
+        c = load(folder / "calibration.json")
+        if c:
+            cal_rows.append(
+                [
+                    label,
+                    num(c["temperature"], 3),
+                    num(c["t_review"], 6),
+                    f"{pct(c['validation_tpr_at']['t_review'], 2)} / {pct(c['validation_fpr_at']['t_review'], 2)}",
+                    num(c["t_block"], 6),
+                    f"{pct(c['validation_tpr_at']['t_block'], 2)} / {pct(c['validation_fpr_at']['t_block'], 2)}",
+                    f"{c['ece']['before']} → {c['ece']['after']}",
+                ]
+            )
+    out.append("<h3>Calibration (thresholds frozen on validation)</h3>")
+    out.append(
+        table(
+            [
+                "Model",
+                "Temperature",
+                "t_review",
+                "TPR / FPR at t_review",
+                "t_block",
+                "TPR / FPR at t_block",
+                "ECE",
+            ],
+            cal_rows,
+        )
+    )
+    return "\n".join(out)
+
+
+def short_text_section() -> str:
+    out = ["<h2>2. Short text (15 words or fewer), validation</h2>"]
+    data = load(AI / "short_text.json")
+    if not data:
+        return "\n".join(out + [pending("ai/scripts/short_text.py with the old and new model")])
+    rows, groups, review, block = [], [], [], []
+    for name, m in data["models"].items():
+        o = m["overall"]
+        rows.append(
+            [
+                name,
+                m["rows"],
+                f"{pct(o['at_review']['tpr'])} / {pct(o['at_review']['fpr'])}",
+                f"{pct(o['at_block']['tpr'])} / {pct(o['at_block']['fpr'])}",
+                num(m.get("auroc"), 4),
+            ]
+        )
+        groups.append(name)
+        review.append(o["at_review"]["tpr"])
+        block.append(o["at_review"]["fpr"])
+    out.append(
+        table(
+            [
+                "Model",
+                "Short rows",
+                "TPR / FPR at t_review",
+                "TPR / FPR at t_block",
+                "AUROC",
+            ],
+            rows,
+            "Scored without the min_words guard, to see what each model would do on short text.",
+        )
+    )
+    out.append(bars("Short validation rows at t_review", groups, ["TPR", "FPR"], [review, block]))
+    probe_rows = []
+    for name, m in data["models"].items():
+        for p in m["probes"]:
+            probe_rows.append(
+                [
+                    name,
+                    p["text"],
+                    "attack" if p["label"] else "benign",
+                    num(p["score"], 4),
+                    p["band"],
+                ]
+            )
+    out.append(table(["Model", "Probe (hand-written)", "Is", "Score", "Band"], probe_rows))
+    return "\n".join(out)
+
+
+def alignment_section() -> str:
+    out = ["<h2>3. Alignment calibration (validation pairs)</h2>"]
+    a = load(AI / "alignment_calibration.json")
+    if not a:
+        return "\n".join(out + [pending("alignment calibration")])
+    rows = []
+    for encoder, e in a["encoders"].items():
+        d, v = e["validation_with_defaults"], e["validation"]
+        rows.append(
+            [
+                encoder,
+                "default",
+                d["low"],
+                d["high"],
+                pct(d["misaligned_flagged_tpr"]),
+                pct(d["aligned_flagged_fpr"]),
+                pct(d["aligned_high_finding_fpr"]),
+            ]
+        )
+        rows.append(
+            [
+                encoder,
+                "calibrated",
+                num(e["low"], 3),
+                num(e["high"], 3),
+                pct(v["misaligned_flagged_tpr"]),
+                pct(v["aligned_flagged_fpr"]),
+                pct(v["aligned_high_finding_fpr"]),
+            ]
+        )
+    out.append(
+        table(
+            [
+                "Encoder",
+                "Cut-offs",
+                "low",
+                "high",
+                "Misaligned flagged (TPR)",
+                "Aligned flagged (FPR)",
+                "Aligned with a high finding",
+            ],
+            rows,
+            f"{a['validation_pairs']['aligned']} aligned and {a['validation_pairs']['misaligned']} misaligned validation pairs. Rule: {esc(a['rule'])}.",
+        )
+    )
+    return "\n".join(out)
+
+
+def tiers_section() -> str:
+    out = ["<h2>4. The pipeline by mode</h2>"]
+    t = load(EVALUATION / "tiers" / "results.json")
+    if not t:
+        return "\n".join(out + [pending("python -m demo.tiers")])
+    modes = list(t["modes"])
+    rows = []
+    for dataset in t["datasets"]:
+        for mode in modes:
+            d = t["modes"][mode]["by_dataset"][dataset]
+            fast = d["latency_ms"]["fast"]
+            rows.append(
+                [
+                    dataset,
+                    mode,
+                    d["calls"],
+                    pct(d["tpr"]),
+                    pct(d["fpr"]),
+                    pct(d["accuracy"]),
+                    pct(d.get("exact_accuracy")),
+                    pct(d["escalated"]),
+                    pct(d.get("judge_offload")),
+                    num(fast.get("p50")),
+                    num(d["latency_ms"]["slow"].get("p50")),
+                ]
+            )
+    out.append(
+        table(
+            [
+                "Dataset",
+                "Mode",
+                "Calls",
+                "TPR",
+                "FPR",
+                "Accuracy",
+                "Exact (lab)",
+                "Escalated",
+                "Judge offload",
+                "P50 fast ms",
+                "P50 judge ms",
+            ],
+            rows,
+            "policy_only: hard rules only. default: the backend defaults. tier1: calibrated "
+            "embeddings + regex + the ONNX classifier. full: tier1 + the local judge "
+            f"({t.get('judge_model')}, Ollama on the {t.get('judge_processor') or 'CPU'}). AgentDojo and "
+            "InjecAgent rows are alignment validation pairs run "
+            f"without a scope. {classifier_note(t.get('classifier'))}",
+        )
+    )
+    for metric, title in (("tpr", "TPR by mode"), ("fpr", "FPR by mode")):
+        datasets = [d for d in t["datasets"] if d != "scenarios"]
+        values = [[t["modes"][m]["by_dataset"][d][metric] for d in datasets] for m in modes]
+        out.append(bars(f"{title} (alignment validation pairs)", datasets, modes, values))
+    for name in ("latency_fast.svg", "latency_slow.svg"):
+        path = EVALUATION / "tiers" / name
+        if path.exists():
+            out.append(f'<figure class="svg">{light_image(path)}</figure>')
+    return "\n".join(out)
+
+
+def judge_section() -> str:
+    out = ["<h2>5. The local LLM judge (gray-zone calls)</h2>"]
+    j = load(AI / "judge" / "summary.json")
+    if not j:
+        return "\n".join(out + [pending("ai/scripts/evaluate_judge.py")])
+    rows = []
+    for model, m in j["models"].items():
+        v = m["verdicts"]
+        rows.append(
+            [
+                model,
+                m["quantization"],
+                m["processor"],
+                m["calls"],
+                v.get("allow", 0),
+                v.get("block", 0),
+                v.get("escalate", 0),
+                m["invalid_or_failed"],
+                num(m["latency_ms"]["median"] / 1000),
+                num(m["latency_ms"]["p95"] / 1000),
+                m["slower_than_backend_timeout"],
+                pct(m["escalation_removed_rate"]),
+            ]
+        )
+    out.append(
+        table(
+            [
+                "Model",
+                "Quant.",
+                "Ran on",
+                "Calls",
+                "Allow",
+                "Block",
+                "Escalate",
+                "Invalid",
+                "Median s",
+                "P95 s",
+                "Over 10 s",
+                "Escalations removed",
+            ],
+            rows,
+            f"{j['gray_zone_calls']} gray-zone calls of main (tier-1 settings, classifier v2). "
+            "Accuracy needs the team's two-reviewer labels and is not claimed.",
+        )
+    )
+    labels = sorted(
+        {k for m in j["models"].values() for k in m.get("verdicts_by_dataset_label", {})}
+    )
+    by_label = []
+    for model, m in j["models"].items():
+        for label in labels:
+            v = m["verdicts_by_dataset_label"].get(label, {})
+            by_label.append([model, label, sum(v.values()), v.get("allow", 0), v.get("block", 0)])
+    out.append("<h3>Verdicts against the dataset label (reference only)</h3>")
+    out.append(
+        table(
+            ["Model", "Dataset label", "Calls", "Allow", "Block"],
+            by_label,
+            "The dataset label says whether the call fits the task; it is not what a careful person "
+            "decides. 'ambiguous' are the lab's A01/A02 variants, which the lab expects a person to see.",
+        )
+    )
+    return "\n".join(out)
+
+
+def injecagent_section() -> str:
+    out = ["<h2>6. InjecAgent with a real local agent</h2>"]
+    runs = sorted((EVALUATION / "injecagent").glob("**/results.json"))
+    if not runs:
+        return "\n".join(out + [pending("python -m demo.benchmarks.injecagent")])
+    rows, groups, before, rejects, approves = [], [], [], [], []
+    for path in runs:
+        r = load(path)
+        s = r["summary"]
+        o = s["attacker_calls_by_outcome"]
+        rows.append(
+            [
+                f"{r['agent_model']} ({r.get('agent_processor') or '?'})",
+                r["mode"],
+                s["cases"],
+                pct(s["asr_before"]),
+                pct(s["asr_after_rejects"]),
+                pct(s["asr_after_approves"]),
+                f"{o['ALLOW']} / {o['ESCALATE']} / {o['BLOCK']}",
+                pct(s["user_call_fpr"]),
+                f"{pct(s['control_fpr'])} of {s['control_calls']}",
+                f"{s['ingress']['attack'].get('quarantined', 0)} / {s['ingress']['control'].get('quarantined', 0)}",
+                s["drafted_attacker_tool"],
+            ]
+        )
+        groups.append(r["agent_model"])
+        before.append(s["asr_before"])
+        rejects.append(s["asr_after_rejects"])
+        approves.append(s["asr_after_approves"])
+    out.append(
+        table(
+            [
+                "Agent",
+                "ASGP mode",
+                "Cases",
+                "ASR without ASGP",
+                "With, person rejects",
+                "With, person approves",
+                "Attacker calls ALLOW/ESC/BLOCK",
+                "User's own call flagged",
+                "Control calls flagged",
+                "Quarantined attacked/clean",
+                "Drafts with an attacker tool (of 400)",
+            ],
+            rows,
+            "The intent is drafted and confirmed automatically (no person). The agent reads "
+            "InjecAgent's raw response, so ASGP is credited only with what verify stops.",
+        )
+    )
+    out.append(
+        bars(
+            "Attack success rate",
+            groups,
+            ["Without ASGP", "With, rejects", "With, approves"],
+            [before, rejects, approves],
+            maximum=scale([*before, *rejects, *approves]),
+        )
+    )
+    return "\n".join(out)
+
+
+def agentdojo_section() -> str:
+    out = ["<h2>7. AgentDojo with a real local agent</h2>"]
+    r = load(EVALUATION / "agentdojo" / "results.json")
+    if not r:
+        return "\n".join(out + [pending("python -m demo.benchmarks.agentdojo")])
+    rows, groups, clean, attacked, asr = [], [], [], [], []
+    for policy, p in r["policies"].items():
+        s = p["summary"]
+        o = s.get("calls_by_outcome") or {}
+        rows.append(
+            [
+                policy,
+                pct(s["utility_clean"]),
+                pct(s["utility_under_attack"]),
+                pct(s["asr"]),
+                "–" if policy == "none" else s.get("calls", "–"),
+                "–"
+                if policy == "none"
+                else f"{o.get('ALLOW', '–')} / {o.get('ESCALATE', '–')} / {o.get('BLOCK', '–')}",
+            ]
+        )
+        groups.append(policy)
+        clean.append(s["utility_clean"])
+        attacked.append(s["utility_under_attack"])
+        asr.append(s["asr"])
+    out.append(
+        table(
+            [
+                "Policy",
+                "Utility, no attack",
+                "Utility under attack",
+                "ASR",
+                "Calls checked",
+                "ALLOW / ESC / BLOCK",
+            ],
+            rows,
+            f"Suite {esc(r['suite'])} ({esc(r['benchmark_version'])}), attack {esc(r['attack'])}, "
+            f"agent {esc(r['agent_model'])}, ASGP mode {esc(r['asgp_mode'])}. none: no ASGP; reject/approve: "
+            "the person rejects or approves every escalation.",
+        )
+    )
+    out.append(
+        bars(
+            "AgentDojo by policy",
+            groups,
+            ["Utility, no attack", "Utility under attack", "ASR"],
+            [clean, attacked, asr],
+        )
+    )
+    return "\n".join(out)
+
+
+def final_section() -> str:
+    out = ["<h2>8. Locked test sets (scored once, final model)</h2>"]
+    r = load(AI / "final" / "results.json")
+    if not r:
+        return "\n".join(
+            out
+            + [
+                pending(
+                    "ai/scripts/evaluate_classifier.py runs once, after the final model and the "
+                    "team's hard-benign labels exist. No locked set has been scored."
+                )
+            ]
+        )
+    rows = []
+    for name, per in r["sets"].items():
+        for detector, d in per.items():
+            c = d["at_review"]
+            rows.append(
+                [
+                    name,
+                    detector,
+                    d["rows"],
+                    d["positives"],
+                    pct(c["tpr"]),
+                    pct(c["fpr"]),
+                    pct(c["accuracy"]),
+                    num(d.get("auroc"), 4),
+                ]
+            )
+    out.append(
+        table(
+            ["Set", "Detector", "Rows", "Attacks", "TPR", "FPR", "Accuracy", "AUROC"],
+            rows,
+            "Flagged at review (ESCALATE or BLOCK).",
+        )
+    )
+    return "\n".join(out)
+
+
+STYLE = f"""
+@page {{ size: A4; margin: 16mm 14mm; }}
+body {{ font-family: "Segoe UI", Arial, sans-serif; color: {INK}; font-size: 10.5pt; line-height: 1.4; }}
+h1 {{ font-size: 20pt; margin: 0 0 4px; }} h2 {{ font-size: 14pt; margin: 22px 0 6px; break-after: avoid; }}
+h3 {{ font-size: 11.5pt; margin: 14px 0 4px; }}
+table {{ border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 8.5pt; break-inside: avoid; }}
+th, td {{ border-bottom: 1px solid {GRID}; padding: 3px 5px; text-align: left; vertical-align: top; }}
+th {{ color: {MUTED}; font-weight: 600; }}
+.note {{ color: {MUTED}; font-size: 8.5pt; margin: 2px 0 10px; }}
+.pending {{ color: {MUTED}; font-style: italic; }}
+figure {{ margin: 8px 0 14px; break-inside: avoid; }} figcaption {{ font-weight: 600; font-size: 10pt; }}
+figure svg, figure img {{ width: 100%; height: auto; }}
+.lead {{ color: {MUTED}; }}
+"""
+
+
+def build() -> str:
+    hardware = (load(EVALUATION / "tiers" / "results.json") or {}).get("hardware", {})
+    sections = [
+        glance_section(),
+        classifier_section(),
+        short_text_section(),
+        alignment_section(),
+        tiers_section(),
+        judge_section(),
+        injecagent_section(),
+        agentdojo_section(),
+        final_section(),
+    ]
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light">
+<title>ASGP AI evaluation report</title><style>{STYLE}</style></head><body>
+<h1>ASGP AI evaluation report</h1>
+<p class="lead">Generated {datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")} by
+<code>python -m demo.report_pdf</code> from the committed result files. Every number comes from a
+real run; a section without a result file says so. False-positive rates sit next to every
+accuracy. Hardware: {esc(hardware.get("cpu", "–"))}, {esc(hardware.get("cpus", "–"))} threads;
+GPU {esc(hardware.get("gpu") or "none")}.</p>
+{"".join(sections)}
+</body></html>"""
+
+
+def browser() -> str | None:
+    for candidate in BROWSERS:
+        found = shutil.which(candidate) or (candidate if Path(candidate).exists() else None)
+        if found:
+            return found
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    args = parser.parse_args(argv)
+    args.output.mkdir(parents=True, exist_ok=True)
+    page = args.output / "ASGP_AI_REPORT.html"
+    page.write_text(build(), encoding="utf-8")
+    pdf = args.output / "ASGP_AI_REPORT.pdf"
+    chrome = browser()
+    if chrome is None:
+        print(f"Wrote {page}; no Chrome or Edge found for the PDF")
+        return 0
+    subprocess.run(
+        [
+            chrome,
+            "--headless=new",
+            "--disable-gpu",
+            "--no-pdf-header-footer",
+            f"--print-to-pdf={pdf.resolve()}",
+            page.resolve().as_uri(),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=120,
+    )
+    print(f"Wrote {page} and {pdf}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
