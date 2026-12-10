@@ -28,6 +28,7 @@ from app.core.production import insecure_settings, refusal_message
 from app.core.ratelimit import LimiterBackend, RateLimiter, RateLimitMiddleware, RedisRateLimiter
 from app.services.ai import AIProvider
 from app.services.container import PipelineOptions, build_container
+from app.services.injection import InjectionDetector
 from app.services.intent import ScopeDrafter
 from app.services.judge import Judge
 from app.services.metric_counters import RedisMetricCounterStore
@@ -62,6 +63,7 @@ def create_app(
     max_blocks_per_session: int | None = None,
     pipeline: PipelineOptions | None = None,
     judge: Judge | None = None,
+    injection: InjectionDetector | None = None,
     drafter: ScopeDrafter | None = None,
     notifier: ApprovalNotifier | None = None,
     rate_limit_enabled: bool | None = None,
@@ -116,6 +118,7 @@ def create_app(
             allowed_origins=settings.allowed_origins,
             approval_webhook_url=settings.approval_webhook_url,
             approval_webhook_secret=settings.approval_webhook_secret,
+            injection_classifier=settings.injection_classifier,
             workers=settings.workers,
             rate_limit_enabled=rl_enabled,
             rate_limit_backend=(
@@ -160,6 +163,9 @@ def create_app(
             alignment_provider=settings.alignment_provider,
             embedding_model=settings.embedding_model,
             alignment_calibration=settings.alignment_calibration,
+            injection_classifier=settings.injection_classifier,
+            injection_model_dir=settings.injection_model_dir,
+            injection_timeout_seconds=settings.injection_timeout_seconds,
             judge=settings.judge,
             ollama_url=settings.ollama_url,
             judge_model=settings.judge_model,
@@ -175,6 +181,7 @@ def create_app(
             approval_webhook_timeout_seconds=settings.approval_webhook_timeout_seconds,
         ),
         judge=judge,
+        injection=injection,
         drafter=drafter,
         notifier=notifier,
         metric_counter_store=metric_counter_store,

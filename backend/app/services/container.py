@@ -5,6 +5,7 @@ from app.core.metric_counters import MetricCounterStore
 from app.db.session import Database
 from app.services.ai import AIProvider, IntentAlignmentService
 from app.services.behavior import BehavioralAnalyzer
+from app.services.classifier import build_classifier
 from app.services.crypto import RequestCryptoVerifier
 from app.services.embeddings import build_alignment_provider
 from app.services.governance import GovernanceService
@@ -27,6 +28,7 @@ class ServiceContainer:
     intents: IntentService
     intent_tokens: IntentTokenService
     preapproval_ttl_seconds: int
+    injection: InjectionDetector
     notifier: ApprovalNotifier | None = None
 
 
@@ -35,6 +37,9 @@ class PipelineOptions:
     alignment_provider: str = "lexical"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     alignment_calibration: str = ""
+    injection_classifier: str = "none"
+    injection_model_dir: str = ""
+    injection_timeout_seconds: float = 2.0
     judge: str = "none"
     ollama_url: str = "http://127.0.0.1:11434"
     judge_model: str = "qwen2.5:3b"
@@ -60,6 +65,7 @@ def build_container(
     max_blocks_per_session: int = 5,
     options: PipelineOptions | None = None,
     judge: Judge | None = None,
+    injection: InjectionDetector | None = None,
     drafter: ScopeDrafter | None = None,
     notifier: ApprovalNotifier | None = None,
     metric_counter_store: MetricCounterStore | None = None,
@@ -82,6 +88,12 @@ def build_container(
         model=options.embedding_model,
         calibration=options.alignment_calibration,
     )
+    # Built before anything else that could be slow: a bad model stops the start-up here.
+    if injection is None:
+        injection = InjectionDetector(
+            build_classifier(options.injection_classifier, model_dir=options.injection_model_dir),
+            timeout_seconds=options.injection_timeout_seconds,
+        )
     if judge is None:
         judge = build_judge(
             options.judge,
@@ -114,7 +126,7 @@ def build_container(
         RiskEngine(),
         RequestCryptoVerifier(store),
         IntentAlignmentService(provider),
-        InjectionDetector(),
+        injection,
         BehavioralAnalyzer(),
         approval_ttl_seconds,
         max_blocks_per_session=max_blocks_per_session,
@@ -130,5 +142,6 @@ def build_container(
         intents=IntentService(store, drafter, tokens),
         intent_tokens=tokens,
         preapproval_ttl_seconds=preapproval_ttl_seconds,
+        injection=injection,
         notifier=notifier,
     )

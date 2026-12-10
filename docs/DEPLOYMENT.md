@@ -32,6 +32,27 @@ docker compose --profile judge up --build
 
 To choose a different Ollama model, set `ASGP_JUDGE_MODEL` before running `docker compose --profile judge up`.
 
+## Injection classifier (ASGP-6)
+
+`ASGP_INJECTION_CLASSIFIER` chooses what scans tool arguments and ingested content for prompt injection:
+- **`none` (default):** the regex detector alone, exactly as before.
+- **`onnx`:** the trained classifier on CPU.
+- **`mock`:** for tests only. Production mode refuses it.
+
+**Running `onnx`:**
+- Install the backend's `classifier` extra (`pip install -e "./backend[classifier]"`: onnxruntime, tokenizers, numpy).
+- Point `ASGP_INJECTION_MODEL_DIR` at a folder holding `model.onnx`, `tokenizer.json` and `calibration.json`.
+- `calibration.json` gives the temperature, `t_review`, `t_block` and the SHA-256 of `model.onnx`.
+- A missing file, an invalid calibration or a hash mismatch stops the start-up.
+
+**What the classifier does to a decision:**
+- At or above `t_block`: adds 80 (BLOCK).
+- Between `t_review` and `t_block`: adds 45 (ESCALATE).
+- Failure, or slower than `ASGP_INJECTION_TIMEOUT_SECONDS` (default 2): adds 45, and a human decides.
+- Text beyond the scan limits: adds 45.
+- The LLM judge cannot relax a call whose scan failed or was truncated.
+- `/content/scan` and `/content/ingress` use the same detector. Ingress quarantines anything with a finding.
+
 ## Production stack
 
 `compose.yaml` is the development stack: it publishes PostgreSQL, the backend and the dashboard, and uses development keys. For a shared or exposed host use `compose.prod.yaml`:

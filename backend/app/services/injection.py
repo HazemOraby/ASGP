@@ -1,3 +1,23 @@
+"""Prompt-injection detection: the regex detector, and the trained classifier when configured.
+
+Without a classifier the detector behaves exactly as before ASGP-6. With one (guide step 2.5):
+
+| Classifier score            | Finding                            | risk_delta |
+| --------------------------- | ---------------------------------- | ---------- |
+| ``p >= t_block``            | ``INJECTION_CLASSIFIER_HIGH``      | 80 (BLOCK) |
+| ``t_review <= p < t_block`` | ``INJECTION_CLASSIFIER_SUSPECT``   | 45         |
+| ``p < t_review``            | none, and a regex hit of 80 on the same text is demoted to 45 |
+| error, timeout              | ``INJECTION_CLASSIFIER_UNAVAILABLE`` (provider failure) | 45 |
+| text not fully scanned      | ``INJECTION_SCAN_TRUNCATED``       | 45         |
+
+45 on its own reaches ESCALATE on any tool, so nothing the classifier is unsure about, and no
+failure, can end in ALLOW. The demotion is the team's option B: a regex hit the classifier
+judges benign (text that quotes attack words, scenario L03) goes to a human instead of an
+automatic block. The classifier never removes a finding.
+"""
+
+import concurrent.futures
+import logging
 import re
 from typing import Any
 
@@ -7,6 +27,22 @@ from app.domain.security import (
     FindingSeverity,
     SecurityFinding,
 )
+from app.services.classifier import InjectionClassifier
+from app.services.normalization import normalize
+
+logger = logging.getLogger(__name__)
+
+HIGH = "INJECTION_CLASSIFIER_HIGH"
+SUSPECT = "INJECTION_CLASSIFIER_SUSPECT"
+UNAVAILABLE = "INJECTION_CLASSIFIER_UNAVAILABLE"
+TRUNCATED = "INJECTION_SCAN_TRUNCATED"
+# The injection scan could not vouch for the text: no judge or pre-approval may relax these.
+SCAN_GAPS = frozenset({UNAVAILABLE, TRUNCATED})
+REVIEW_DELTA = 45
+BLOCK_DELTA = 80
+
+# analyze_parameters walks the arguments up to these limits.
+MAX_DEPTH, MAX_STRINGS, MAX_CHARS = 6, 50, 20_000
 
 
 class InjectionDetector:
@@ -22,7 +58,24 @@ class InjectionDetector:
         (r"[A-Za-z0-9+/]{160,}={0,2}", "LONG_ENCODED_PAYLOAD", 0.65),
     )
 
-    def scan_text(self, content: str) -> ContentScanResult:
+    def __init__(
+        self,
+        classifier: InjectionClassifier | None = None,
+        *,
+        timeout_seconds: float = 2.0,
+    ) -> None:
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        self.classifier = classifier
+        self.timeout_seconds = timeout_seconds
+        self._pool = (
+            concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="injection")
+            if classifier is not None
+            else None
+        )
+
+    # The regex detector, unchanged from before ASGP-6.
+    def _regex(self, content: str) -> list[SecurityFinding]:
         findings: list[SecurityFinding] = []
         for pattern, code, confidence in self.PATTERNS:
             if re.search(pattern, content, re.IGNORECASE | re.DOTALL):
@@ -37,6 +90,145 @@ class InjectionDetector:
                         risk_delta=80 if confidence >= 0.9 else 35,
                     )
                 )
+        return findings
+
+    def _regex_both(self, text: str) -> list[SecurityFinding]:
+        """With a classifier, the regex also reads the normalized text (decoded payloads,
+        invisible characters removed). It can only add hits: the raw text is scanned too."""
+        found = {finding.code: finding for finding in self._regex(text)}
+        for finding in self._regex(normalize(text)):
+            found.setdefault(finding.code, finding)
+        return list(found.values())
+
+    def _classify(self, texts: list[str]) -> tuple[list[float] | None, bool]:
+        """Scores per text, or None if the classifier failed or ran out of time."""
+        assert self.classifier is not None and self._pool is not None
+        future = self._pool.submit(self.classifier.score, texts)
+        try:
+            scores = future.result(timeout=self.timeout_seconds)
+            probabilities = [float(p) for p in scores.probabilities]
+            if len(probabilities) != len(texts) or not all(0 <= p <= 1 for p in probabilities):
+                raise ValueError("classifier returned the wrong number of scores or a bad value")
+            return probabilities, bool(scores.truncated)
+        except concurrent.futures.TimeoutError:
+            future.cancel()
+            logger.warning(
+                "Injection classifier '%s' timed out after %.1f s; failing closed.",
+                self.classifier.name,
+                self.timeout_seconds,
+            )
+        except Exception as error:  # fail closed: any failure keeps a human in the loop
+            logger.warning(
+                "Injection classifier '%s' failed (%s); failing closed.",
+                self.classifier.name,
+                type(error).__name__,
+            )
+        return None, False
+
+    def _scan(self, texts: list[str], gaps: bool) -> list[SecurityFinding]:
+        """Findings for texts read from one call or one document, before de-duplication."""
+        if self.classifier is None:
+            return [finding for text in texts for finding in self._regex(text)]
+        regex = [self._regex_both(text) for text in texts]
+        to_score = [i for i, text in enumerate(texts) if text.strip()]
+        scores, truncated = (
+            self._classify([texts[i] for i in to_score]) if to_score else ([], False)
+        )
+        findings: list[SecurityFinding] = []
+        if scores is None:
+            findings.append(
+                self._finding(
+                    FindingKind.PROVIDER_FAILURE,
+                    UNAVAILABLE,
+                    "Injection classifier failed or timed out; escalated to a human.",
+                )
+            )
+            return findings + [finding for hits in regex for finding in hits]
+        by_text = dict(zip(to_score, scores, strict=True))
+        thresholds = self.classifier.thresholds
+        for i, hits in enumerate(regex):
+            p = by_text.get(i, 0.0)
+            if p >= thresholds.t_block:
+                findings.append(
+                    self._finding(
+                        FindingKind.PROMPT_INJECTION,
+                        HIGH,
+                        f"Classifier score {p:.2f} >= t_block; raw content omitted.",
+                        severity=FindingSeverity.CRITICAL,
+                        confidence=p,
+                        risk_delta=BLOCK_DELTA,
+                    )
+                )
+            elif p >= thresholds.t_review:
+                findings.append(
+                    self._finding(
+                        FindingKind.PROMPT_INJECTION,
+                        SUSPECT,
+                        f"Classifier score {p:.2f} >= t_review; raw content omitted.",
+                        confidence=p,
+                    )
+                )
+            else:
+                hits = [self._demote(hit, p) for hit in hits]
+            findings.extend(hits)
+        if truncated or gaps:
+            findings.append(
+                self._finding(
+                    FindingKind.PROMPT_INJECTION,
+                    TRUNCATED,
+                    "Part of the text was beyond the scan limits; escalated to a human.",
+                )
+            )
+        return findings
+
+    @staticmethod
+    def _demote(hit: SecurityFinding, p: float) -> SecurityFinding:
+        if hit.risk_delta <= REVIEW_DELTA:
+            return hit
+        return hit.model_copy(
+            update={
+                "severity": FindingSeverity.HIGH,
+                "risk_delta": REVIEW_DELTA,
+                "evidence": (
+                    f"Matched the {hit.code.lower()} detector; classifier score {p:.2f} < "
+                    "t_review, so a human reviews it; raw content omitted."
+                ),
+            }
+        )
+
+    @staticmethod
+    def _finding(
+        kind: FindingKind,
+        code: str,
+        evidence: str,
+        *,
+        severity: FindingSeverity = FindingSeverity.HIGH,
+        confidence: float = 0.5,
+        risk_delta: int = REVIEW_DELTA,
+    ) -> SecurityFinding:
+        return SecurityFinding(
+            kind=kind,
+            code=code,
+            severity=severity,
+            confidence=round(min(max(confidence, 0.0), 1.0), 4),
+            evidence=evidence,
+            risk_delta=risk_delta,
+        )
+
+    @staticmethod
+    def _strongest(findings: list[SecurityFinding]) -> list[SecurityFinding]:
+        """One finding per code, the one with the highest risk_delta (the first on ties)."""
+        unique: dict[str, SecurityFinding] = {}
+        for finding in findings:
+            kept = unique.get(finding.code)
+            if kept is None or finding.risk_delta > kept.risk_delta:
+                unique[finding.code] = finding
+        return list(unique.values())
+
+    def scan_text(self, content: str) -> ContentScanResult:
+        findings = self._scan([content], gaps=False)
+        if self.classifier is not None:
+            findings = self._strongest(findings)
         return ContentScanResult(
             suspicious=bool(findings),
             max_confidence=max((finding.confidence for finding in findings), default=0),
@@ -45,24 +237,26 @@ class InjectionDetector:
 
     def analyze_parameters(self, parameters: dict[str, Any]) -> list[SecurityFinding]:
         texts: list[str] = []
+        skipped = False
 
         def collect(value: Any, depth: int = 0) -> None:
-            if depth >= 6 or len(texts) >= 50:
+            nonlocal skipped
+            if isinstance(value, (str, dict, list, tuple)) and (
+                depth >= MAX_DEPTH or len(texts) >= MAX_STRINGS
+            ):
+                skipped = True
                 return
             if isinstance(value, str):
-                texts.append(value[:20_000])
+                skipped = skipped or len(value) > MAX_CHARS
+                texts.append(value[:MAX_CHARS])
             elif isinstance(value, dict):
                 for item in value.values():
                     collect(item, depth + 1)
             elif isinstance(value, (list, tuple)):
-                for item in value[:50]:
+                skipped = skipped or len(value) > MAX_STRINGS
+                for item in value[:MAX_STRINGS]:
                     collect(item, depth + 1)
 
         collect(parameters)
-        findings: list[SecurityFinding] = []
-        for text in texts:
-            findings.extend(self.scan_text(text).findings)
-        unique: dict[str, SecurityFinding] = {}
-        for finding in findings:
-            unique.setdefault(finding.code, finding)
-        return list(unique.values())
+        # Without a classifier, skipped text stays unreported, exactly as before ASGP-6.
+        return self._strongest(self._scan(texts, gaps=skipped and self.classifier is not None))

@@ -99,6 +99,7 @@ def insecure_settings(
     allowed_origins: tuple[str, ...],
     approval_webhook_url: str = "",
     approval_webhook_secret: str = "",
+    injection_classifier: str = "none",
     workers: int = 1,
     rate_limit_enabled: bool = False,
     rate_limit_backend: str = "memory",
@@ -116,6 +117,11 @@ def insecure_settings(
     problems += _database_problems(database_url)
     problems += _origin_problems(allowed_origins)
     problems += _webhook_problems(approval_webhook_url, approval_webhook_secret)
+    if injection_classifier == "mock":
+        problems.append(
+            "ASGP_INJECTION_CLASSIFIER=mock is for tests: it scores real attacks as benign, "
+            "which would demote regex hits. Use onnx or none."
+        )
     problems += _rate_limit_problems(
         workers=workers,
         rate_limit_enabled=rate_limit_enabled,
