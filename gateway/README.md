@@ -122,7 +122,20 @@ The session allowed `read_text_file`, `list_directory`, `list_allowed_directorie
 
 The escalations were approved through the API the dashboard uses: `POST /api/v1/approvals/{id}/resolve` with the session owner's key. The dashboard button itself was not clicked. The backend audit for the Claude Code run records the three calls as ALLOW, ESCALATE and BLOCK.
 
-**Not tested yet:** Claude Desktop, Cursor, the MCP Inspector web UI, MCP Inspector 2.x (it needs Node 22.23.4 or newer), approving from the dashboard UI, and screenshots. Checklist for each:
+**Checked again on 2026-12-10** against `main` at 9cda833, on Linux (Python 3.13.18, Node 22.23.5, `mcp` 2.3.0, the same upstream 1.0.0), with the gateway installed from freshly built 0.1.0 wheels into a clean venv, the backend run natively on SQLite with migrations applied, and the same allowed, forbidden and escalating tools:
+
+| Host | Version | Transport | Tools listed | Allowed call | Blocked call | Escalation, approved, then ran |
+|---|---|---|---|---|---|---|
+| MCP Inspector (CLI) | 1.0.7 | stdio | 14 | `read_text_file` | `PATH_OUTSIDE_BOUNDARY`; `write_file`: `TOOL_EXPLICITLY_FORBIDDEN` | `create_directory` |
+| MCP Inspector (CLI) | 1.0.7 | `streamable-http`, bearer token | 14 (without the token: `Missing or invalid bearer token`) | `read_text_file` | `PATH_OUTSIDE_BOUNDARY` | `create_directory` |
+| MCP Inspector (CLI) | 2.18.0 | stdio | 14 | `read_text_file` | `PATH_OUTSIDE_BOUNDARY` | `create_directory` |
+| MCP Inspector (web UI) | 1.0.7 | stdio | 14 | `read_text_file` | `PATH_OUTSIDE_BOUNDARY` | `create_directory`, **approved by clicking Approve once in the dashboard** |
+
+The web UI and the dashboard were driven in Chrome by Playwright; the screenshots are in [`docs/assets/gateway-hosts/`](../docs/assets/gateway-hosts/): tools listed, the allowed call, the blocked call, the escalation waiting, the dashboard approval, and the escalated call completing. Every session's audit chain verified afterwards. One thing to know when testing by hand: after several blocks in a row ASGP ends the session (`SESSION_TERMINATED_REPEATED_BLOCKS`, then every call is `SESSION_NOT_ACTIVE`). That is the intended behaviour; start a new session to go on.
+
+**Not tested yet:** Claude Desktop and Cursor (they need a person at the desktop), with screenshots.
+
+`python scripts/host_check.py`, run from the repository root on that machine, prepares everything with the development keys: it builds the wheels and installs them into a clean venv outside the checkout, installs the upstream once (started with `node`), makes a demo folder and a folder outside it, starts a local backend (SQLite, migrations applied), registers the tools, confirms a session, writes `mcp.json` and prints the exact config to paste into each host with its file location. It needs Python 3.11+ with the backend and `requirements-dev.txt` installed, and Node. `python scripts/host_check.py session` (in a second terminal) gives a fresh session when one has ended. Checklist for each host:
 
 1. Add the server with the config below, and remove any direct entry for the upstream.
 2. The governed tools are listed.
