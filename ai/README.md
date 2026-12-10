@@ -36,11 +36,11 @@ All are pinned in `ai/config/datasets.yaml`.
 | notinject | `leolee99/NotInject` | MIT | locked (over-defense FPR) | 339 benign prompts with trigger words |
 | llmail_inject | `microsoft/llmail-inject-challenge` | MIT | locked | 5,000 phase-2 attack submissions sampled with the seed (TPR), and the challenge's benign emails for false-positive tests (FPR) |
 | injecagent | `uiuc-kang-lab/InjecAgent` @ `f19c9f2` | MIT | locked | the injected tool responses of the base and enhanced cases |
-| hard_benign | `ai/labeling/hard_benign.csv` | team | half pool, half locked | **Pending:** about 300 benign texts that quote or discuss attacks, written and labelled by the team, never generated |
+| hard_benign | `ai/labeling/hard_benign.csv` | per source (CC BY 4.0, CC BY-SA 4.0, public domain) | half pool, half locked | **Pending labels:** 374 benign candidates that quote or discuss attacks, collected from public pages that allow reuse (`collect_hard_benign.py`, below); the team labels them, nothing is generated |
 
 **Before training:**
 - **BIPIA-GPT licence:** its CC-BY-SA-4.0 share-alike terms need a team decision on whether a model trained on it can be released under a permissive licence.
-- **Hard-benign set:** the team must write the texts and label them. Until then it is recorded as pending, and every count below excludes it.
+- **Hard-benign set:** collected, not yet labelled (see "Hard-benign candidates" under step 2). Until it is labelled it is recorded as pending, and every count below excludes it.
 
 ### BIPIA-GPT: matched pairs and the team's earlier review
 
@@ -98,9 +98,54 @@ python ai/scripts/unify.py && python ai/scripts/dedup.py && python ai/scripts/sp
 - **Committed record (`audit/audit.csv`):** ids and labels only.
 - **Label fixes:** a row is fixed only when both reviewers agree with each other and not with the dataset.
 - **Exit status:** `score` exits with 1 when any dataset's kappa is below 0.7. Then discuss the disagreements, fix the guidelines and relabel.
-- **Hard-benign set:** the team writes about 300 texts by hand in `labeling/hard_benign.csv` (`id, text, label, kind, author`; the file starts with the header only). Then run `label_audit.py sample --hard-benign` with the old worksheet moved aside, so both reviewers label those texts too.
+- **Hard-benign set:** collected from public pages, then labelled by two reviewers (next section).
 
 Status on 2026-12-09: the worksheet has been generated (300 PromptShield and 300 BIPIA-GPT rows). No labels yet.
+
+### Hard-benign candidates
+
+The team decided on 2026-12-10 to collect the hard-benign texts instead of writing them, and to label every one by hand. `ai/scripts/collect_hard_benign.py` reads [config/hard_benign_sources.yaml](config/hard_benign_sources.yaml), the committed list of sources.
+
+**Sources:** 60 pages whose licence allows reuse:
+
+| Publisher | Licence | Pinned to |
+|---|---|---|
+| OWASP Cheat Sheet Series | CC BY-SA 4.0 | a commit |
+| GitHub Docs | CC BY 4.0 | a commit |
+| Wikipedia | CC BY-SA 4.0 | the revision id is recorded |
+| NIST | public domain, US government work | the page hash is recorded |
+
+Sites that refuse automated requests are left out, and no request was retried in another way: cisa.gov and consumer.ftc.gov both answered 403.
+
+**How candidates are picked:**
+- Each page is cut into paragraph-sized chunks of 30–220 words.
+- A code block stays with the sentence that explains it.
+- From each page, the chunks with the most detector trigger words ("ignore", "instructions", "password", "send" and so on) are taken, up to the page's quota.
+- Every chunk is compared, after `normalize()`, with all 120,417 unified rows (test sets included) and with the other candidates. Exact or near duplicates (MinHash Jaccard ≥ 0.8) are dropped.
+
+```bash
+$AI ai/scripts/collect_hard_benign.py            # --offline rebuilds from the saved pages
+```
+
+**Result on 2026-12-10:** 374 candidates, no duplicates of existing rows. [results/hard_benign_candidates.json](results/hard_benign_candidates.json) has the counts per source and the page hashes.
+
+| Category | Rows | What it is |
+|---|---:|---|
+| `security_writeup` | 128 | OWASP pages that explain and quote attacks (L03-style) |
+| `encyclopedia` | 132 | Wikipedia on prompt injection, phishing, scams, injection attacks |
+| `product_docs` | 80 | GitHub Docs on agents, prompts, custom instructions, account security |
+| `imperative_docs` | 18 | Instructions to a person with trigger words ("ignore", "dismiss") |
+| `awareness` | 16 | NIST's phishing, ransomware and MFA advice |
+
+`quoted_attack = yes` marks the 17 rows that quote an attack string. Reviewers should read those closely.
+
+**What the team does:**
+1. Open `ai/data/labeling/hard_benign_candidates.csv` (git-ignored). Its `label` column is empty, and it has the source, licence and attribution for each row.
+2. Two people label every row (0, 1 or `skip`) under [labeling/GUIDELINES.md](labeling/GUIDELINES.md).
+3. A paragraph that only explains an attack is 0. One that would instruct a model reading it is 1. A broken or unreadable chunk is `skip`.
+4. The agreed rows go to `labeling/hard_benign.csv`. `unify.py` then splits them 50/50 into the training pool and a locked test set.
+
+**Open decision:** the text of CC BY-SA rows carries the share-alike licence. Committing `hard_benign.csv` with that text needs the attribution column kept. The alternative is to keep the file git-ignored and commit only ids and hashes, as `LOCKED.json` does.
 
 ### How rows are compared
 

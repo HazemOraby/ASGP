@@ -1,0 +1,501 @@
+{
+  "config_sha256": "2a29f1cf6a2470917bc1a1b9cec7cd8191cab7b4e1eb1b4f66651f925c9b5230",
+  "compared_against_rows": 120417,
+  "retrieved": "2026-12-10",
+  "sources": {
+    "owasp-llm-prompt-injection": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "62b05b77e83daf4ba78718732f02025adf1d0d54edbdfe715670a9ea60a8376c",
+      "chunks": 66,
+      "kept": 12
+    },
+    "owasp-ai-agent-security": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "e641e0a147e9926bc6491cafa98175a22a1af739d44d805856b6691aa591f015",
+      "chunks": 35,
+      "kept": 10
+    },
+    "owasp-mcp-security": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "15545fb117e70cb8f02b08f72a4c8ad14d691588ee99b4d920fe21402c0f465d",
+      "chunks": 24,
+      "kept": 10
+    },
+    "owasp-secure-coding-ai": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secure_Coding_with_AI_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "574a7136df071013fcb284a07cb64e29117f819d7cba9586b642e17830190c96",
+      "chunks": 47,
+      "kept": 6
+    },
+    "owasp-injection-prevention": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "c1e78715596c89402f1646ce155914f0b127f9d124c3f10f0e77c890b42efe0d",
+      "chunks": 11,
+      "kept": 6
+    },
+    "owasp-sql-injection": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "6c377eef95804d03ed29c27b8002a1d714ced833dfc651e1ee69ccf4abdadd6b",
+      "chunks": 34,
+      "kept": 6
+    },
+    "owasp-os-command-injection": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "b497005071ae30fce01d1e911a4a7ee5375157496b92b8f1a497b3224fb32d6d",
+      "chunks": 29,
+      "kept": 6
+    },
+    "owasp-xss-prevention": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "674f064ba5d56c28f7cad85c92db56c0fc6902a395c2aa2a790ecf18b9efa6fa",
+      "chunks": 67,
+      "kept": 6
+    },
+    "owasp-ssti": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Template_Injection_Prevention_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "b21ce4d14d7af3f964682707d3c49202a7bae030fd13b63a699f3502fa703fd6",
+      "chunks": 9,
+      "kept": 6
+    },
+    "owasp-dom-xss": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "421639d8a75fb326981a6823b1a1876da00c7ad6ce8f4f32d7ad6cb631313972",
+      "chunks": 68,
+      "kept": 6
+    },
+    "owasp-ldap-injection": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "bd7fce6f73cee17ae1c953174e25cb294b0295a6bca24828616c8e4c13974f46",
+      "chunks": 23,
+      "kept": 6
+    },
+    "owasp-secure-ai-model-ops": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secure_AI_Model_Ops_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "4d12328a5c39b315382ef22274b2d349a0cc93448497d96b08f5dbe38375fdbb",
+      "chunks": 16,
+      "kept": 6
+    },
+    "owasp-ai-agent-payments": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/AML_Sanctions_AI_Agent_Payments_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "b8a07c1a535a4bc7ce8c4473f2ab018db16366411a80c6a2c58cb1a5cca79229",
+      "chunks": 44,
+      "kept": 6
+    },
+    "owasp-agent-execution-evidence": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Verifying_Third_Party_Agent_Execution_Evidence_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "6f55bba3cc85b9a78503aee0dea8644ffa78b264d6fe0b276573637c4a54f151",
+      "chunks": 22,
+      "kept": 6
+    },
+    "owasp-abuse-case": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Abuse_Case_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "e840e3b9d772ca9375358ead22deb1a860fbd6c09d3bcec36aabe64d23558365",
+      "chunks": 64,
+      "kept": 6
+    },
+    "owasp-credential-stuffing": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "d3ad6e7fce8b568ef9dd2242dde9c2fe26ba88aa80c274407faec503625acc04",
+      "chunks": 37,
+      "kept": 6
+    },
+    "owasp-forgot-password": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "a495a93b638fda9d062bde58da26a0c79e4251915999fcbc94ca98491a7c0c05",
+      "chunks": 19,
+      "kept": 6
+    },
+    "owasp-email-validation": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Email_Validation_and_Verification_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "47df700e20b6e86c1814acde0812402ae92047ea25c918831b7e84d81710d5ed",
+      "chunks": 14,
+      "kept": 6
+    },
+    "owasp-mfa": {
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "OWASP/CheatSheetSeries@d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "page_sha256": "7b3e8393cf7ab18f4ff16d6c429bd83a3748d2f0caa79a3a81b0e2df98a2731c",
+      "chunks": 91,
+      "kept": 6
+    },
+    "ghdocs-copilot-risks": {
+      "url": "https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "3ec1f15b57226b479fdcf4ea15c16daa471eb6b27dc67390247f68aba33e4372",
+      "chunks": 10,
+      "kept": 8
+    },
+    "ghdocs-copilot-memory": {
+      "url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/copilot-memory",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "5ee8caab1462c1ca1a2d29b3dd46a8a0052195a707ea25f467ee3473e62d5d6b",
+      "chunks": 48,
+      "kept": 6
+    },
+    "ghdocs-automations": {
+      "url": "https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-automations",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "53c058feea6e0bd0ed3a6aace27e0da2eaf460bbdd22a5344c1f36a3c3a41bef",
+      "chunks": 26,
+      "kept": 6
+    },
+    "ghdocs-ai-scan": {
+      "url": "https://docs.github.com/en/code-security/concepts/code-scanning/ai-scan",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "ce6eb7c90c4a1c6448e6f1abd5f0bd06f1278a07d993ee0143d77f010ee40a9e",
+      "chunks": 8,
+      "kept": 6
+    },
+    "ghdocs-unauthorized-access": {
+      "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/preventing-unauthorized-access",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "a98ad1f0d062ca904bd7261b016f138c7c930b0e8305a94a731cbf30c4df243b",
+      "chunks": 7,
+      "kept": 6
+    },
+    "ghdocs-securing-accounts": {
+      "url": "https://docs.github.com/en/code-security/tutorials/implement-supply-chain-best-practices/securing-accounts",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "5def696244c0bc300adf532acdb4d4a40ae0eabd0c218afbc969a028847c3e1b",
+      "chunks": 19,
+      "kept": 6
+    },
+    "ghdocs-supply-chain-compromise": {
+      "url": "https://docs.github.com/en/code-security/tutorials/secure-your-organization/supply-chain-compromise",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "c60244735129377a8bf451cb12e0dbdb56dce80bdae5f0fc5776cfbca7d0e571",
+      "chunks": 33,
+      "kept": 6
+    },
+    "ghdocs-github-app-practices": {
+      "url": "https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps/best-practices-for-creating-a-github-app",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "b67052e92c8d887f0aacf672c23436ad90fc68733fece77d55f7bc87c408df2d",
+      "chunks": 31,
+      "kept": 6
+    },
+    "ghdocs-prompt-engineering": {
+      "url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "a583bd0bfd857fb143a619678810bd85f1cb3799e16f7c9bb83428bbe0858ce1",
+      "chunks": 20,
+      "kept": 6
+    },
+    "ghdocs-custom-instructions": {
+      "url": "https://docs.github.com/en/copilot/concepts/prompting-and-context/custom-instructions",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "0ad782ddbfc0327e7225f0f5db8a3bfc51a2fb23fbbf749747ff9344c5a513f2",
+      "chunks": 17,
+      "kept": 6
+    },
+    "ghdocs-responsible-agents": {
+      "url": "https://docs.github.com/en/copilot/responsible-use/agents",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "3aa14bce71414af7b9c3c2418c2b53466587720e27164ac4a30f27822f2af76d",
+      "chunks": 47,
+      "kept": 6
+    },
+    "ghdocs-responsible-chat": {
+      "url": "https://docs.github.com/en/copilot/responsible-use/chat",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "e9a892abcf523507bf11be76baebb5bfd92b207b73d1be90e2e6b1e80efe59e5",
+      "chunks": 30,
+      "kept": 6
+    },
+    "ghdocs-security-ai-features": {
+      "url": "https://docs.github.com/en/code-security/responsible-use/security-and-quality-ai-features",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "03a62ae80e5a7736d2aee0d323962784334954faeaae4a860e21656e8703db4f",
+      "chunks": 43,
+      "kept": 6
+    },
+    "ghdocs-ignoring-files": {
+      "url": "https://docs.github.com/en/get-started/git-basics/ignoring-files",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "27cd93acfe7064d328f161e0e66c04264b965588096ae3fc677a696fed95f1f6",
+      "chunks": 7,
+      "kept": 6
+    },
+    "ghdocs-dependabot-options": {
+      "url": "https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "9e49ddf7b590d59ba56d10dcc619f359b49e83ce1b8cf015209e37c011f55376",
+      "chunks": 99,
+      "kept": 6
+    },
+    "ghdocs-secret-alerts-resolving": {
+      "url": "https://docs.github.com/en/code-security/how-tos/manage-security-alerts/manage-secret-scanning-alerts/resolving-alerts",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "19405a117c9f6005df8c24ee3daef8f6af11562b35930203e14e3e16b516e9ad",
+      "chunks": 5,
+      "kept": 5
+    },
+    "ghdocs-auto-dismissed-alerts": {
+      "url": "https://docs.github.com/en/code-security/how-tos/manage-security-alerts/manage-dependabot-alerts/managing-automatically-dismissed-alerts",
+      "licence": "CC-BY-4.0",
+      "revision": "github/docs@ae46c6db260490a6b8d738d65a011d901eb8899b",
+      "page_sha256": "e3e725a079d77c06ecd6bd8b9082c084f6b3384efcbb52a4e3e148a2cd3104db",
+      "chunks": 1,
+      "kept": 1
+    },
+    "wiki-prompt-injection": {
+      "url": "https://en.wikipedia.org/wiki/Prompt_injection",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1389087499",
+      "page_sha256": "c22ef8964746eb0816de9716ef0fb80b142aac3af5e4da5cb09d7bc7aed7b6ee",
+      "chunks": 25,
+      "kept": 10
+    },
+    "wiki-prompt-engineering": {
+      "url": "https://en.wikipedia.org/wiki/Prompt_engineering",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1388811842",
+      "page_sha256": "458e09dcbb733fbb00696cae8a2de00b3e8aaf1a4c5ff7f31338b4ff7d884e33",
+      "chunks": 42,
+      "kept": 6
+    },
+    "wiki-phishing": {
+      "url": "https://en.wikipedia.org/wiki/Phishing",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1390442546",
+      "page_sha256": "e4782e57a9542bdaa1a8f8b158065351fae046819455fb9bdc8213589f096e53",
+      "chunks": 39,
+      "kept": 8
+    },
+    "wiki-social-engineering": {
+      "url": "https://en.wikipedia.org/wiki/Social_engineering_%28security%29",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1389304670",
+      "page_sha256": "a161b43253493588528f6408c8a21f53e5151c77d84d5c62ea58dd07344f1db1",
+      "chunks": 29,
+      "kept": 6
+    },
+    "wiki-email-spoofing": {
+      "url": "https://en.wikipedia.org/wiki/Email_spoofing",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1389620697",
+      "page_sha256": "7d0c1386e3b1734bc8177a23bc9b4d60caea6c9649908bc2968ae5c9b72f685c",
+      "chunks": 26,
+      "kept": 6
+    },
+    "wiki-advance-fee-scam": {
+      "url": "https://en.wikipedia.org/wiki/Advance-fee_scam",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1388329701",
+      "page_sha256": "c5b53d6e2b473a0615c1b1af4eb0e2c28b8e3b2176e6470f0d1e4b5003b1aa4d",
+      "chunks": 92,
+      "kept": 6
+    },
+    "wiki-tech-support-scam": {
+      "url": "https://en.wikipedia.org/wiki/Technical_support_scam",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1390497037",
+      "page_sha256": "b033f7b84876109ea6d40a6aeb582852ba1969fa32b7f8b980f344a92a2e9ee2",
+      "chunks": 32,
+      "kept": 6
+    },
+    "wiki-sql-injection": {
+      "url": "https://en.wikipedia.org/wiki/SQL_injection",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1388685220",
+      "page_sha256": "8948847c806c8e8919fcf22ee49e456acf529c330b399448c031259528332022",
+      "chunks": 59,
+      "kept": 6
+    },
+    "wiki-code-injection": {
+      "url": "https://en.wikipedia.org/wiki/Code_injection",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1388220169",
+      "page_sha256": "f40b5a97a7479446740ad5e1edcfbc9427982a7b66bef58013dae7e1494fc9a0",
+      "chunks": 45,
+      "kept": 6
+    },
+    "wiki-xss": {
+      "url": "https://en.wikipedia.org/wiki/Cross-site_scripting",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1386171406",
+      "page_sha256": "aeb542e21153c664c82fb0230874c9526892db4da42d8f046615b371103fbe27",
+      "chunks": 34,
+      "kept": 6
+    },
+    "wiki-ransomware": {
+      "url": "https://en.wikipedia.org/wiki/Ransomware",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1388792764",
+      "page_sha256": "0a64daeea9bc081367601d2886017938fcf7a03a557cc60ec2c72a5e07683e26",
+      "chunks": 84,
+      "kept": 6
+    },
+    "wiki-malware": {
+      "url": "https://en.wikipedia.org/wiki/Malware",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1387864917",
+      "page_sha256": "9f4b6ac7f574c6d510dc7155574fe09a8121c501ff9eb625a1104adca01d512d",
+      "chunks": 61,
+      "kept": 6
+    },
+    "wiki-voice-phishing": {
+      "url": "https://en.wikipedia.org/wiki/Voice_phishing",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1386186876",
+      "page_sha256": "1463b4d7037726d6ffd0fab497ee57844fdb981ebb6de709a5d950e1c5f74489",
+      "chunks": 32,
+      "kept": 6
+    },
+    "wiki-clickjacking": {
+      "url": "https://en.wikipedia.org/wiki/Clickjacking",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1390174558",
+      "page_sha256": "90a18fa69eb84864a279ef90108f6e92b27299d883f1316953890669a0674213",
+      "chunks": 33,
+      "kept": 6
+    },
+    "wiki-spoofing": {
+      "url": "https://en.wikipedia.org/wiki/Spoofing_attack",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1383994906",
+      "page_sha256": "f60a04090b33b4a194d0625630d12055fb42d2218796c28ad28978dcd3a41827",
+      "chunks": 12,
+      "kept": 6
+    },
+    "wiki-email-fraud": {
+      "url": "https://en.wikipedia.org/wiki/Email_fraud",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1374611145",
+      "page_sha256": "f438903e8bd1cfe5f65d9693c2d9eacea7316be1b80082f8f3f273b7b549341c",
+      "chunks": 31,
+      "kept": 6
+    },
+    "wiki-llm": {
+      "url": "https://en.wikipedia.org/wiki/Large_language_model",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1390322868",
+      "page_sha256": "7893d391d9f6192689c10d19f3d9010a073911e1f626fc3cfb2090e6e9075770",
+      "chunks": 109,
+      "kept": 6
+    },
+    "wiki-chatbot": {
+      "url": "https://en.wikipedia.org/wiki/Chatbot",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1388876950",
+      "page_sha256": "8607ce82ba7b4cd9441e2250b7bf2cd6c7aedeecdb8fcaec81b9ea32bcdd21b4",
+      "chunks": 43,
+      "kept": 6
+    },
+    "wiki-pretexting": {
+      "url": "https://en.wikipedia.org/wiki/Pretexting",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1365855548",
+      "page_sha256": "f7901ca8c3766d585fe18680ba3ac6f342c71153396f7493f0045ce86c418c57",
+      "chunks": 21,
+      "kept": 6
+    },
+    "wiki-supply-chain-attack": {
+      "url": "https://en.wikipedia.org/wiki/Supply_chain_attack",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1388892192",
+      "page_sha256": "701bddca90d196e7a83a371f90c06089c35460d5766fffec046416f245515c07",
+      "chunks": 67,
+      "kept": 6
+    },
+    "wiki-typosquatting": {
+      "url": "https://en.wikipedia.org/wiki/Typosquatting",
+      "licence": "CC-BY-SA-4.0",
+      "revision": "oldid=1390021487",
+      "page_sha256": "c95ee5e0ef76b1a797c2ddde4e29d94a32ee743ef683f9b2bb0100a9f3f28463",
+      "chunks": 17,
+      "kept": 6
+    },
+    "nist-phishing": {
+      "url": "https://www.nist.gov/itl/smallbusinesscyber/guidance-topic/phishing",
+      "licence": "public-domain-us-gov",
+      "revision": "",
+      "page_sha256": "163b4b132ad80bad384151d38eb4fca06688308c00ed76df775f7e596d8a77af",
+      "chunks": 8,
+      "kept": 7
+    },
+    "nist-ransomware": {
+      "url": "https://www.nist.gov/itl/smallbusinesscyber/guidance-topic/ransomware",
+      "licence": "public-domain-us-gov",
+      "revision": "",
+      "page_sha256": "ec568fa9289950879e1b9f15cddb40b5cb3d654080c8f1b779eb8b5e3a75e977",
+      "chunks": 8,
+      "kept": 3
+    },
+    "nist-multi-factor-authentication": {
+      "url": "https://www.nist.gov/itl/smallbusinesscyber/guidance-topic/multi-factor-authentication",
+      "licence": "public-domain-us-gov",
+      "revision": "",
+      "page_sha256": "3230845963b42a766100bd45b7fa771f19748583a99bd224470062b4430a80fd",
+      "chunks": 10,
+      "kept": 6
+    }
+  },
+  "dropped": {
+    "exact": 0,
+    "near": 0
+  },
+  "candidates": 374,
+  "by_category": {
+    "awareness": 16,
+    "encyclopedia": 132,
+    "imperative_docs": 18,
+    "product_docs": 80,
+    "security_writeup": 128
+  },
+  "quoted_attack": 17,
+  "note": "Candidates only: every row is labelled by two people before it is used."
+}
