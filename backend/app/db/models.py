@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -10,9 +10,35 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    TypeDecorator,
     UniqueConstraint,
 )
+from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """A timezone-aware ``DateTime`` that always reads back as UTC-aware (ASGP-88).
+
+    SQLite drops ``tzinfo``, so a ``DateTime(timezone=True)`` value stored as UTC comes back
+    naive; the API then serialises it without an offset and the dashboard reads it as local
+    time, shifting every timestamp by the host's UTC offset. This attaches UTC on load (and
+    normalises any aware value to UTC), so what the API serialises always carries an offset.
+    PostgreSQL already returns aware values, so its behaviour is unchanged.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is not None and value.tzinfo is not None:
+            return value.astimezone(UTC)
+        return value
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 class Base(DeclarativeBase):
@@ -24,7 +50,7 @@ class SessionRecord(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
     risk_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     status_reason: Mapped[str | None] = mapped_column(String(120), nullable=True)
     requires_intent_token: Mapped[bool] = mapped_column(nullable=False, default=False)
@@ -49,7 +75,7 @@ class IntentAnchorRecord(Base):
     forbidden_tools: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     allowed_paths: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     allowed_destinations: Mapped[list[str]] = mapped_column(JSON, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
     canonical_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     confirmed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
@@ -78,7 +104,7 @@ class AgentRecord(Base):
     key_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     last_sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
 
 
 class NonceRecord(Base):
@@ -91,7 +117,7 @@ class NonceRecord(Base):
     )
     nonce: Mapped[str] = mapped_column(String(120), nullable=False)
     action_id: Mapped[str] = mapped_column(String(36), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
 
 
 class PolicyRecord(Base):
@@ -103,7 +129,7 @@ class PolicyRecord(Base):
     document: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     # NULL = global policy (administrator). Otherwise the principal name of the owning user.
     owner: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class ActionRecord(Base):
@@ -115,7 +141,7 @@ class ActionRecord(Base):
     session_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     tool_name: Mapped[str] = mapped_column(String(120), nullable=False)
     safe_parameters: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
     intent_anchor_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     intent_anchor_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     actor: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -142,7 +168,7 @@ class DecisionRecord(Base):
     # whether the judge was consulted ("fast" / "slow"). NULL on decisions made before 0017.
     layer_timings_ms: Mapped[dict[str, float] | None] = mapped_column(JSON, nullable=True)
     path: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
     action_risk: Mapped[int | None] = mapped_column(Integer, nullable=True)
     decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
@@ -165,7 +191,7 @@ class AuditRecord(Base):
     risk_after: Mapped[int] = mapped_column(Integer, nullable=False)
     finding_codes: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     stage_timings_ms: Mapped[dict[str, float]] = mapped_column(JSON, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
     intent_anchor_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
     actor: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -216,7 +242,7 @@ class SecurityFindingRecord(Base):
     confidence: Mapped[float] = mapped_column(nullable=False)
     evidence: Mapped[str] = mapped_column(String(500), nullable=False)
     risk_delta: Mapped[int] = mapped_column(Integer, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
 
 
 class RiskChangeRecord(Base):
@@ -229,7 +255,7 @@ class RiskChangeRecord(Base):
     delta: Mapped[int] = mapped_column(Integer, nullable=False)
     new_score: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[str] = mapped_column(String(200), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
 
 
 class ApprovalRecord(Base):
@@ -244,9 +270,9 @@ class ApprovalRecord(Base):
     tool_name: Mapped[str] = mapped_column(String(120), nullable=False)
     action_digest: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     resolved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     reason_codes: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
 
@@ -259,8 +285,8 @@ class ApprovalBackupRecord(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     backup: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class IntentDraftRecord(Base):
@@ -275,11 +301,11 @@ class IntentDraftRecord(Base):
     # The human who must confirm the draft. NULL only for drafts created before ASGP-54, which no
     # caller matches (every key gets 404).
     owner: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
     session_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     resolved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class BrowserSessionRecord(Base):
