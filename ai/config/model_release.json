@@ -1,0 +1,19 @@
+{
+  "published": false,
+  "note": "release pending the team's licence decision: the model is trained partly on BIPIA-GPT (CC-BY-SA-4.0)",
+  "tag": "injection-classifier-v1",
+  "url": "https://github.com/HazemOraby/ASGP/releases/download/injection-classifier-v1/asgp-injection-classifier.zip",
+  "asset_sha256": "21b54ed61ceadeb432c9796abf1d2b1bb61783bdcc965b5c78acf77b188707f0",
+  "files": {
+    "model.onnx": "53268fc50d4b8cbcf941fb7c12f31b38e8404723ec27002618751e6c71855636",
+    "tokenizer.json": "4d19bd742fd96edf40e7610f0bd2defe7c3bbb8ef5946418b3e46d1bf0121134",
+    "calibration.json": "cedc8cf1872dcedfdc6bb29807362e61667602c67c8d21ea2627edd855460a1f"
+  },
+  "model": {
+    "base": "microsoft/deberta-v3-small",
+    "seed": 20261210,
+    "checkpoint_sha256": "f285a1cd2b230c68e592fd6491fc755c0de9032072488a6d4a06f68a9eb37df4",
+    "format": "ONNX fp32, opset 18",
+    "export_report": "ai/results/onnx_export.json"
+  }
+}

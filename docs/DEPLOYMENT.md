@@ -40,16 +40,22 @@ To choose a different Ollama model, set `ASGP_JUDGE_MODEL` before running `docke
 - **`mock`:** for tests only. Production mode refuses it.
 
 **Running `onnx`:**
-- Install the backend's `classifier` extra (`pip install -e "./backend[classifier]"`: onnxruntime, tokenizers, numpy).
+- Install the backend's `classifier` extra (`pip install -e "./backend[classifier]"`: onnxruntime, tokenizers, numpy). The Docker image already has it.
 - Point `ASGP_INJECTION_MODEL_DIR` at a folder holding `model.onnx`, `tokenizer.json` and `calibration.json`.
 - `calibration.json` gives the temperature, `t_review`, `t_block` and the SHA-256 of `model.onnx`.
 - A missing file, an invalid calibration or a hash mismatch stops the start-up.
+
+**Getting the model:**
+- `python scripts/fetch_model.py` installs it in `ai/models/injection-classifier/release/`. It checks the zip and every file against the SHA-256s in `ai/config/model_release.json`, and installs nothing on a mismatch.
+- The release is not published yet (`"published": false`): the team still has to decide whether BIPIA-GPT's CC-BY-SA licence covers the model. Until then, get the zip from the team and run `python scripts/fetch_model.py --zip asgp-injection-classifier.zip`.
+- **Compose:** both stacks mount that folder read-only at `/models/injection-classifier`. Set `ASGP_INJECTION_CLASSIFIER=onnx` to use it, or `ASGP_INJECTION_MODEL_HOST_DIR` to mount another folder.
 
 **What the classifier does to a decision:**
 - At or above `t_block`: adds 80 (BLOCK).
 - Between `t_review` and `t_block`: adds 45 (ESCALATE).
 - Failure, or slower than `ASGP_INJECTION_TIMEOUT_SECONDS` (default 2): adds 45, and a human decides.
 - Text beyond the scan limits: adds 45.
+- **Text under 16 words is not scored** (`min_words` in `calibration.json` can change it). The model was trained on no injection that short, so its scores there are guesses. Such text keeps the regex result it had before ASGP-6 (`ai/README.md`, "Step 6").
 - The LLM judge cannot relax a call whose scan failed or was truncated.
 - `/content/scan` and `/content/ingress` use the same detector. Ingress quarantines anything with a finding.
 
