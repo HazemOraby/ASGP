@@ -64,7 +64,8 @@ def test_report_and_charts_are_written_without_local_paths(mock_run: dict, tmp_p
     fast = (tmp_path / "latency_fast.svg").read_text(encoding="utf-8")
     slow = (tmp_path / "latency_slow.svg").read_text(encoding="utf-8")
     assert fast.startswith("<svg") and "prefers-color-scheme: dark" in fast
-    assert "Tier 2 (LLM judge)" in slow
+    assert ">Tier 2</text>" in slow  # the legend; a segment under half a pixel is not drawn
+    assert "Tier 2 (LLM judge)" in report  # the table under the chart names every layer
     saved = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
     assert saved["modes"].keys() == set(tiers.MODES)
     for name in ("REPORT.md", "results.json", "latency_fast.svg", "latency_slow.svg"):
