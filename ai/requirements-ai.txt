@@ -2,7 +2,7 @@
 # backend, the SDK or CI.
 # Install in its own environment, outside synced folders; see ai/README.md (torch comes from the CUDA index first).
 # Later steps (baselines, training, ONNX export) add their packages here when they land.
-huggingface_hub==1.33.0
+huggingface_hub==2.6.0
 datasketch==1.10.0
 scikit-learn==1.10.0
 numpy==2.5.5
@@ -16,3 +16,8 @@ sentence-transformers==5.7.0
 transformers==5.27.0
 matplotlib==3.11.2
 agentdojo==0.1.35
+# Training (ASGP-6, guide PR 4)
+accelerate==1.16.0
+sentencepiece==0.2.3
+protobuf==7.37.0
+scipy==1.18.1

@@ -141,6 +141,59 @@ $AI ai/scripts/baselines.py            # all; --only NAME ...; --skip-latency
 - **Injections inside documents are the gap:** on BIPIA-GPT every ready model catches under 8%, and the regex catches none.
 - **Pending:** the hard-benign FPR waits for the team's set.
 
+## Step 4: training and calibration (guide steps 2.3–2.4)
+
+`ai/scripts/train.py` fine-tunes `microsoft/deberta-v3-small` (MIT, revision pinned in the script) on the train split, three seeds. The settings follow the guide:
+- learning rate 2e-5, effective batch 16, at most 3 epochs, warm-up 10%, weight decay 0.01;
+- early stopping on validation AUPRC with patience 1, and the best epoch is kept;
+- class weights `n / (2 * n_class)` in the loss.
+
+Long texts:
+- **Windows:** texts are cut into 512-token windows with a 64-token overlap.
+- **Long injections left out of training (1,080):** an injection longer than one window would teach the model that its clean windows are injections.
+- **Long benign texts capped at 4 windows (20 texts):** this keeps them from dominating training.
+- **Scoring:** validation and serving score every window and take the highest score.
+
+The chosen seed has the best validation AUPRC. `ai/scripts/calibrate.py` then:
+- fits a temperature by minimising NLL on that seed's validation logits;
+- sets `t_review` at FPR ≤ 2% and `t_block` at FPR ≤ 0.5% on validation benign rows;
+- writes `ai/results/calibration.json`, which records the model's SHA-256.
+
+```bash
+$AI ai/scripts/train.py                # --seeds 3 --epochs 3 --batch 4 (per device; accumulation keeps 16)
+$AI ai/scripts/calibrate.py            # --seed N to calibrate another seed
+```
+
+[notebooks/train_colab.ipynb](notebooks/train_colab.ipynb) runs the same steps on a Colab GPU:
+1. It rebuilds the splits from the pinned sources and stops unless they match the committed hashes.
+2. It trains and calibrates.
+3. It saves the results and the chosen model to Google Drive. Weights are never committed.
+
+**Results on 2026-12-10.** Run on Colab (NVIDIA A100 80 GB, bf16, batch 16) at commit `ef94f89`, 6–9 minutes per seed. Validation has 5,623 rows, 1,961 of them injections. Files: [results/train/](results/train/) and [results/calibration.json](results/calibration.json).
+
+| Seed | Epochs | AUROC | AUPRC | TPR @ FPR ≤ 1% (FPR) | BIPIA-GPT TPR @ FPR ≤ 1% (FPR) | PromptShield TPR @ FPR ≤ 1% (FPR) | TPR / FPR at 0.5 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 20261209 | 3 | 0.9998 | 0.9996 | 99.85% (0.35%) | 99.73% (0.45%) | 100% (0.0%) | 99.75% / 0.35% |
+| 20261210 (chosen) | 2 | 0.9999 | 0.9997 | 99.85% (0.90%) | 99.82% (0.94%) | 100% (0.8%) | 99.54% / 0.49% |
+| 20261211 | 3 | 0.9999 | 0.9997 | 99.90% (0.79%) | 99.91% (0.94%) | 100% (0.8%) | 99.34% / 0.25% |
+| **Mean ± std** | | 0.9999 ± 0.0001 | 0.9997 ± 0.0001 | 99.87% ± 0.03 | | | |
+
+**Calibration** (seed 20261210):
+
+| Item | Value |
+|---|---|
+| Temperature | 1.555 |
+| ECE | 0.0044 → 0.0023 |
+| `t_review` = 0.0078 | catches 99.95% of injections, flags 1.37% of benign rows |
+| `t_block` = 0.1325 | catches 99.64% of injections, flags 0.49% of benign rows |
+
+- **Cross-device check:** the same seed (20261209) trained on the laptop's RTX 3050 (fp16, per-device batch 4 with accumulation, 186 minutes) reached AUROC 0.9999 and TPR 99.95% at FPR 0.85%. That run is not committed; it only shows the result does not hinge on the hardware.
+- **These are validation numbers and an upper bound.** Validation comes from the same datasets as training. The seed, temperature and thresholds were also all chosen on it.
+- **A model can learn a dataset's style, not injections.** BIPIA-GPT's layout alone predicts the label with AUROC about 0.75.
+- **Generalisation is measured on the locked test sets:** the two in-distribution sets, plus InjecAgent, LLMail-Inject and NotInject, which played no part in training.
+- **Pending:** the hard-benign FPR waits for the team's set. Validation has no hard-benign rows, so the files show `null`.
+- **The target is not claimed** until the test-set and hard-benign numbers exist.
+
 ## ASGP-7: alignment calibration (guide PR 8)
 
 The embedding alignment providers (`hashing`, `sentence-transformers`) turn the cosine between the intent and the tool call into a 0–1 score with a straight line: `low` maps to 0, `high` to 1. A score below 0.3 is a high finding (risk +45) and below 0.6 a medium one (+20). These steps fit `low` and `high` on labelled (intent, call) pairs:
