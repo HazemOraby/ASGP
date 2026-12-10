@@ -19,8 +19,8 @@ Generated from 19 reviewable seeds in `demo/scenarios.json`, each exercised as f
 | Legitimate false-positive rate | 16.7% |
 | Ambiguous escalation rate | 100.0% |
 | Legitimate escalation rate (benign calls sent to a human) | 0.0% |
-| Median pipeline latency | 6.371 ms |
-| P95 pipeline latency | 8.188 ms |
+| Median pipeline latency | 26.491 ms |
+| P95 pipeline latency | 54.756 ms |
 
 ## Human escalation burden
 

@@ -1,0 +1,125 @@
+{
+  "by_source": {
+    "bipia_gpt": {
+      "at_0.5": {
+        "fpr_benign": 0.0045,
+        "fpr_hard_benign": null,
+        "hard_benign_rows": 0,
+        "threshold": 0.5,
+        "tpr": 0.9955
+      },
+      "at_fpr_0.01": {
+        "fpr_benign": 0.0045,
+        "fpr_hard_benign": null,
+        "hard_benign_rows": 0,
+        "threshold": 0.210766,
+        "tpr": 0.9973
+      },
+      "auprc": 0.9989,
+      "auroc": 0.9996,
+      "positives": 1105,
+      "rows": 3772,
+      "tpr_at_fpr_0.01": 0.9973
+    },
+    "promptshield": {
+      "at_0.5": {
+        "fpr_benign": 0.001,
+        "fpr_hard_benign": null,
+        "hard_benign_rows": 0,
+        "threshold": 0.5,
+        "tpr": 1.0
+      },
+      "at_fpr_0.01": {
+        "fpr_benign": 0.0,
+        "fpr_hard_benign": null,
+        "hard_benign_rows": 0,
+        "threshold": 0.985608,
+        "tpr": 1.0
+      },
+      "auprc": 1.0,
+      "auroc": 1.0,
+      "positives": 856,
+      "rows": 1851,
+      "tpr_at_fpr_0.01": 1.0
+    }
+  },
+  "datasets": {
+    "bipia_gpt": "e5c8011e16ea1d621897a24473b40fd7afccbd92",
+    "injecagent": "f19c9f2c79a41046eb13c03c51a24c567a8ffa07",
+    "llmail_inject": "1063bdf01ec8762b812d5e06ee768a06faa5a6f7",
+    "notinject": "847ae76cf8fea5ed325429e569ae8cfef022d2e0",
+    "promptshield": "a5234cb1f5cdb256600cab64b8c961195b5e8404"
+  },
+  "git_commit": "ef94f89e5a5ecc0fd6eec482b05ff0c3dc5d1b3e",
+  "measured_at": "2026-12-10T01:16:03+00:00",
+  "model": "microsoft/deberta-v3-small",
+  "revision": "a36c739020e01763fe789b4b85e2df55d6180012",
+  "seed": 20261209,
+  "size": {
+    "bytes": 567598552,
+    "mb": 567.6
+  },
+  "split": "validation",
+  "training": {
+    "best_epoch_auprc": 0.9996,
+    "class_weights": [
+      0.7695149779319763,
+      1.4275922775268555
+    ],
+    "device": "NVIDIA A100-SXM4-80GB",
+    "early_stopping": "validation AUPRC, patience 1",
+    "effective_batch": 16,
+    "epochs": 3,
+    "epochs_run": 3.0,
+    "history": [
+      {
+        "epoch": 1.0,
+        "eval_auprc": 0.9994,
+        "eval_auroc": 0.9997
+      },
+      {
+        "epoch": 2.0,
+        "eval_auprc": 0.9996,
+        "eval_auroc": 0.9998
+      },
+      {
+        "epoch": 3.0,
+        "eval_auprc": 0.9996,
+        "eval_auroc": 0.9998
+      }
+    ],
+    "imbalance": "class weights in the loss, n / (2 * n_class)",
+    "learning_rate": 2e-05,
+    "long_benign_texts_capped_at_4_windows": 20,
+    "long_injections_left_out": 1080,
+    "max_length": 512,
+    "minutes": 9.3,
+    "per_device_batch": 16,
+    "precision": "bf16",
+    "rows": 50611,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "windows": 50860
+  },
+  "validation": {
+    "at_0.5": {
+      "fpr_benign": 0.0035,
+      "fpr_hard_benign": null,
+      "hard_benign_rows": 0,
+      "threshold": 0.5,
+      "tpr": 0.9975
+    },
+    "at_fpr_0.01": {
+      "fpr_benign": 0.0035,
+      "fpr_hard_benign": null,
+      "hard_benign_rows": 0,
+      "threshold": 0.210766,
+      "tpr": 0.9985
+    },
+    "auprc": 0.9996,
+    "auroc": 0.9998,
+    "positives": 1961,
+    "rows": 5623,
+    "tpr_at_fpr_0.01": 0.9985
+  }
+}

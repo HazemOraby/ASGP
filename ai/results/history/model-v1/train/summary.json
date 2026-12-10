@@ -1,0 +1,52 @@
+{
+  "base": "microsoft/deberta-v3-small",
+  "base_revision": "a36c739020e01763fe789b4b85e2df55d6180012",
+  "chosen_by": "best validation AUPRC",
+  "chosen_seed": 20261210,
+  "chosen_validation": {
+    "at_0.5": {
+      "fpr_benign": 0.0049,
+      "fpr_hard_benign": null,
+      "hard_benign_rows": 0,
+      "threshold": 0.5,
+      "tpr": 0.9954
+    },
+    "at_fpr_0.01": {
+      "fpr_benign": 0.009,
+      "fpr_hard_benign": null,
+      "hard_benign_rows": 0,
+      "threshold": 0.002673,
+      "tpr": 0.9985
+    },
+    "auprc": 0.9997,
+    "auroc": 0.9999,
+    "positives": 1961,
+    "rows": 5623,
+    "tpr_at_fpr_0.01": 0.9985
+  },
+  "seeds": [
+    20261209,
+    20261210,
+    20261211
+  ],
+  "validation": {
+    "auprc": {
+      "max": 0.9997,
+      "mean": 0.9997,
+      "min": 0.9996,
+      "std": 0.0001
+    },
+    "auroc": {
+      "max": 0.9999,
+      "mean": 0.9999,
+      "min": 0.9998,
+      "std": 0.0001
+    },
+    "tpr_at_fpr_0.01": {
+      "max": 0.999,
+      "mean": 0.9987,
+      "min": 0.9985,
+      "std": 0.0003
+    }
+  }
+}
