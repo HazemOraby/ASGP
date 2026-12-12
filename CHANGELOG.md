@@ -7,7 +7,7 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ## [Unreleased]
 
-## [0.1.0] - not yet released
+## [0.1.0] - 2026-12-12
 
 First packaged release.
 
