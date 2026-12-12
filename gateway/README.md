@@ -19,7 +19,7 @@ Use the gateway when you **don't own the agent code** but its tools are MCP serv
 
 ## Install
 
-From a [GitHub release](https://github.com/HazemOraby/ASGP/releases), without a checkout. The gateway needs the `asgp-sdk` wheel from the same release, which is not on PyPI. The repository is private, so `gh` must be signed in with an account that can read it:
+From a [GitHub release](https://github.com/HazemOraby/ASGP/releases), without a checkout. The gateway needs the `asgp-sdk` wheel from the same release, which is not on PyPI. With the GitHub CLI (or download the two `.whl` files from the release page):
 
 ```bash
 gh release download v0.1.0 -R HazemOraby/ASGP -p "*.whl" -D asgp-wheels
