@@ -187,9 +187,14 @@ Full design and rationale: [DESIGN.md](docs/context/DESIGN.md) · [Architecture]
 
 ### Python SDK
 
+Install the SDK from the [v0.1.0 release](https://github.com/HazemOraby/ASGP/releases/tag/v0.1.0), no checkout needed (or download the `.whl` files from that page):
+
 ```bash
-pip install -e "./sdk[langchain]"     # extras: langchain, openai, claude
+gh release download v0.1.0 -R HazemOraby/ASGP -p "*.whl"
+pip install "./asgp_sdk-0.1.0-py3-none-any.whl[langchain]"   # extras: langchain, openai, claude
 ```
+
+From a checkout: `pip install -e "./sdk[langchain]"`.
 
 ```python
 from asgp_sdk import ASGPClient, ToolGuard
@@ -206,6 +211,12 @@ agent = create_agent(model, tools=[read_email, send_email],
 `SESSION_ID` and `INTENT_TOKEN` come from the human's confirmation of the agent's intent draft. The [SDK guide](sdk/README.md) walks through the whole flow with a runnable quickstart, and has a guide for each framework, an [API reference](sdk/docs/api-reference.md) and [troubleshooting](sdk/docs/troubleshooting.md).
 
 ### MCP gateway
+
+Install it from the same release (it needs the SDK wheel next to it):
+
+```bash
+pip install ./asgp_sdk-0.1.0-py3-none-any.whl ./asgp_gateway-0.1.0-py3-none-any.whl
+```
 
 Put `asgp-gateway` in front of an MCP server, and point your MCP host at the gateway instead of the server:
 
