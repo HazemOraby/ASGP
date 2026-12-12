@@ -45,14 +45,16 @@ Settings (environment variables):
 
 ## Record the README GIF
 
-The owner-flow test also captures six numbered PNG frames when E2E_RECORD is set,
-before the intent token is revealed and after it is hidden by navigation. The README
-animation is made from these actual UI checkpoints. Never include raw credentials or
-an expanded intent token in a recording.
+With `E2E_RECORD` set, the owner-flow test runs slowed down in a 1280x800 window and takes
+screenshots one after another, marking seven checkpoints (sign-in, the draft under review,
+confirmed, the approval, approved, the command center, the verified session). Capture pauses while
+the intent token is on screen, and the key is typed into a masked field, so no credential is ever in
+a frame. `scripts/make_demo_gif.py` then merges identical frames, holds each checkpoint for two
+seconds and writes the GIF with one palette, at full size, so the text stays sharp.
 
 ```bash
-E2E_RECORD=1 pnpm exec playwright test   # slowed down, one video.webm per test in e2e-results/
-ffmpeg -i e2e-results/dashboard-the-owner-*/video.webm \
-  -vf "fps=8,scale=1100:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" \
-  ../docs/assets/asgp-demo.gif
+E2E_RECORD=1 pnpm exec playwright test --grep "owner confirms"
+cd .. && python scripts/make_demo_gif.py frontend/e2e-results/<the owner test's folder>/frames docs/assets/asgp-demo.gif
 ```
+
+Record against a fresh stack (`docker compose down -v` first) so the dashboard shows only the demo run.

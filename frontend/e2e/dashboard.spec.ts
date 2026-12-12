@@ -9,6 +9,8 @@
  */
 import { expect, test, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
@@ -62,7 +64,8 @@ async function signIn(page: Page, key: string) {
     await page.getByText('Account',{exact:true}).click()
     await page.getByRole('button',{name:'Change key'}).click()
   }
-  await page.getByLabel('API key').fill(key)
+  if (process.env.E2E_RECORD) await page.getByLabel('API key').pressSequentially(key, { delay: 35 })
+  else await page.getByLabel('API key').fill(key)
   await page.getByRole('button', { name: 'Sign in', exact:true }).click()
 }
 
@@ -73,8 +76,49 @@ async function api(path: string, key: string) {
 let demo: DemoAgent | undefined
 let sessionId = ''
 
+/**
+ * E2E_RECORD: screenshots of the owner flow taken one after another while it runs, for the README
+ * GIF (scripts/make_demo_gif.py). Capture pauses while the intent token is on screen, so no
+ * credential is ever in a frame. recordFrame marks a checkpoint the GIF holds a little longer.
+ */
+class Recorder {
+  frames = 0
+  private running = false
+  private loop: Promise<void> = Promise.resolve()
+  paused = false
+  readonly marks: { frame: number; name: string }[] = []
+  readonly dir = test.info().outputPath('frames')
+
+  start(page: Page) {
+    mkdirSync(this.dir, { recursive: true })
+    this.running = true
+    this.loop = (async () => {
+      while (this.running) {
+        if (!this.paused) {
+          const path = join(this.dir, `${String(this.frames).padStart(5, '0')}-${Date.now()}.png`)
+          try {
+            await page.screenshot({ path, animations: 'allow', caret: 'initial' })
+            this.frames += 1
+          } catch { /* the page is navigating: take the next one */ }
+        }
+        await new Promise(resolve => setTimeout(resolve, 40))
+      }
+    })()
+  }
+
+  async stop() {
+    this.running = false
+    await this.loop
+    writeFileSync(join(this.dir, 'marks.json'), JSON.stringify(this.marks, null, 2))
+  }
+}
+
+let recorder: Recorder | undefined
+
 async function recordFrame(page: Page, name: string) {
-  if (process.env.E2E_RECORD) await page.screenshot({ path: test.info().outputPath(name + '.png') })
+  if (!recorder) return
+  await page.waitForTimeout(400)  // let the step settle on screen before marking it
+  recorder.marks.push({ frame: recorder.frames, name })
 }
 
 test.describe.configure({ mode: 'serial' })
@@ -93,6 +137,10 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
   const [, draftId] = await demo.waitFor(/confirm draft ([0-9a-f-]{36})/)
 
   // Sign in and confirm the agent's draft in Intent Drafts.
+  if (process.env.E2E_RECORD) {
+    recorder = new Recorder()
+    recorder.start(page)
+  }
   await page.goto('/intent-drafts')
   await expect(page.getByRole('heading', { name: 'Sign in to ASGP' })).toBeVisible()
   await recordFrame(page, '01-sign-in')
@@ -110,7 +158,8 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
   expect(sessionId).toMatch(/^[0-9a-f-]{36}$/)
   await recordFrame(page, '03-confirmed')
 
-  // Hand the intent token to the agent, as the demo asks.
+  // Hand the intent token to the agent, as the demo asks. Never recorded.
+  if (recorder) recorder.paused = true
   await details.getByText('Show intent token').click()
   const token = await details.getByLabel('Intent token').inputValue()
   expect(token.length).toBeGreaterThan(40)
@@ -118,6 +167,8 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
 
   // Approve the escalated upload in Approvals.
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: /Approvals/ }).click()
+  await expect(details).toBeHidden()
+  if (recorder) recorder.paused = false
   const card = page.locator('.approval-card', { has: page.getByRole('heading', { name: 'upload' }) })
   await expect(card).toBeVisible({ timeout: 120_000 })
   await expect(card.locator('pre')).toContainText('review.internal')
@@ -155,6 +206,8 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
   await page.goto(`/sessions/${sessionId}`)
   await expect(page.locator('.audit-seal')).toContainText('Verified')
   await expect(page.locator('.session-detail .event .decision.block')).toHaveCount(blocks)
+  await recordFrame(page, '07-session-verified')
+  await recorder?.stop()
 })
 
 test("another user's key sees none of that session", async ({ page }) => {

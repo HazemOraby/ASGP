@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // Dashboard end-to-end tests (ASGP-69) against a running Compose stack. See e2e/README.md.
-// E2E_RECORD=1 records a slowed-down video of the run (the README GIF is made from it).
+// E2E_RECORD=1 slows the run down and captures the owner flow frame by frame at 1280x800
+// (the README GIF is made from those frames, see e2e/README.md).
 const record = Boolean(process.env.E2E_RECORD)
 
 export default defineConfig({
@@ -18,9 +19,11 @@ export default defineConfig({
     baseURL: process.env.E2E_DASHBOARD_URL ?? 'https://localhost:4173',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: record ? 'on' : 'off',
-    viewport: { width: 1440, height: 900 },
-    launchOptions: { slowMo: record ? 350 : 0 },
+    viewport: record ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
+    launchOptions: { slowMo: record ? 250 : 0 },
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
+  projects: [{
+    name: 'chromium',
+    use: { ...devices['Desktop Chrome'], viewport: record ? { width: 1280, height: 800 } : { width: 1440, height: 900 } },
+  }],
 })
