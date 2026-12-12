@@ -240,7 +240,7 @@ Setup, tested hosts, and HTTP mode with OAuth: [gateway/README.md](gateway/READM
 | Median pipeline latency | 3.4 ms |
 
 > [!NOTE]
-> These numbers describe this small controlled dataset only. 7 of the 19 seeds were written after the hardening they test, so they are not an independent test set. Full report, confusion matrix and ablation: [evaluation/latest/REPORT.md](evaluation/latest/REPORT.md). An evaluation on public benchmarks (InjecAgent, AgentDojo) is planned.
+> These numbers describe this small controlled dataset only. 7 of the 19 seeds were written after the hardening they test, so they are not an independent test set. Full report, confusion matrix and ablation: [evaluation/latest/REPORT.md](evaluation/latest/REPORT.md). Runs on public benchmarks with a real local agent (3B model): [InjecAgent](evaluation/injecagent/REPORT.md) and [AgentDojo's banking suite](evaluation/agentdojo/REPORT.md); what they do and don't show is in [LIMITATIONS.md](docs/LIMITATIONS.md).
 
 **Overhead** (`python -m demo.bench_overhead`, measured on one machine): the SDK adds a median of **8.4 ms** per decision round trip, and the MCP gateway adds a median of **15.3 ms** per tool call with result scanning on. Details: [evaluation/latest/OVERHEAD.md](evaluation/latest/OVERHEAD.md).
 
