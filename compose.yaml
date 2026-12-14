@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     environment:
       POSTGRES_DB: asgp
       POSTGRES_USER: asgp
@@ -138,7 +138,7 @@ services:
   # pulls ASGP_JUDGE_MODEL once into the volume, and starts the backend with the judge on.
   ollama:
     profiles: ["judge"]
-    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
     ports:
       - "11434:11434"
     healthcheck:
@@ -152,7 +152,7 @@ services:
 
   ollama-pull:
     profiles: ["judge"]
-    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
     restart: "no"
     depends_on:
       ollama:
