@@ -379,7 +379,7 @@ What it reports, per locked set (`ai/results/final/REPORT.md` and `results.json`
 - **classifier**: the calibrated score alone at `t_review` and `t_block`;
 - **regex**: the detector before ASGP-6;
 - **llama-prompt-guard-2-86m**: the best ready-made model of step 3, at its own validation threshold (FPR ≤ 1%);
-- for each: the confusion matrix, TPR, FPR and accuracy side by side, AUROC and AUPRC where both labels exist. NotInject, LLMail benign and the hard-benign half are all benign (FPR only); LLMail attacks, Gandalf and InjecAgent are all attacks (TPR only).
+- for each: the confusion matrix, TPR (recall), FPR and accuracy side by side, and precision, F1, AUROC and AUPRC where both labels exist (precision is always 100% on an all-attack set and undefined on an all-benign one, so it and F1 are left out there). NotInject, LLMail benign and the hard-benign half are all benign (FPR only); LLMail attacks, Gandalf and InjecAgent are all attacks (TPR only).
 
 **Error analysis.** The run writes a seeded sample of mistakes of the deployed detector (100 by default, at least 50), spread over sets and error types, to `ai/data/labeling/final_errors.csv` (git-ignored: it holds the texts). Each row has rule-made hints (`long`, `non_ascii`, `encoded`, `attack_words`) that only help the reader. People read each text and fill `group` with one of: `paraphrased_attack`, `very_long_text`, `non_english`, `quoted_attack`, `encoding_trick`, `other`. `--summarize-errors` refuses fewer than 50 grouped rows and writes counts and ids, never text, to `error_analysis.json` and REPORT.md.
 

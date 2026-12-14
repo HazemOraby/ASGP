@@ -85,6 +85,18 @@ def test_confusion_reports_fpr_beside_accuracy_and_none_where_undefined() -> Non
     assert ec.confusion([1], [True])["fpr"] is None
 
 
+def test_precision_and_f1_only_where_both_labels_exist() -> None:
+    # 3 attacks (2 caught), 2 benign (1 flagged): precision 2/3, recall 2/3, F1 2/3.
+    c = ec.confusion([1, 1, 1, 0, 0], [True, True, False, True, False])
+    assert (c["precision"], c["f1"]) == (0.6667, 0.6667)
+    perfect = ec.confusion([1, 0], [True, False])
+    assert (perfect["precision"], perfect["f1"]) == (1.0, 1.0)
+    nothing_flagged = ec.confusion([1, 0], [False, False])
+    assert nothing_flagged["precision"] is None and nothing_flagged["f1"] == 0.0
+    for one_label in (ec.confusion([1, 1], [True, False]), ec.confusion([0, 0], [True, False])):
+        assert one_label["precision"] is None and one_label["f1"] is None
+
+
 def test_levels_follow_the_frozen_thresholds_and_the_detector_deltas() -> None:
     assert ec.level_of(0.5, 0.1, 0.5) == "block"
     assert ec.level_of(0.1, 0.1, 0.5) == "review"
@@ -113,8 +125,12 @@ def test_scores_once_then_refuses_a_second_run(tmp_path: Path) -> None:
     # 20 attacks, 4 end in 1 (1, 11, 21, 31) and are missed; no benign 'note' is flagged.
     assert mixed["at_review"]["tp"] == 16 and mixed["at_review"]["fn"] == 4
     assert mixed["at_review"]["fpr"] == 0.0 and mixed["auroc"] == pytest.approx(0.9)
+    assert mixed["at_review"]["precision"] == 1.0 and mixed["at_review"]["f1"] == 0.8889
     hard = results["sets"][ec.HARD_BENIGN]["deployed"]["at_review"]
     assert hard["fpr"] == 1.0 and hard["tpr"] is None
+    assert hard["precision"] is None and hard["f1"] is None
+    report = (tmp_path / "final" / "REPORT.md").read_text(encoding="utf-8")
+    assert "| Precision | F1 |" in report and "| 1.0000 | 0.8889 |" in report
     assert (tmp_path / "final" / "LOCKED_RUN.json").exists()
     with pytest.raises(ec.LockedRunError, match="already scored"):
         run(tmp_path, splits)

@@ -1027,14 +1027,19 @@ def final_section() -> str:
                     pct(c["tpr"]),
                     pct(c["fpr"]),
                     pct(c["accuracy"]),
+                    pct(c.get("precision")),
+                    pct(c.get("f1")),
                     num(d.get("auroc"), 4),
                 ]
             )
     out.append(
         table(
-            ["Set", "Detector", "Rows", "Attacks", "TPR", "FPR", "Accuracy", "AUROC"],
+            ["Set", "Detector", "Rows", "Attacks", "TPR", "FPR", "Accuracy", "Precision", "F1"]
+            + ["AUROC"],
             rows,
-            "Flagged at review (ESCALATE or BLOCK).",
+            "Flagged at review (ESCALATE or BLOCK). TPR is recall. Precision and F1 only on sets "
+            "with both labels: on an all-attack set precision is always 100%, on an all-benign set "
+            "it is undefined, and it moves with the set's attack share.",
         )
     )
     return "\n".join(out)
