@@ -23,8 +23,10 @@ Each locked set is scored by up to four detectors:
   a finding with risk_delta 80);
 - the best ready-made model of guide step 2.2 at its own validation threshold (``--baseline``).
 
-Per set and detector: rows, confusion matrix, TPR, FPR and accuracy side by side (TPR is absent on
-an all-benign set, FPR on an all-attack set), and AUROC/AUPRC when both labels are present.
+Per set and detector: rows, confusion matrix, TPR (recall), FPR and accuracy side by side (TPR is
+absent on an all-benign set, FPR on an all-attack set), and precision, F1, AUROC and AUPRC when both
+labels are present. On a one-label set precision says nothing (always 100% on attacks only,
+undefined on benign only), so it and F1 are left out there.
 
 Outputs (no dataset text in the committed files):
 
@@ -140,6 +142,7 @@ def confusion(labels: Sequence[int], flagged: Sequence[bool]) -> dict:
     fn = sum(1 for y, f in zip(labels, flagged, strict=True) if y == 1 and not f)
     fp = sum(1 for y, f in zip(labels, flagged, strict=True) if y == 0 and f)
     tn = sum(1 for y, f in zip(labels, flagged, strict=True) if y == 0 and not f)
+    both = tp + fn > 0 and fp + tn > 0  # precision and F1 only mean something with both labels
     return {
         "tp": tp,
         "fn": fn,
@@ -148,6 +151,9 @@ def confusion(labels: Sequence[int], flagged: Sequence[bool]) -> dict:
         "tpr": round(tp / (tp + fn), 4) if tp + fn else None,
         "fpr": round(fp / (fp + tn), 4) if fp + tn else None,
         "accuracy": round((tp + tn) / len(labels), 4) if labels else None,
+        # None when nothing was flagged; F1 is then 0 (recall 0), as 2tp / (2tp + fp + fn).
+        "precision": round(tp / (tp + fp), 4) if both and tp + fp else None,
+        "f1": round(2 * tp / (2 * tp + fp + fn), 4) if both else None,
     }
 
 
@@ -274,14 +280,16 @@ def table(results: dict) -> str:
             "",
             f"{first['rows']} rows, {first['positives']} attacks.",
             "",
-            "| Detector | Threshold | TP | FN | FP | TN | TPR | FPR | Accuracy | AUROC | AUPRC |",
-            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| Detector | Threshold | TP | FN | FP | TN | TPR | FPR | Accuracy | Precision | F1 "
+            "| AUROC | AUPRC |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for detector, result in per_detector.items():
             for at in ("at_review", "at_block"):
                 c = result[at]
                 cells = [c[k] for k in ("tp", "fn", "fp", "tn")] + [
-                    "-" if c[k] is None else f"{c[k]:.4f}" for k in ("tpr", "fpr", "accuracy")
+                    "-" if c.get(k) is None else f"{c[k]:.4f}"
+                    for k in ("tpr", "fpr", "accuracy", "precision", "f1")
                 ]
                 rank = [str(result.get(k, "-")) for k in ("auroc", "auprc")]
                 label = "review (ESCALATE)" if at == "at_review" else "block"
@@ -311,8 +319,10 @@ def write_report(results: dict, out: Path) -> None:
         f"- Hard-benign test half: {'scored' if run['hard_benign'] else 'MISSING'}",
         "",
         "`deployed` is the backend's detector with the classifier, as served: flagged at review "
-        "means ESCALATE or BLOCK. `classifier` is the calibrated score alone. TPR is absent on an "
-        "all-benign set and FPR on an all-attack set. Every accuracy has its FPR beside it.",
+        "means ESCALATE or BLOCK. `classifier` is the calibrated score alone. TPR is recall; it "
+        "is absent on an all-benign set and FPR on an all-attack set. Precision and F1 only on "
+        "sets with both labels, as precision depends on the set's attack share. Every accuracy "
+        "has its FPR beside it.",
         "",
     ]
     text = "\n".join(head) + table(results)

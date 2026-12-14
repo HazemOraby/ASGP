@@ -50,3 +50,26 @@ def test_bars_label_every_value_and_a_missing_one() -> None:
     assert "s1" in svg and "s2" in svg  # a legend for two series
     single = report.bars("t", ["a"], ["only"], [[0.5]])
     assert ">only<" not in single  # no legend for one series
+
+
+def test_locked_sets_show_precision_and_f1_only_where_both_labels_exist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    def entry(rows: int, positives: int, **at: float | None) -> dict:
+        return {"rows": rows, "positives": positives, "at_review": at, "auroc": None}
+
+    final = tmp_path / "final"
+    final.mkdir()
+    sets = {
+        "mixed": {"deployed": entry(10, 5, tpr=0.8, fpr=0.2, accuracy=0.8, precision=0.8, f1=0.8)},
+        "benign": {"deployed": entry(4, 0, tpr=None, fpr=0.25, accuracy=0.75)},
+    }
+    (final / "results.json").write_text(json.dumps({"sets": sets}), encoding="utf-8")
+    monkeypatch.setattr(report, "AI", tmp_path)
+    section = report.final_section()
+    assert "<th>Precision</th>" in section and "<th>F1</th>" in section
+    mixed, benign = section.split("<td>mixed</td>")[1], section.split("<td>benign</td>")[1]
+    assert mixed.split("</tr>")[0].count("80.0%") == 4  # TPR, accuracy, precision, F1
+    assert benign.split("</tr>")[0].count("–") == 4  # TPR, precision, F1, AUROC
