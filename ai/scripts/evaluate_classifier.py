@@ -1,7 +1,13 @@
 """Score the final classifier on the locked test sets, once (ASGP-6/7, guide steps 4.3 and 4.5).
 
     python ai/scripts/evaluate_classifier.py --model-dir ai/models/injection-classifier/release
+    python ai/scripts/evaluate_classifier.py --checkpoint DIR  # the PyTorch checkpoint, on a GPU
     python ai/scripts/evaluate_classifier.py --summarize-errors
+
+``--checkpoint`` scores with the trained checkpoint (``model.safetensors``) on a GPU, through the
+backend's own scoring path (``torch_classifier.py``), with the committed calibration. It is the
+same model as the shipped ONNX file, which matched it on every validation row
+(``ai/results/onnx_export.json``); the run records which one scored the locked sets.
 
 The locked sets are scored ONCE, at the end, with the final model and the thresholds frozen on
 validation (``calibration.json``). Nothing may be tuned after this run. The script enforces that:
@@ -304,6 +310,46 @@ def table(results: dict) -> str:
     return "\n".join(lines)
 
 
+def scored_with(run: dict) -> str:
+    """Which artefact scored the locked sets, and how it compares with the shipped one."""
+    used = run.get("scored_with") or {"artifact": "onnx", "device": "CPU"}
+    if used["artifact"] == "onnx":
+        return f"the shipped ONNX file, onnxruntime on {used['device']}"
+    check = used.get("onnx_check") or {}
+    line = (
+        f"the PyTorch checkpoint (sha256 `{used['checkpoint_sha256'][:16]}`) on {used['device']}, "
+        "through the backend's scoring path"
+    )
+    if check:
+        line += (
+            f". On the {check['validation_rows']:,} validation rows the shipped ONNX file gave "
+            f"TPR/FPR {check['onnx']} against the checkpoint's {check['pytorch']} "
+            "(t_review; t_block)"
+        )
+    return line
+
+
+def onnx_check(export_file: Path) -> dict:
+    """The ONNX-against-PyTorch check of the export, as recorded in onnx_export.json."""
+    if not export_file.is_file():
+        return {}
+    export = json.loads(export_file.read_text(encoding="utf-8"))
+    fp32 = export["variants"]["fp32"]["validation"]
+    torch_ = export["pytorch_validation"]
+
+    def pair(v: dict) -> str:
+        return "; ".join(
+            f"{v[k]['tpr']:.4f}/{v[k]['fpr']:.4f}" for k in ("at_t_review", "at_t_block")
+        )
+
+    return {
+        "model_sha256": export["model_sha256"],
+        "validation_rows": export["validation_rows"],
+        "onnx": pair(fp32),
+        "pytorch": pair(torch_),
+    }
+
+
 def write_report(results: dict, out: Path) -> None:
     run = results["run"]
     head = [
@@ -313,6 +359,7 @@ def write_report(results: dict, out: Path) -> None:
         "Thresholds frozen on validation; nothing was tuned on these sets.",
         "",
         f"- Model: {run['model']} (onnx sha256 `{run['onnx_sha256'][:16]}`)",
+        f"- Scored with: {scored_with(run)}",
         f"- Thresholds: t_review {run['t_review']}, t_block {run['t_block']}, "
         f"min_words {run['min_words']}",
         f"- Scored at {run['scored_at']}, git commit `{run['git_commit'][:12]}`",
@@ -396,14 +443,37 @@ def evaluate(
     return results
 
 
-def production_detectors(model_dir: Path, baseline: str | None) -> tuple[dict, dict]:
+def production_detectors(
+    model_dir: Path | None, baseline: str | None, checkpoint: Path | None = None
+) -> tuple[dict, dict]:
     """The detectors and the run facts for a real run (needs the backend and onnxruntime)."""
     sys.path.insert(0, str(ROOT / "backend"))
     from app.services.classifier import OnnxInjectionClassifier
     from app.services.injection import InjectionDetector
 
-    classifier = OnnxInjectionClassifier(model_dir)
-    calibration = json.loads((model_dir / "calibration.json").read_text(encoding="utf-8"))
+    if checkpoint is not None:
+        from torch_classifier import CALIBRATION, TorchInjectionClassifier, shipped_onnx_sha256
+
+        classifier = TorchInjectionClassifier(checkpoint)
+        calibration = {
+            **classifier.calibration,
+            "onnx_sha256": shipped_onnx_sha256(classifier.checkpoint_sha256),
+        }
+        calibration_file = CALIBRATION
+        used = {
+            "artifact": "pytorch checkpoint",
+            "checkpoint_sha256": classifier.checkpoint_sha256,
+            "device": classifier.device_name,
+            "onnx_check": onnx_check(RESULTS / "onnx_export.json"),
+        }
+        if used["onnx_check"].get("model_sha256") not in (None, classifier.checkpoint_sha256):
+            used["onnx_check"] = {}  # the export report is for another model
+    else:
+        assert model_dir is not None
+        classifier = OnnxInjectionClassifier(model_dir)
+        calibration_file = model_dir / "calibration.json"
+        calibration = json.loads(calibration_file.read_text(encoding="utf-8"))
+        used = {"artifact": "onnx", "device": "CPU"}
     t_review, t_block = classifier.thresholds.t_review, classifier.thresholds.t_block
     regex = InjectionDetector()
     deployed = InjectionDetector(classifier=classifier)
@@ -440,7 +510,8 @@ def production_detectors(model_dir: Path, baseline: str | None) -> tuple[dict, d
     run = {
         "model": calibration.get("model"),
         "onnx_sha256": calibration["onnx_sha256"],
-        "calibration_sha256": sha256(model_dir / "calibration.json"),
+        "calibration_sha256": sha256(calibration_file),
+        "scored_with": used,
         "t_review": t_review,
         "t_block": t_block,
         "min_words": classifier.min_words,
@@ -485,6 +556,9 @@ def metrics_commit() -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model-dir", type=Path, help="model.onnx, tokenizer.json, calibration")
+    parser.add_argument(
+        "--checkpoint", type=Path, help="model.safetensors and tokenizer.json, scored on a GPU"
+    )
     parser.add_argument("--baseline", default=BASELINE, help="a model from models.yaml, or none")
     parser.add_argument("--errors", type=int, default=100, help="mistakes in the worksheet")
     parser.add_argument("--without-hard-benign", action="store_true")
@@ -500,8 +574,8 @@ def main() -> int:
         (FINAL / "REPORT.md").write_text(report, encoding="utf-8")
         print(json.dumps(summary["groups"], indent=2))
         return 0
-    if args.model_dir is None:
-        parser.error("--model-dir is required")
+    if (args.model_dir is None) == (args.checkpoint is None):
+        parser.error("give one of --model-dir (ONNX) or --checkpoint (PyTorch)")
     if args.errors < MIN_ERRORS:
         parser.error(f"--errors must be at least {MIN_ERRORS} (guide step 4.5)")
     try:
@@ -511,7 +585,7 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 2
     baseline = None if args.baseline.lower() == "none" else args.baseline
-    detectors, run = production_detectors(args.model_dir, baseline)
+    detectors, run = production_detectors(args.model_dir, baseline, args.checkpoint)
     run.update(
         {
             "hard_benign": HARD_BENIGN in sets,
