@@ -5,9 +5,9 @@
 
 It reads, and never computes a new metric from raw data:
 
-- ai/results/baselines/*.json, ai/results/history/model-v1/ (the first classifier) and
+- ai/results/baselines/*.json, ai/results/history/model-v*/ (the earlier classifiers) and
   ai/results/train, calibration.json, onnx_export.json (the current one);
-- ai/results/short_text.json, ai/results/alignment_calibration.json, ai/results/judge/summary.json;
+- ai/results/short_text.json (and the first check in history/model-v2/), ai/results/alignment_calibration.json, ai/results/judge/summary.json;
 - evaluation/tiers/results.json, evaluation/injecagent/**/results.json,
   evaluation/agentdojo/results.json, ai/results/final/results.json.
 
@@ -43,6 +43,16 @@ BROWSERS = (
     "chromium",
     "chromium-browser",
 )
+
+
+def models() -> tuple[tuple[str, Path], ...]:
+    """Every classifier trained, oldest first: (label, results folder). v3 was rejected."""
+    return (
+        ("v1", AI / "history" / "model-v1"),
+        ("v2", AI / "history" / "model-v2"),
+        ("v3 (not shipped)", AI / "history" / "model-v3"),
+        ("v4", AI),
+    )
 
 
 def load(path: Path) -> Any | None:
@@ -191,7 +201,7 @@ def glance_section() -> str:
             ]
         )
     pg2 = load(AI / "baselines" / "llama-prompt-guard-2-86m.json")
-    for label, folder in (("v1", AI / "history" / "model-v1"), ("v2", AI)):
+    for label, folder in models():
         s = load(folder / "train" / "summary.json")
         if s:
             v = s["chosen_validation"]
@@ -594,10 +604,7 @@ def classifier_section() -> str:
             name.replace("llama-prompt-guard-2-", "PG2-").replace("-deberta-v3-base-v2", "")
         )
         tpr.append(v["tpr_at_fpr_0.01"])
-    for label, folder in (
-        ("ASGP model v1", AI / "history" / "model-v1"),
-        ("ASGP model v2", AI),
-    ):
+    for label, folder in ((f"ASGP model {label}", folder) for label, folder in models()):
         summary = load(folder / "train" / "summary.json")
         export = load(folder / "onnx_export.json")
         if not summary:
@@ -639,13 +646,14 @@ def classifier_section() -> str:
             rows,
             "Validation numbers are an upper bound: same datasets as training, and every threshold "
             "was chosen on them. The baselines and model v1 were scored on the 5,623-row "
-            "validation split; model v2 on the 5,973-row split that adds the short examples, so "
-            "v1 and v2 are not on identical rows. The locked test sets (section 9) decide.",
+            "validation split, model v2 on 5,973 rows (adds the short examples), model v3 on "
+            "5,992 (adds the hard-benign half) and model v4 on 6,141 (adds the short replies), so "
+            "the models are not on identical rows. The locked test sets (section 9) decide.",
         )
     )
     out.append(bars("TPR at FPR ≤ 1% on validation", names, ["TPR @ FPR ≤ 1%"], [tpr]))
     cal_rows = []
-    for label, folder in (("v1", AI / "history" / "model-v1"), ("v2", AI)):
+    for label, folder in models():
         c = load(folder / "calibration.json")
         if c:
             cal_rows.append(
@@ -679,12 +687,28 @@ def classifier_section() -> str:
 
 def short_text_section() -> str:
     out = ["<h2>3. Short text (15 words or fewer), validation</h2>"]
-    data = load(AI / "short_text.json")
-    if not data:
+    checks = [
+        (
+            "First check: v1 against v2, on the 5,973-row validation split",
+            load(AI / "history" / "model-v2" / "short_text.json"),
+        ),
+        ("Latest check, on the current validation split", load(AI / "short_text.json")),
+    ]
+    if not any(data for _, data in checks):
         return "\n".join(out + [pending("ai/scripts/short_text.py with the old and new model")])
+    for title, data in checks:
+        if data:
+            out.append(f"<h3>{esc(title)}</h3>")
+            out.append(short_text_check(data))
+    return "\n".join(out)
+
+
+def short_text_check(data: dict) -> str:
+    out = []
     rows, groups, review, block = [], [], [], []
     for name, m in data["models"].items():
         o = m["overall"]
+        replies = m.get("by_source", {}).get("short_replies")
         rows.append(
             [
                 name,
@@ -692,6 +716,9 @@ def short_text_section() -> str:
                 f"{pct(o['at_review']['tpr'])} / {pct(o['at_review']['fpr'])}",
                 f"{pct(o['at_block']['tpr'])} / {pct(o['at_block']['fpr'])}",
                 num(m.get("auroc"), 4),
+                f"{pct(replies['at_review']['fpr'])} / {pct(replies['at_block']['fpr'])}"
+                if replies
+                else "–",
             ]
         )
         groups.append(name)
@@ -705,9 +732,11 @@ def short_text_section() -> str:
                 "TPR / FPR at t_review",
                 "TPR / FPR at t_block",
                 "AUROC",
+                "Short replies flagged at t_review / t_block",
             ],
             rows,
-            "Scored without the min_words guard, to see what each model would do on short text.",
+            "Scored without the min_words guard, to see what each model would do on short text. "
+            "Each model at its own thresholds.",
         )
     )
     out.append(bars("Short validation rows at t_review", groups, ["TPR", "FPR"], [review, block]))

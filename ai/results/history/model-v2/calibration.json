@@ -1,0 +1,33 @@
+{
+  "base_revision": "a36c739020e01763fe789b4b85e2df55d6180012",
+  "ece": {
+    "after": 0.0033,
+    "before": 0.004
+  },
+  "git_commit": "7aaff09868e89a66ee6733f26582c5140ab939d7",
+  "measured_at": "2026-12-10T12:23:57+00:00",
+  "min_words": 1,
+  "model": "microsoft/deberta-v3-small fine-tuned, seed 20261209",
+  "model_sha256": "bc6cb88ba7c4ffba78785372fb15efa72f9a169c2be244733eea88e60b311f2c",
+  "seed": 20261209,
+  "t_block": 0.009382,
+  "t_review": 0.003728,
+  "targets": {
+    "t_block": "FPR <= 0.005",
+    "t_review": "FPR <= 0.02"
+  },
+  "temperature": 1.918096,
+  "validation_fpr_at": {
+    "t_block": 0.0044,
+    "t_review": 0.0108
+  },
+  "validation_hard_benign_fpr_at": {
+    "t_block": null,
+    "t_review": null
+  },
+  "validation_rows": 5973,
+  "validation_tpr_at": {
+    "t_block": 0.9966,
+    "t_review": 0.9981
+  }
+}

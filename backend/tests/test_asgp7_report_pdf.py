@@ -171,3 +171,11 @@ def test_judge_without_labels_claims_no_accuracy(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(report, "AI", tmp_path)
     html = report.judge_section()
     assert "is not claimed" in html and "Against the people's labels" not in html
+
+
+def test_every_trained_classifier_is_shown_with_the_rejected_one_marked() -> None:
+    page = report.build()
+    for label in ("v1", "v2", "v3 (not shipped)", "v4"):
+        assert f"ASGP model {label} (seed" in page
+    assert "First check: v1 against v2" in page and "Latest check" in page
+    assert "Short replies flagged at t_review / t_block" in page

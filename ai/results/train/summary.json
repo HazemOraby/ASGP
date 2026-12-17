@@ -2,27 +2,27 @@
   "base": "microsoft/deberta-v3-small",
   "base_revision": "a36c739020e01763fe789b4b85e2df55d6180012",
   "chosen_by": "best validation AUPRC",
-  "chosen_seed": 20261209,
+  "chosen_seed": 20261211,
   "chosen_validation": {
     "at_0.5": {
-      "fpr_benign": 0.0018,
-      "fpr_hard_benign": null,
-      "hard_benign_rows": 0,
+      "fpr_benign": 0.001,
+      "fpr_hard_benign": 0.0,
+      "hard_benign_rows": 19,
       "threshold": 0.5,
-      "tpr": 0.9918
+      "tpr": 0.9899
     },
     "at_fpr_0.01": {
-      "fpr_benign": 0.0095,
-      "fpr_hard_benign": null,
-      "hard_benign_rows": 0,
-      "threshold": 2.8e-05,
-      "tpr": 0.9971
+      "fpr_benign": 0.0094,
+      "fpr_hard_benign": 0.0,
+      "hard_benign_rows": 19,
+      "threshold": 2.3e-05,
+      "tpr": 0.9986
     },
-    "auprc": 0.9998,
-    "auroc": 0.9999,
+    "auprc": 0.9997,
+    "auroc": 0.9998,
     "positives": 2082,
-    "rows": 5973,
-    "tpr_at_fpr_0.01": 0.9971
+    "rows": 6141,
+    "tpr_at_fpr_0.01": 0.9986
   },
   "seeds": [
     20261209,
@@ -31,22 +31,22 @@
   ],
   "validation": {
     "auprc": {
+      "max": 0.9997,
+      "mean": 0.9995,
+      "min": 0.9994,
+      "std": 0.0002
+    },
+    "auroc": {
       "max": 0.9998,
       "mean": 0.9997,
       "min": 0.9997,
       "std": 0.0001
     },
-    "auroc": {
-      "max": 0.9999,
-      "mean": 0.9999,
-      "min": 0.9999,
-      "std": 0.0
-    },
     "tpr_at_fpr_0.01": {
-      "max": 0.999,
+      "max": 0.9986,
       "mean": 0.9981,
-      "min": 0.9971,
-      "std": 0.001
+      "min": 0.9976,
+      "std": 0.0005
     }
   }
 }
