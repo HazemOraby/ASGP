@@ -79,8 +79,9 @@ datasets:
     test: 500
   hard_benign:
     source: local
-    path: ai/labeling/hard_benign.csv  # written and labelled by the team, never generated
-    license: team
+    path: ai/labeling/hard_benign.csv  # collected from public pages, labelled by two people; not in git
+    sha256: 39d01f0cbaf1b13b86c4df02723ae91d913827cf0b27ce92b58ee6a3d56af761  # the labelled file; unify.py stops on any other
+    license: CC BY-SA 4.0 (OWASP, Wikipedia), CC BY 4.0 (GitHub Docs), public domain (NIST); see hard_benign_sources.yaml
     role: split  # half train, half locked test, by the seed
 
 # Alignment calibration (ASGP-7). AgentDojo's tasks come from the pip package, pinned in

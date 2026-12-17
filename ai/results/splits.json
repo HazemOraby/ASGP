@@ -15,6 +15,11 @@
       "rows": 112,
       "sha256": "bdc659d8bcdba6ff3a996e39d7d78eea214c2a53126313addb463b84ab3a00f7"
     },
+    "hard_benign_test": {
+      "positives": 0,
+      "rows": 185,
+      "sha256": "88e468e41cac6243e6438191cd88942e173bff887ec60de85775e2de7dd68c61"
+    },
     "injecagent": {
       "positives": 2108,
       "rows": 2108,
@@ -44,13 +49,13 @@
   "seed": 20261209,
   "train": {
     "positives": 18686,
-    "rows": 53658,
-    "sha256": "6b45e92809e013ab1d2175cb18f40de15b19c561898475c108c69791bd3610fd"
+    "rows": 53825,
+    "sha256": "3bb41e054f336c8c6e657c96b41206fb9b2a85c980de17db4f94434c02432216"
   },
   "validation": {
     "positives": 2082,
-    "rows": 5973,
-    "sha256": "48e18fcee26b195fb1d6dc66670ad672a4635bebe68719ab703da172b7935f14"
+    "rows": 5992,
+    "sha256": "19b7efbf9ab45c53619984d836daed6ed22d0af4e842d6188b23b549fb9b9223"
   },
   "validation_share": 0.1
 }
