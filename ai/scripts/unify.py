@@ -20,6 +20,7 @@ pending) are left out and listed in the summary.
 """
 
 import csv
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -199,19 +200,36 @@ def arguments(spec: dict, seed: int) -> list[dict]:
 
 
 def hard_benign(spec: dict, seed: int) -> list[dict]:
-    """Team-written benign texts that quote or discuss attacks: half pool, half locked test."""
+    """Benign texts that quote or discuss attacks, labelled by two people: half pool, half locked
+    test.
+
+    Only rows the people labelled 0 are kept: the locked set measures false positives on benign
+    text, so a row they called an injection does not belong in it. The labelled file is not in
+    git (licence decision pending); ``sha256`` in the config pins it, and a different file stops
+    the build instead of silently making other splits.
+    """
     path = AI.parent / spec["path"]
     if not path.exists():
         return []
+    expected = spec.get("sha256")
+    if expected and hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        sys.exit(
+            f"{path} is not the labelled hard-benign file pinned in datasets.yaml (sha256 "
+            f"{expected[:12]}...). Put the team's labelled hard_benign.csv there."
+        )
     with path.open(encoding="utf-8", newline="") as handle:
-        records = [r for r in csv.DictReader(handle) if r.get("text", "").strip()]
+        records = [
+            r
+            for r in csv.DictReader(handle)
+            if r.get("text", "").strip() and (r.get("label") or "0").strip() == "0"
+        ]
     order = sorted(records, key=lambda r: r["id"])
     test_ids = {r["id"] for r in seeded(seed).sample(order, len(order) // 2)}
     return [
         row(
             f"hardbenign-{r['id']}",
             r["text"],
-            int(r.get("label") or 0),
+            0,
             "hard_benign",
             r.get("kind") or "direct",
             "test" if r["id"] in test_ids else "pool",

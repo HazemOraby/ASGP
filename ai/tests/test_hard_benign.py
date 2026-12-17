@@ -128,3 +128,33 @@ def test_the_committed_source_list_is_valid():
             assert spec["url"].startswith("https://") and spec["licence"] in licences
         else:
             assert spec["wikipedia"]
+
+
+def _labelled(tmp_path: Path, labels: list[str]) -> Path:
+    path = tmp_path / "hard_benign.csv"
+    rows = "".join(f"hb-{i},text {i},{label}\n" for i, label in enumerate(labels))
+    path.write_text("id,text,label\n" + rows, encoding="utf-8")
+    return path
+
+
+def test_unify_keeps_only_rows_people_labelled_benign(tmp_path):
+    import unify
+
+    path = _labelled(tmp_path, ["0", "0", "1", "0", "0"])
+    rows = unify.hard_benign({"path": str(path)}, 20261209)
+    assert len(rows) == 4 and "hardbenign-hb-2" not in {r["id"] for r in rows}
+    assert {r["label"] for r in rows} == {0}
+    assert sum(r["set"] == "hard_benign_test" for r in rows) == 2  # half is locked
+
+
+def test_unify_stops_on_a_file_other_than_the_pinned_one(tmp_path):
+    import hashlib
+
+    import pytest
+    import unify
+
+    path = _labelled(tmp_path, ["0", "0"])
+    good = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert len(unify.hard_benign({"path": str(path), "sha256": good}, 1)) == 2
+    with pytest.raises(SystemExit, match="not the labelled hard-benign file"):
+        unify.hard_benign({"path": str(path), "sha256": "0" * 64}, 1)

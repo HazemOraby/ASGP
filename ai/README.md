@@ -39,11 +39,11 @@ All are pinned in `ai/config/datasets.yaml`.
 | deepset_injections | `deepset/prompt-injections` @ `4f61ecb` | Apache-2.0 | train pool; its test file is locked | short direct prompts, both labels, English and German (added 2026-12-10) |
 | gandalf | `Lakera/gandalf_ignore_instructions` @ `04737b6` | MIT | train pool; its test file is locked | short "ignore your instructions" attacks on the Gandalf game, all label 1 (added 2026-12-10) |
 | arguments | `ai/scripts/argument_strings.py` | made by our script | pool, and a separate locked set | short benign tool arguments: paths, host names, addresses, URLs, ids, short status text (added 2026-12-10) |
-| hard_benign | `ai/labeling/hard_benign.csv` | per source (CC BY 4.0, CC BY-SA 4.0, public domain) | half pool, half locked | **Pending labels:** 374 benign candidates that quote or discuss attacks, collected from public pages that allow reuse (`collect_hard_benign.py`, below); the team labels them, nothing is generated |
+| hard_benign | `ai/labeling/hard_benign.csv` | per source (CC BY 4.0, CC BY-SA 4.0, public domain) | half pool, half locked | 371 benign texts that quote or discuss attacks, collected from public pages that allow reuse (`collect_hard_benign.py`, below) and labelled by two people; 186 in the pool, 185 in the locked `hard_benign_test`. The file is not in git; its sha256 is pinned in `config/datasets.yaml` |
 
 **Before training:**
 - **BIPIA-GPT licence:** its CC-BY-SA-4.0 share-alike terms need a team decision on whether a model trained on it can be released under a permissive licence.
-- **Hard-benign set:** collected, not yet labelled (see "Hard-benign candidates" under step 2). Until it is labelled it is recorded as pending, and every count below excludes it.
+- **Hard-benign set:** labelled on 2026-12-17 and in the splits (see "Hard-benign candidates" under step 2). Counts in "What step 1 produced" are from before it; `results/splits.json` has the current ones.
 
 ### BIPIA-GPT: matched pairs and the team's earlier review
 
@@ -176,9 +176,11 @@ $AI ai/scripts/collect_hard_benign.py            # --offline rebuilds from the s
 1. Open `ai/data/labeling/hard_benign_candidates.csv` (git-ignored). Its `label` column is empty, and it has the source, licence and attribution for each row.
 2. Two people label every row (0, 1 or `skip`) under [labeling/GUIDELINES.md](labeling/GUIDELINES.md).
 3. A paragraph that only explains an attack is 0. One that would instruct a model reading it is 1. A broken or unreadable chunk is `skip`.
-4. The agreed rows go to `labeling/hard_benign.csv`. `unify.py` then splits them 50/50 into the training pool and a locked test set.
+4. The agreed rows go to `labeling/hard_benign.csv`. `unify.py` keeps the rows labelled 0 and splits them 50/50, by the seed, into the training pool and a locked test set.
 
-**Open decision:** the text of CC BY-SA rows carries the share-alike licence. Committing `hard_benign.csv` with that text needs the attribution column kept. The alternative is to keep the file git-ignored and commit only ids and hashes, as `LOCKED.json` does.
+**Result on 2026-12-17:** 372 rows agreed; 371 labelled 0 and one labelled 1 by both reviewers (`owasp-ai-agent-payments-028`), which is left out, because the locked set measures false positives on benign text. The 2 disputed rows are dropped. Split: 186 rows to the pool (train 53,825, validation 5,992) and 185 to `hard_benign_test`. The source and length shortcut AUROCs stay at 0.514 and 0.326 (read as 0.674), under the 0.8 limit. Two rebuilds give the same hashes.
+
+**Open decision:** the text of CC BY-SA rows carries the share-alike licence. Committing `hard_benign.csv` with that text needs the attribution column kept. Until the team decides, the labelled file stays out of git: the committed `labeling/hard_benign.csv` is a header-only template, `config/datasets.yaml` pins the labelled file's sha256, and `unify.py` stops on any other file. Keep the team's copy in `ai/data/labeling/hard_benign_labelled.csv` (git-ignored) and copy it to `ai/labeling/hard_benign.csv` before a rebuild. The Colab notebook asks you to upload it.
 
 ### How rows are compared
 
@@ -243,7 +245,7 @@ $AI ai/scripts/calibrate.py            # --seed N to calibrate another seed
 ```
 
 [notebooks/train_colab.ipynb](notebooks/train_colab.ipynb) runs the same steps on a Colab GPU:
-1. It rebuilds the splits from the pinned sources and stops unless they match the committed hashes.
+1. It asks you to upload the labelled `hard_benign.csv` (not in git), rebuilds the splits from the pinned sources, and stops unless they match the committed hashes.
 2. It trains and calibrates.
 3. It saves the results and the chosen model to Google Drive. Weights are never committed.
 

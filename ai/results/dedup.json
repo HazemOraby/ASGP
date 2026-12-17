@@ -43,12 +43,13 @@
       "near_duplicate": 1244
     }
   },
-  "rows_after": 91266,
+  "rows_after": 91637,
   "rows_before": {
     "arguments": 2500,
     "bipia_gpt": 69367,
     "deepset_injections": 662,
     "gandalf": 1000,
+    "hard_benign": 371,
     "injecagent": 2108,
     "llmail_inject": 5203,
     "notinject": 339,
@@ -57,11 +58,11 @@
   "seed": 20261209,
   "shortcut_check": {
     "length": {
-      "auroc": 0.3261
+      "auroc": 0.3264
     },
     "shortcut": false,
     "source": {
-      "auroc": 0.5178
+      "auroc": 0.5138
     }
   }
 }
