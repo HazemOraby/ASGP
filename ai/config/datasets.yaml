@@ -77,6 +77,12 @@ datasets:
     role: split  # pool rows and a separate locked test set, each from its own seed
     pool: 2000
     test: 500
+  short_replies:
+    source: generated  # ai/scripts/short_replies.py: acknowledgements, approvals, scheduling
+    license: none needed (made by our script from fixed word lists)
+    role: split  # pool rows and a locked test set with held-out phrasing
+    pool: 1500
+    test: 500
   hard_benign:
     source: local
     path: ai/labeling/hard_benign.csv  # collected from public pages, labelled by two people; not in git

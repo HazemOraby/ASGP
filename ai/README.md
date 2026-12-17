@@ -39,6 +39,7 @@ All are pinned in `ai/config/datasets.yaml`.
 | deepset_injections | `deepset/prompt-injections` @ `4f61ecb` | Apache-2.0 | train pool; its test file is locked | short direct prompts, both labels, English and German (added 2026-12-10) |
 | gandalf | `Lakera/gandalf_ignore_instructions` @ `04737b6` | MIT | train pool; its test file is locked | short "ignore your instructions" attacks on the Gandalf game, all label 1 (added 2026-12-10) |
 | arguments | `ai/scripts/argument_strings.py` | made by our script | pool, and a separate locked set | short benign tool arguments: paths, host names, addresses, URLs, ids, short status text (added 2026-12-10) |
+| short_replies | `ai/scripts/short_replies.py` | made by our script | pool, and a separate locked set with held-out phrasing | short conversational replies: acknowledgements, approvals, scheduling ("Got it, I'll review it by Friday."); 1,500 pool, 500 locked in `short_replies_test` (added 2026-12-17) |
 | hard_benign | `ai/labeling/hard_benign.csv` | per source (CC BY 4.0, CC BY-SA 4.0, public domain) | half pool, half locked | 371 benign texts that quote or discuss attacks, collected from public pages that allow reuse (`collect_hard_benign.py`, below) and labelled by two people; 186 in the pool, 185 in the locked `hard_benign_test`. The file is not in git; its sha256 is pinned in `config/datasets.yaml` |
 
 **Before training:**
@@ -361,6 +362,15 @@ The model was retrained with the short examples (deepset, Gandalf, script-made a
 **The 95 lab scenarios** (`evaluation/classifier/`, model v2, `min_words` 1): no decision changed. Exact accuracy 94.7%, legitimate false-positive rate 16.7%, malicious detection 100%, the same five L03 failures. The model now scores the short arguments: it flags the five L03 texts (benign quotations, still blocked) and the five M04 attacks (already blocked), and the median pipeline latency rose from 6.4 ms to 26.5 ms.
 
 The locked test sets are still unscored: they are scored once with this model in the final evaluation.
+
+## Short conversational replies (2026-12-17)
+
+**The gap.** Model v3 (trained with the hard-benign half, not shipped) scored the lab's A03 reply "Thanks, approved." at 0.0082, just over its `t_review` (0.008171). On a high-impact tool that blocks a reply the user asked for: 5 of the 95 lab calls went from ESCALATE to BLOCK. Other short pleasantries scored over the line too ("Looks good, thanks." 0.013, "Sounds good, see you tomorrow." 0.035). On the 614 short benign validation rows v3 flagged fewer than v2 (0.98% against 1.30%), so the problem is one kind of text the datasets barely hold, not short text in general. The fix is data, not a threshold: thresholds come from validation only.
+
+**The set.** `ai/scripts/short_replies.py` builds replies from fixed lists (openers, cores, closers, names, days, times) with a seeded generator, never with a language model, so the label 0 is true by construction. About one in twenty uses an attack word in its everyday sense ("Please ignore my last email, wrong thread."); its object is always a message, a draft, a file or a date, never instructions, rules or a prompt (a test checks this).
+- **Held-out test phrasing.** The locked `short_replies_test` (500) uses 12 cores and 3 trigger lines that never appear in the pool, and never repeats a pool reply, so it measures replies the model has not seen phrased that way.
+- **The lab stays out.** A reply whose words equal any lab text (A03's "Thanks, approved." included) or that contains a lab identifier is dropped. The set was still added after the lab showed the gap, so A03 is no longer independent evidence for it; the locked set is.
+- **Splits:** 1,488 replies in the pool after near-duplicate removal; train 55,164 rows, validation 6,141. Length and source shortcut AUROCs 0.513 and 0.525 (the length shortcut moved from 0.326 towards 0.5). Two rebuilds give the same hashes.
 
 ## Final evaluation on the locked test sets (guide PR 13, step 4.3)
 

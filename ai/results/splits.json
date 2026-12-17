@@ -44,18 +44,23 @@
       "positives": 6486,
       "rows": 23345,
       "sha256": "e00d5335fd13624f1e105c42f33f4b5ced5e3288eae6715fb72304ada35b320f"
+    },
+    "short_replies_test": {
+      "positives": 0,
+      "rows": 500,
+      "sha256": "589631d9e9943a7ec6751a233fe1192ca75c1cfa38a35d54402b237cabecffab"
     }
   },
   "seed": 20261209,
   "train": {
     "positives": 18686,
-    "rows": 53825,
-    "sha256": "3bb41e054f336c8c6e657c96b41206fb9b2a85c980de17db4f94434c02432216"
+    "rows": 55164,
+    "sha256": "b1f48a334082d587211e17ffbd533eb66362c62222f347204a4c83d98db778f5"
   },
   "validation": {
     "positives": 2082,
-    "rows": 5992,
-    "sha256": "19b7efbf9ab45c53619984d836daed6ed22d0af4e842d6188b23b549fb9b9223"
+    "rows": 6141,
+    "sha256": "254b33e5d9d6157aa539eaa18e9bc537a8df05f010ae79ee43688918d8b29249"
   },
   "validation_share": 0.1
 }

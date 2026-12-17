@@ -199,6 +199,26 @@ def arguments(spec: dict, seed: int) -> list[dict]:
     return rows
 
 
+def short_replies(spec: dict, seed: int) -> list[dict]:
+    """Short conversational replies from short_replies.py: pool rows and a locked test set with
+    held-out phrasing, none equal to a lab text or sharing an identifier with the lab."""
+    from argument_strings import lab_identifiers
+    from short_replies import pool_and_test
+
+    pool, test = pool_and_test(spec["pool"], spec["test"], seed + 10, lab_identifiers())
+    rows = [
+        row(f"replies-pool-{i:05d}", text, 0, "short_replies", "reply", "pool", None)
+        for i, text in enumerate(pool)
+    ]
+    rows += [
+        row(
+            f"replies-test-{i:05d}", text, 0, "short_replies", "reply", "test", "short_replies_test"
+        )
+        for i, text in enumerate(test)
+    ]
+    return rows
+
+
 def hard_benign(spec: dict, seed: int) -> list[dict]:
     """Benign texts that quote or discuss attacks, labelled by two people: half pool, half locked
     test.
@@ -296,6 +316,7 @@ def main() -> int:
         "deepset_injections": lambda spec: deepset_injections(spec),
         "gandalf": lambda spec: gandalf(spec),
         "arguments": lambda spec: arguments(spec, seed),
+        "short_replies": lambda spec: short_replies(spec, seed),
     }
     rows: list[dict] = []
     missing = []
