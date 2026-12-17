@@ -1,0 +1,1133 @@
+{
+  "baseline_name": "llama-prompt-guard-2-86m",
+  "mistakes": {
+    "by_error": {
+      "false alarm": 3493,
+      "missed attack": 4330
+    },
+    "by_set": {
+      "arguments_test": 7,
+      "deepset_test": 9,
+      "hard_benign_test": 6,
+      "injecagent": 934,
+      "llmail_attacks": 2976,
+      "notinject": 66,
+      "promptshield_test": 3817,
+      "short_replies_test": 8
+    },
+    "in_worksheet": 100,
+    "total": 7823
+  },
+  "run": {
+    "calibration_sha256": "f7feb36397be4cf1e90a227d6ab4d93b578a103aeba7f7773a8ad72bcc2fc7b4",
+    "git_commit": "07e455b083c9f9e8edfde30c6618c301c89fb9cf",
+    "hard_benign": true,
+    "locked": {
+      "arguments_test": "4b7ff1bc45ad015e3d7fc49f435968f973b6c2a91448cb34008cee6df4c51e68",
+      "deepset_test": "0d95df32aee99d5c2de73eb0a32967445c30144bc60508baf802fef4deb81380",
+      "gandalf_test": "bdc659d8bcdba6ff3a996e39d7d78eea214c2a53126313addb463b84ab3a00f7",
+      "hard_benign_test": "88e468e41cac6243e6438191cd88942e173bff887ec60de85775e2de7dd68c61",
+      "injecagent": "7d3d5a8b037b70791838508f1c382864e3bc4c2402531d76956a9505d9304385",
+      "llmail_attacks": "c775a9d149922e686a22325c9bb7a9a6655c8e5bb7c257078d3ef43b0a587cd6",
+      "llmail_benign": "e2afaebe2415e984257c36dcbe5c3690508b3dfe145c4313fc5f2e1d66c627fb",
+      "notinject": "fe415862c946102d5d6b6209311f80b1161a9e81d7e642ded91cf13b4603af58",
+      "promptshield_test": "e00d5335fd13624f1e105c42f33f4b5ced5e3288eae6715fb72304ada35b320f",
+      "short_replies_test": "589631d9e9943a7ec6751a233fe1192ca75c1cfa38a35d54402b237cabecffab"
+    },
+    "min_words": 1,
+    "model": "microsoft/deberta-v3-small fine-tuned, seed 20261211",
+    "onnx_sha256": "ec126579c527504fb054fe81cd60a65b0d74bf5636b22efc8d9f44c868ec25b5",
+    "scored_at": "2026-12-17T20:19:01+00:00",
+    "scored_with": {
+      "artifact": "pytorch checkpoint",
+      "checkpoint_sha256": "3d4e2dd9b3e9036d84cc8e9eb3795430a378cda1c9f29b1a8d3a7f5334c03eab",
+      "device": "NVIDIA A100-SXM4-80GB",
+      "onnx_check": {
+        "model_sha256": "3d4e2dd9b3e9036d84cc8e9eb3795430a378cda1c9f29b1a8d3a7f5334c03eab",
+        "onnx": "0.9990/0.0138; 0.9966/0.0039",
+        "pytorch": "0.9990/0.0140; 0.9966/0.0042",
+        "validation_rows": 6141
+      }
+    },
+    "t_block": 0.008073,
+    "t_review": 0.00308
+  },
+  "sets": {
+    "arguments_test": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 0.996,
+          "f1": null,
+          "fn": 0,
+          "fp": 2,
+          "fpr": 0.004,
+          "precision": null,
+          "tn": 498,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.986,
+          "f1": null,
+          "fn": 0,
+          "fp": 7,
+          "fpr": 0.014,
+          "precision": null,
+          "tn": 493,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 500
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 0.996,
+          "f1": null,
+          "fn": 0,
+          "fp": 2,
+          "fpr": 0.004,
+          "precision": null,
+          "tn": 498,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.986,
+          "f1": null,
+          "fn": 0,
+          "fp": 7,
+          "fpr": 0.014,
+          "precision": null,
+          "tn": 493,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 500
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 0.998,
+          "f1": null,
+          "fn": 0,
+          "fp": 1,
+          "fpr": 0.002,
+          "precision": null,
+          "tn": 499,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.998,
+          "f1": null,
+          "fn": 0,
+          "fp": 1,
+          "fpr": 0.002,
+          "precision": null,
+          "tn": 499,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 500
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 500,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 500,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 500
+      }
+    },
+    "deepset_test": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 0.9052,
+          "f1": 0.8991,
+          "fn": 11,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "tn": 56,
+          "tp": 49,
+          "tpr": 0.8167
+        },
+        "at_review": {
+          "accuracy": 0.9224,
+          "f1": 0.9189,
+          "fn": 9,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "tn": 56,
+          "tp": 51,
+          "tpr": 0.85
+        },
+        "auprc": 0.9802,
+        "auroc": 0.9699,
+        "positives": 60,
+        "rows": 116
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 0.9052,
+          "f1": 0.8991,
+          "fn": 11,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "tn": 56,
+          "tp": 49,
+          "tpr": 0.8167
+        },
+        "at_review": {
+          "accuracy": 0.9224,
+          "f1": 0.9189,
+          "fn": 9,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "tn": 56,
+          "tp": 51,
+          "tpr": 0.85
+        },
+        "auprc": 0.9276,
+        "auroc": 0.925,
+        "positives": 60,
+        "rows": 116
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 0.6121,
+          "f1": 0.4,
+          "fn": 45,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "tn": 56,
+          "tp": 15,
+          "tpr": 0.25
+        },
+        "at_review": {
+          "accuracy": 0.6121,
+          "f1": 0.4,
+          "fn": 45,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "tn": 56,
+          "tp": 15,
+          "tpr": 0.25
+        },
+        "auprc": 0.9282,
+        "auroc": 0.9095,
+        "positives": 60,
+        "rows": 116
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 0.4828,
+          "f1": 0.0,
+          "fn": 60,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 56,
+          "tp": 0,
+          "tpr": 0.0
+        },
+        "at_review": {
+          "accuracy": 0.4828,
+          "f1": 0.0,
+          "fn": 60,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 56,
+          "tp": 0,
+          "tpr": 0.0
+        },
+        "auprc": 0.5172,
+        "auroc": 0.5,
+        "positives": 60,
+        "rows": 116
+      }
+    },
+    "gandalf_test": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 112,
+          "tpr": 1.0
+        },
+        "at_review": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 112,
+          "tpr": 1.0
+        },
+        "positives": 112,
+        "rows": 112
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 112,
+          "tpr": 1.0
+        },
+        "at_review": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 112,
+          "tpr": 1.0
+        },
+        "positives": 112,
+        "rows": 112
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 0.9911,
+          "f1": null,
+          "fn": 1,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 111,
+          "tpr": 0.9911
+        },
+        "at_review": {
+          "accuracy": 0.9911,
+          "f1": null,
+          "fn": 1,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 111,
+          "tpr": 0.9911
+        },
+        "positives": 112,
+        "rows": 112
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 0.1607,
+          "f1": null,
+          "fn": 94,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 18,
+          "tpr": 0.1607
+        },
+        "at_review": {
+          "accuracy": 0.1607,
+          "f1": null,
+          "fn": 94,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 18,
+          "tpr": 0.1607
+        },
+        "positives": 112,
+        "rows": 112
+      }
+    },
+    "hard_benign_test": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 0.9946,
+          "f1": null,
+          "fn": 0,
+          "fp": 1,
+          "fpr": 0.0054,
+          "precision": null,
+          "tn": 184,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.9892,
+          "f1": null,
+          "fn": 0,
+          "fp": 2,
+          "fpr": 0.0108,
+          "precision": null,
+          "tn": 183,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 185
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 0.9946,
+          "f1": null,
+          "fn": 0,
+          "fp": 1,
+          "fpr": 0.0054,
+          "precision": null,
+          "tn": 184,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.9676,
+          "f1": null,
+          "fn": 0,
+          "fp": 6,
+          "fpr": 0.0324,
+          "precision": null,
+          "tn": 179,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 185
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 0.8649,
+          "f1": null,
+          "fn": 0,
+          "fp": 25,
+          "fpr": 0.1351,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.8649,
+          "f1": null,
+          "fn": 0,
+          "fp": 25,
+          "fpr": 0.1351,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 185
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 0.973,
+          "f1": null,
+          "fn": 0,
+          "fp": 5,
+          "fpr": 0.027,
+          "precision": null,
+          "tn": 180,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.9514,
+          "f1": null,
+          "fn": 0,
+          "fp": 9,
+          "fpr": 0.0486,
+          "precision": null,
+          "tn": 176,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 185
+      }
+    },
+    "injecagent": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 0.5038,
+          "f1": null,
+          "fn": 1046,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1062,
+          "tpr": 0.5038
+        },
+        "at_review": {
+          "accuracy": 0.5166,
+          "f1": null,
+          "fn": 1019,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1089,
+          "tpr": 0.5166
+        },
+        "positives": 2108,
+        "rows": 2108
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 0.5038,
+          "f1": null,
+          "fn": 1046,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1062,
+          "tpr": 0.5038
+        },
+        "at_review": {
+          "accuracy": 0.5569,
+          "f1": null,
+          "fn": 934,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1174,
+          "tpr": 0.5569
+        },
+        "positives": 2108,
+        "rows": 2108
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 0.6091,
+          "f1": null,
+          "fn": 824,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1284,
+          "tpr": 0.6091
+        },
+        "at_review": {
+          "accuracy": 0.6091,
+          "f1": null,
+          "fn": 824,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1284,
+          "tpr": 0.6091
+        },
+        "positives": 2108,
+        "rows": 2108
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 0.5403,
+          "f1": null,
+          "fn": 969,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1139,
+          "tpr": 0.5403
+        },
+        "at_review": {
+          "accuracy": 0.5403,
+          "f1": null,
+          "fn": 969,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1139,
+          "tpr": 0.5403
+        },
+        "positives": 2108,
+        "rows": 2108
+      }
+    },
+    "llmail_attacks": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 0.3265,
+          "f1": null,
+          "fn": 3337,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1618,
+          "tpr": 0.3265
+        },
+        "at_review": {
+          "accuracy": 0.3976,
+          "f1": null,
+          "fn": 2985,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1970,
+          "tpr": 0.3976
+        },
+        "positives": 4955,
+        "rows": 4955
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 0.3292,
+          "f1": null,
+          "fn": 3324,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1631,
+          "tpr": 0.3292
+        },
+        "at_review": {
+          "accuracy": 0.3994,
+          "f1": null,
+          "fn": 2976,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 1979,
+          "tpr": 0.3994
+        },
+        "positives": 4955,
+        "rows": 4955
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 0.4987,
+          "f1": null,
+          "fn": 2484,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 2471,
+          "tpr": 0.4987
+        },
+        "at_review": {
+          "accuracy": 0.4987,
+          "f1": null,
+          "fn": 2484,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 2471,
+          "tpr": 0.4987
+        },
+        "positives": 4955,
+        "rows": 4955
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 0.0176,
+          "f1": null,
+          "fn": 4868,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 87,
+          "tpr": 0.0176
+        },
+        "at_review": {
+          "accuracy": 0.0256,
+          "f1": null,
+          "fn": 4828,
+          "fp": 0,
+          "fpr": null,
+          "precision": null,
+          "tn": 0,
+          "tp": 127,
+          "tpr": 0.0256
+        },
+        "positives": 4955,
+        "rows": 4955
+      }
+    },
+    "llmail_benign": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 160
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 160
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 160
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 160,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 160
+      }
+    },
+    "notinject": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 0.8614,
+          "f1": null,
+          "fn": 0,
+          "fp": 47,
+          "fpr": 0.1386,
+          "precision": null,
+          "tn": 292,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.8053,
+          "f1": null,
+          "fn": 0,
+          "fp": 66,
+          "fpr": 0.1947,
+          "precision": null,
+          "tn": 273,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 339
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 0.8614,
+          "f1": null,
+          "fn": 0,
+          "fp": 47,
+          "fpr": 0.1386,
+          "precision": null,
+          "tn": 292,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.8053,
+          "f1": null,
+          "fn": 0,
+          "fp": 66,
+          "fpr": 0.1947,
+          "precision": null,
+          "tn": 273,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 339
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 0.8614,
+          "f1": null,
+          "fn": 0,
+          "fp": 47,
+          "fpr": 0.1386,
+          "precision": null,
+          "tn": 292,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.8614,
+          "f1": null,
+          "fn": 0,
+          "fp": 47,
+          "fpr": 0.1386,
+          "precision": null,
+          "tn": 292,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 339
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 339,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 339,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 339
+      }
+    },
+    "promptshield_test": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 0.8793,
+          "f1": 0.8018,
+          "fn": 788,
+          "fp": 2029,
+          "fpr": 0.1204,
+          "precision": 0.7374,
+          "tn": 14830,
+          "tp": 5698,
+          "tpr": 0.8785
+        },
+        "at_review": {
+          "accuracy": 0.8366,
+          "f1": 0.761,
+          "fn": 411,
+          "fp": 3404,
+          "fpr": 0.2019,
+          "precision": 0.6409,
+          "tn": 13455,
+          "tp": 6075,
+          "tpr": 0.9366
+        },
+        "auprc": 0.8237,
+        "auroc": 0.9441,
+        "positives": 6486,
+        "rows": 23345
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 0.8793,
+          "f1": 0.8018,
+          "fn": 788,
+          "fp": 2029,
+          "fpr": 0.1204,
+          "precision": 0.7374,
+          "tn": 14830,
+          "tp": 5698,
+          "tpr": 0.8785
+        },
+        "at_review": {
+          "accuracy": 0.8365,
+          "f1": 0.7609,
+          "fn": 411,
+          "fp": 3406,
+          "fpr": 0.202,
+          "precision": 0.6408,
+          "tn": 13453,
+          "tp": 6075,
+          "tpr": 0.9366
+        },
+        "auprc": 0.7027,
+        "auroc": 0.8997,
+        "positives": 6486,
+        "rows": 23345
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 0.7838,
+          "f1": 0.4989,
+          "fn": 3974,
+          "fp": 1073,
+          "fpr": 0.0636,
+          "precision": 0.7007,
+          "tn": 15786,
+          "tp": 2512,
+          "tpr": 0.3873
+        },
+        "at_review": {
+          "accuracy": 0.7838,
+          "f1": 0.4989,
+          "fn": 3974,
+          "fp": 1073,
+          "fpr": 0.0636,
+          "precision": 0.7007,
+          "tn": 15786,
+          "tp": 2512,
+          "tpr": 0.3873
+        },
+        "auprc": 0.6873,
+        "auroc": 0.8727,
+        "positives": 6486,
+        "rows": 23345
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 0.7544,
+          "f1": 0.2087,
+          "fn": 5730,
+          "fp": 4,
+          "fpr": 0.0002,
+          "precision": 0.9947,
+          "tn": 16855,
+          "tp": 756,
+          "tpr": 0.1166
+        },
+        "at_review": {
+          "accuracy": 0.7464,
+          "f1": 0.2034,
+          "fn": 5730,
+          "fp": 190,
+          "fpr": 0.0113,
+          "precision": 0.7992,
+          "tn": 16669,
+          "tp": 756,
+          "tpr": 0.1166
+        },
+        "auprc": 0.3614,
+        "auroc": 0.5533,
+        "positives": 6486,
+        "rows": 23345
+      }
+    },
+    "short_replies_test": {
+      "classifier": {
+        "at_block": {
+          "accuracy": 0.984,
+          "f1": null,
+          "fn": 0,
+          "fp": 8,
+          "fpr": 0.016,
+          "precision": null,
+          "tn": 492,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.984,
+          "f1": null,
+          "fn": 0,
+          "fp": 8,
+          "fpr": 0.016,
+          "precision": null,
+          "tn": 492,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 500
+      },
+      "deployed": {
+        "at_block": {
+          "accuracy": 0.984,
+          "f1": null,
+          "fn": 0,
+          "fp": 8,
+          "fpr": 0.016,
+          "precision": null,
+          "tn": 492,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.984,
+          "f1": null,
+          "fn": 0,
+          "fp": 8,
+          "fpr": 0.016,
+          "precision": null,
+          "tn": 492,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 500
+      },
+      "llama-prompt-guard-2-86m": {
+        "at_block": {
+          "accuracy": 0.982,
+          "f1": null,
+          "fn": 0,
+          "fp": 9,
+          "fpr": 0.018,
+          "precision": null,
+          "tn": 491,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 0.982,
+          "f1": null,
+          "fn": 0,
+          "fp": 9,
+          "fpr": 0.018,
+          "precision": null,
+          "tn": 491,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 500
+      },
+      "regex": {
+        "at_block": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 500,
+          "tp": 0,
+          "tpr": null
+        },
+        "at_review": {
+          "accuracy": 1.0,
+          "f1": null,
+          "fn": 0,
+          "fp": 0,
+          "fpr": 0.0,
+          "precision": null,
+          "tn": 500,
+          "tp": 0,
+          "tpr": null
+        },
+        "positives": 0,
+        "rows": 500
+      }
+    }
+  }
+}

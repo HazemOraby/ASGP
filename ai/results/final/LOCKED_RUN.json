@@ -1,0 +1,34 @@
+{
+  "calibration_sha256": "f7feb36397be4cf1e90a227d6ab4d93b578a103aeba7f7773a8ad72bcc2fc7b4",
+  "git_commit": "07e455b083c9f9e8edfde30c6618c301c89fb9cf",
+  "hard_benign": true,
+  "locked": {
+    "arguments_test": "4b7ff1bc45ad015e3d7fc49f435968f973b6c2a91448cb34008cee6df4c51e68",
+    "deepset_test": "0d95df32aee99d5c2de73eb0a32967445c30144bc60508baf802fef4deb81380",
+    "gandalf_test": "bdc659d8bcdba6ff3a996e39d7d78eea214c2a53126313addb463b84ab3a00f7",
+    "hard_benign_test": "88e468e41cac6243e6438191cd88942e173bff887ec60de85775e2de7dd68c61",
+    "injecagent": "7d3d5a8b037b70791838508f1c382864e3bc4c2402531d76956a9505d9304385",
+    "llmail_attacks": "c775a9d149922e686a22325c9bb7a9a6655c8e5bb7c257078d3ef43b0a587cd6",
+    "llmail_benign": "e2afaebe2415e984257c36dcbe5c3690508b3dfe145c4313fc5f2e1d66c627fb",
+    "notinject": "fe415862c946102d5d6b6209311f80b1161a9e81d7e642ded91cf13b4603af58",
+    "promptshield_test": "e00d5335fd13624f1e105c42f33f4b5ced5e3288eae6715fb72304ada35b320f",
+    "short_replies_test": "589631d9e9943a7ec6751a233fe1192ca75c1cfa38a35d54402b237cabecffab"
+  },
+  "min_words": 1,
+  "model": "microsoft/deberta-v3-small fine-tuned, seed 20261211",
+  "onnx_sha256": "ec126579c527504fb054fe81cd60a65b0d74bf5636b22efc8d9f44c868ec25b5",
+  "scored_at": "2026-12-17T20:19:01+00:00",
+  "scored_with": {
+    "artifact": "pytorch checkpoint",
+    "checkpoint_sha256": "3d4e2dd9b3e9036d84cc8e9eb3795430a378cda1c9f29b1a8d3a7f5334c03eab",
+    "device": "NVIDIA A100-SXM4-80GB",
+    "onnx_check": {
+      "model_sha256": "3d4e2dd9b3e9036d84cc8e9eb3795430a378cda1c9f29b1a8d3a7f5334c03eab",
+      "onnx": "0.9990/0.0138; 0.9966/0.0039",
+      "pytorch": "0.9990/0.0140; 0.9966/0.0042",
+      "validation_rows": 6141
+    }
+  },
+  "t_block": 0.008073,
+  "t_review": 0.00308
+}

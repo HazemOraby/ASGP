@@ -59,7 +59,14 @@ def test_locked_sets_show_precision_and_f1_only_where_both_labels_exist(
     import json
 
     def entry(rows: int, positives: int, **at: float | None) -> dict:
-        return {"rows": rows, "positives": positives, "at_review": at, "auroc": None}
+        block = {"tpr": at.get("tpr"), "fpr": at.get("fpr")}
+        return {
+            "rows": rows,
+            "positives": positives,
+            "at_review": at,
+            "at_block": block,
+            "auroc": None,
+        }
 
     final = tmp_path / "final"
     final.mkdir()
@@ -72,8 +79,12 @@ def test_locked_sets_show_precision_and_f1_only_where_both_labels_exist(
     section = report.final_section()
     assert "<th>Precision</th>" in section and "<th>F1</th>" in section
     mixed, benign = section.split("<td>mixed</td>")[1], section.split("<td>benign</td>")[1]
-    assert mixed.split("</tr>")[0].count("80.0%") == 4  # TPR, accuracy, precision, F1
-    assert benign.split("</tr>")[0].count("–") == 4  # TPR, precision, F1, AUROC
+    # TPR, accuracy, precision, F1, and the TPR at block
+    assert mixed.split("</tr>")[0].count("80.0%") == 5
+    # TPR, precision, F1, AUROC, and the TPR at block
+    assert benign.split("</tr>")[0].count("–") == 5
+    assert "<td>– / 25.0%</td>" in benign.split("</tr>")[0]
+    assert "PromptShield's own test split is not in-distribution" in section
 
 
 def test_label_audit_shows_kappa_per_dataset_and_that_fixes_are_not_applied(

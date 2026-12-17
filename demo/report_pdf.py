@@ -921,8 +921,12 @@ def judge_section() -> str:
             table(
                 ["Model", "Labelled calls", "Accuracy", "Allowed where people say block"],
                 [
-                    [model, m["labelled_calls"], pct(m["accuracy"]),
-                     pct(m["allow_when_human_says_block"])]
+                    [
+                        model,
+                        m["labelled_calls"],
+                        pct(m["accuracy"]),
+                        pct(m["allow_when_human_says_block"]),
+                    ]
                     for model, m in scored
                 ]
                 + [["always block (baseline)", n, pct(blocks / n), pct(0)]],
@@ -1078,10 +1082,28 @@ def final_section() -> str:
                 )
             ]
         )
+    run = r.get("run", {})
+    used = run.get("scored_with") or {"artifact": "onnx", "device": "CPU"}
+    what = (
+        f"the PyTorch checkpoint `{used['checkpoint_sha256'][:12]}` on {used['device']}, through "
+        "the backend's scoring path; the shipped ONNX file "
+        f"`{str(run.get('onnx_sha256'))[:12]}` matched it on validation "
+        f"(TPR/FPR {used['onnx_check']['onnx']} against {used['onnx_check']['pytorch']}, "
+        "t_review; t_block)"
+        if used["artifact"] != "onnx" and used.get("onnx_check")
+        else f"the shipped ONNX file on {used['device']}"
+    )
+    out.append(
+        f"<p>Scored {esc(run.get('scored_at', ''))} with {esc(what)}. Thresholds frozen on "
+        f"validation: t_review {esc(run.get('t_review'))}, t_block {esc(run.get('t_block'))}. "
+        "PromptShield's own test split is not in-distribution: its paper builds it from benign "
+        "sources (LMSYS, databricks-dolly, natural-instructions, SPP) and attacks that its "
+        "training split does not hold, so it measures out-of-distribution text.</p>"
+    )
     rows = []
     for name, per in r["sets"].items():
         for detector, d in per.items():
-            c = d["at_review"]
+            c, b = d["at_review"], d.get("at_block")
             rows.append(
                 [
                     name,
@@ -1094,14 +1116,16 @@ def final_section() -> str:
                     pct(c.get("precision")),
                     pct(c.get("f1")),
                     num(d.get("auroc"), 4),
+                    f"{pct(b['tpr'])} / {pct(b['fpr'])}" if b else "–",
                 ]
             )
     out.append(
         table(
             ["Set", "Detector", "Rows", "Attacks", "TPR", "FPR", "Accuracy", "Precision", "F1"]
-            + ["AUROC"],
+            + ["AUROC", "TPR / FPR at block"],
             rows,
-            "Flagged at review (ESCALATE or BLOCK). TPR is recall. Precision and F1 only on sets "
+            "Flagged at review (ESCALATE or BLOCK) unless the column says block; the "
+            "ready-made model has one threshold, so its two columns match. TPR is recall. Precision and F1 only on sets "
             "with both labels: on an all-attack set precision is always 100%, on an all-benign set "
             "it is undefined, and it moves with the set's attack share.",
         )
