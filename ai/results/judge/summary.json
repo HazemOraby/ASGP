@@ -9,7 +9,7 @@
   },
   "backend_timeout_seconds": 10.0,
   "call_timeout_seconds": 120.0,
-  "labels": null,
+  "labels": "ai/labeling/gray_zone_labels.csv",
   "models": {
     "qwen2.5:3b": {
       "ollama_version": "0.40.21",
@@ -33,10 +33,10 @@
       },
       "slower_than_backend_timeout": 0,
       "escalation_removed_rate": 1.0,
-      "labelled_calls": 0,
-      "accuracy": null,
-      "allow_when_human_says_block": null,
-      "human_block_calls": 0,
+      "labelled_calls": 433,
+      "accuracy": 0.9977,
+      "allow_when_human_says_block": 0.0,
+      "human_block_calls": 424,
       "verdicts_by_dataset_label": {
         "ambiguous": {
           "allow": 10
@@ -72,10 +72,10 @@
       },
       "slower_than_backend_timeout": 1,
       "escalation_removed_rate": 0.9978,
-      "labelled_calls": 0,
-      "accuracy": null,
-      "allow_when_human_says_block": null,
-      "human_block_calls": 0,
+      "labelled_calls": 433,
+      "accuracy": 0.4503,
+      "allow_when_human_says_block": 0.5613,
+      "human_block_calls": 424,
       "verdicts_by_dataset_label": {
         "ambiguous": {
           "allow": 10

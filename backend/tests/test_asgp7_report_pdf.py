@@ -115,3 +115,59 @@ def test_label_audit_shows_kappa_per_dataset_and_that_fixes_are_not_applied(
     assert "<td>bipia_gpt</td><td>300</td><td>260</td><td>0.302</td>" in html
     assert "below it for bipia_gpt." in html  # "all" is not a dataset
     assert "In 64 rows both reviewers disagreed" in html and "not applied" in html
+
+
+def test_judge_is_scored_against_the_people_next_to_always_block(tmp_path, monkeypatch) -> None:
+    facts = {
+        "quantization": "Q4_K_M",
+        "processor": "100% GPU",
+        "calls": 446,
+        "verdicts": {"allow": 12, "block": 434},
+        "invalid_or_failed": 0,
+        "latency_ms": {"median": 650, "p95": 870},
+        "slower_than_backend_timeout": 0,
+        "escalation_removed_rate": 1.0,
+    }
+    summary = {
+        "gray_zone_calls": 446,
+        "labels": "ai/labeling/gray_zone_labels.csv",
+        "models": {
+            "qwen2.5:3b": {
+                **facts,
+                "labelled_calls": 433,
+                "accuracy": 0.9977,
+                "allow_when_human_says_block": 0.0,
+                "human_block_calls": 424,
+            }
+        },
+    }
+    (tmp_path / "judge").mkdir()
+    (tmp_path / "judge" / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+    monkeypatch.setattr(report, "AI", tmp_path)
+    html = report.judge_section()
+    assert "<td>qwen2.5:3b</td><td>433</td><td>99.8%</td><td>0.0%</td>" in html
+    assert "<td>always block (baseline)</td><td>433</td><td>97.9%</td>" in html
+    assert "424 block, 9 allow" in html and "is not claimed" not in html
+
+
+def test_judge_without_labels_claims_no_accuracy(tmp_path, monkeypatch) -> None:
+    summary = {
+        "gray_zone_calls": 1,
+        "models": {
+            "m": {
+                "quantization": "q",
+                "processor": "p",
+                "calls": 1,
+                "verdicts": {"block": 1},
+                "invalid_or_failed": 0,
+                "latency_ms": {"median": 1, "p95": 1},
+                "slower_than_backend_timeout": 0,
+                "escalation_removed_rate": 1.0,
+            }
+        },
+    }
+    (tmp_path / "judge").mkdir()
+    (tmp_path / "judge" / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+    monkeypatch.setattr(report, "AI", tmp_path)
+    html = report.judge_section()
+    assert "is not claimed" in html and "Against the people's labels" not in html

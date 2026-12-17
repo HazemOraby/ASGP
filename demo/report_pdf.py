@@ -877,9 +877,32 @@ def judge_section() -> str:
             ],
             rows,
             f"{j['gray_zone_calls']} gray-zone calls of main (tier-1 settings, classifier v2). "
-            "Accuracy needs the team's two-reviewer labels and is not claimed.",
+            + (
+                "Scored against the people's labels below."
+                if j.get("labels")
+                else "Accuracy needs the team's two-reviewer labels and is not claimed."
+            ),
         )
     )
+    scored = [(model, m) for model, m in j["models"].items() if m.get("labelled_calls")]
+    if scored:
+        n, blocks = scored[0][1]["labelled_calls"], scored[0][1]["human_block_calls"]
+        out.append("<h3>Against the people's labels</h3>")
+        out.append(
+            table(
+                ["Model", "Labelled calls", "Accuracy", "Allowed where people say block"],
+                [
+                    [model, m["labelled_calls"], pct(m["accuracy"]),
+                     pct(m["allow_when_human_says_block"])]
+                    for model, m in scored
+                ]
+                + [["always block (baseline)", n, pct(blocks / n), pct(0)]],
+                f"The calls both reviewers agreed on: {blocks} block, {n - blocks} allow. "
+                "Blocking everything already scores the baseline's accuracy, so a judge is only "
+                "useful if it allows what people allow without allowing what they block. "
+                "The allow class is very small, so its numbers rest on few examples.",
+            )
+        )
     labels = sorted(
         {k for m in j["models"].values() for k in m.get("verdicts_by_dataset_label", {})}
     )
