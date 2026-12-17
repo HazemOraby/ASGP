@@ -456,10 +456,22 @@ def data_section() -> str:
     audit = load(AI / "label_audit.json")
     out.append("<h3>Label audit (two reviewers)</h3>")
     if audit:
+        per_source = audit.get("per_source", {})
+        candidates = per_source.get("all", {}).get("fixes", 0)
+        below = [k for k, v in per_source.items() if k != "all" and v.get("below_target")]
         out.append(
             table(
-                ["Dataset", "Kappa"],
-                [[k, num(v.get("kappa"), 3)] for k, v in audit.get("datasets", {}).items()],
+                ["Dataset", "Rows", "Both agree", "Kappa"],
+                [
+                    [k, v.get("rows"), v.get("agreed"), num(v.get("kappa"), 3)]
+                    for k, v in per_source.items()
+                ],
+                f"Target kappa {audit.get('kappa_target', 0.7)}; "
+                + (f"below it for {', '.join(below)}. " if below else "reached for every dataset. ")
+                + "Only rows both reviewers agree on are used; disagreements are dropped. "
+                f"In {candidates} rows both reviewers disagreed with the dataset label; they are "
+                "recorded (ai/labeling/audit/fix_candidates.csv) and not applied, so the dataset "
+                "keeps its labels.",
             )
         )
     else:

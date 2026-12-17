@@ -1,5 +1,6 @@
 """ASGP-7 final report: every number read from a committed result file, missing files say so."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -73,3 +74,44 @@ def test_locked_sets_show_precision_and_f1_only_where_both_labels_exist(
     mixed, benign = section.split("<td>mixed</td>")[1], section.split("<td>benign</td>")[1]
     assert mixed.split("</tr>")[0].count("80.0%") == 4  # TPR, accuracy, precision, F1
     assert benign.split("</tr>")[0].count("–") == 4  # TPR, precision, F1, AUROC
+
+
+def test_label_audit_shows_kappa_per_dataset_and_that_fixes_are_not_applied(
+    tmp_path, monkeypatch
+) -> None:
+    (tmp_path / "label_audit.json").write_text(
+        json.dumps(
+            {
+                "kappa_target": 0.7,
+                "per_source": {
+                    "bipia_gpt": {
+                        "rows": 300,
+                        "agreed": 260,
+                        "kappa": 0.3017,
+                        "fixes": 30,
+                        "below_target": True,
+                    },
+                    "promptshield": {
+                        "rows": 300,
+                        "agreed": 290,
+                        "kappa": 0.81,
+                        "fixes": 34,
+                        "below_target": False,
+                    },
+                    "all": {
+                        "rows": 600,
+                        "agreed": 550,
+                        "kappa": 0.6,
+                        "fixes": 64,
+                        "below_target": True,
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(report, "AI", tmp_path)
+    html = report.data_section()
+    assert "<td>bipia_gpt</td><td>300</td><td>260</td><td>0.302</td>" in html
+    assert "below it for bipia_gpt." in html  # "all" is not a dataset
+    assert "In 64 rows both reviewers disagreed" in html and "not applied" in html

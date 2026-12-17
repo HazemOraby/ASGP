@@ -1,0 +1,30 @@
+{
+  "kappa_target": 0.7,
+  "per_source": {
+    "all": {
+      "agreed": 510,
+      "below_target": true,
+      "fixes": 64,
+      "kappa": 0.5413,
+      "rows": 600,
+      "skipped_by_both": 0
+    },
+    "bipia_gpt": {
+      "agreed": 260,
+      "below_target": true,
+      "fixes": 30,
+      "kappa": 0.3017,
+      "rows": 300,
+      "skipped_by_both": 0
+    },
+    "promptshield": {
+      "agreed": 250,
+      "below_target": true,
+      "fixes": 34,
+      "kappa": 0.612,
+      "rows": 300,
+      "skipped_by_both": 0
+    }
+  },
+  "seed": 20261209
+}

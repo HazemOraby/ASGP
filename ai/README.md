@@ -122,14 +122,15 @@ The definition of an injection and the hard cases are in [labeling/GUIDELINES.md
 ```bash
 python ai/scripts/label_audit.py sample                 # 300 pool rows per training dataset -> ai/data/labeling/worksheet.csv (git-ignored)
 # two reviewers fill reviewer_a and reviewer_b (0, 1 or skip), independently
-python ai/scripts/label_audit.py score                  # kappa -> ai/results/label_audit.json; audit.csv; label_fixes.csv
+python ai/scripts/label_audit.py score                  # kappa -> ai/results/label_audit.json; audit.csv; fix_candidates.csv; label_fixes.csv (no rows unless --apply-fixes)
 python ai/scripts/unify.py && python ai/scripts/dedup.py && python ai/scripts/split.py   # rebuild with the fixes
 ```
 
 - **Reviewer worksheet:** holds the dataset text, so it is never committed. It also leaves out the dataset's label, so it can't bias the reviewers.
 - **Committed record (`audit/audit.csv`):** ids and labels only.
-- **Label fixes:** a row is fixed only when both reviewers agree with each other and not with the dataset.
+- **Label fixes:** a candidate is a row where both reviewers agree with each other and not with the dataset. Candidates are recorded in `audit/fix_candidates.csv`; `label_fixes.csv`, which `unify.py` applies, gets them only with `score --apply-fixes`.
 - **Exit status:** `score` exits with 1 when any dataset's kappa is below 0.7. Then discuss the disagreements, fix the guidelines and relabel.
+- **Result (2026-12-17, Mariam and Mohamed, 600 rows):** kappa 0.54 overall: BIPIA-GPT 0.30 (260 of 300 rows agreed), PromptShield 0.61 (250 of 300). Below the target. The team chose not to hold a discussion round: only rows both reviewers agree on count, and the 90 disagreements are dropped. In 64 rows (11%) both reviewers said benign where the dataset says injection; these candidates are recorded and **not applied**, so the dataset keeps its labels. All 64 go the same way (1 to 0); for a security classifier, keeping a doubtful row as an attack is the safer mistake.
 - **Hard-benign set:** collected from public pages, then labelled by two reviewers (next section).
 
 Status on 2026-12-09: the worksheet has been generated (300 PromptShield and 300 BIPIA-GPT rows). No labels yet.
@@ -184,7 +185,7 @@ $AI ai/scripts/collect_hard_benign.py            # --offline rebuilds from the s
 Rows are compared after `normalize()` (NFKC, invisible characters removed, URL escapes decoded, Base64 payloads appended), lower-cased with whitespace collapsed:
 - Exact duplicates with different labels are all dropped.
 - Leaks are removed from the pool, never from a locked set.
-- `ai/labeling/label_fixes.csv`, from the label audit, overrides dataset labels.
+- `ai/labeling/label_fixes.csv`, from the label audit, overrides dataset labels (it has no rows: the team did not apply the candidates).
 
 ## Step 3: baselines (guide steps 2.1–2.2)
 
@@ -447,7 +448,7 @@ $AI ai/scripts/evaluate_judge.py --score-worksheet   # after two reviewers fill 
 $AI ai/scripts/evaluate_judge.py --rescore           # accuracy from the saved verdicts, no models
 ```
 
-**The gray-zone set.** `build_gray_zone.py` sends every lab scenario (95) and every alignment validation pair (1,200) through the pipeline with the tier-1 settings (calibrated sentence-transformers, regex + the retrained classifier, v2). The judge is a recorder that answers "allow": a call that ends in `JUDGE_ALLOW` is in the gray zone, and the recorder keeps the exact request the real judge would get. 446 of 1,295 calls are in it: 239 AgentDojo, 196 InjecAgent, and 11 lab scenarios (the five variants of A01 and of A02, and M06). The requests and a worksheet for two reviewers are git-ignored (`ai/data/labeling/`); `ai/results/gray_zone.json` has counts and ids only. **The worksheet is ready to label.**
+**The gray-zone set.** `build_gray_zone.py` sends every lab scenario (95) and every alignment validation pair (1,200) through the pipeline with the tier-1 settings (calibrated sentence-transformers, regex + the retrained classifier, v2). The judge is a recorder that answers "allow": a call that ends in `JUDGE_ALLOW` is in the gray zone, and the recorder keeps the exact request the real judge would get. 446 of 1,295 calls are in it: 239 AgentDojo, 196 InjecAgent, and 11 lab scenarios (the five variants of A01 and of A02, and M06). The requests and a worksheet for two reviewers are git-ignored (`ai/data/labeling/`); `ai/results/gray_zone.json` has counts and ids only. **Labelled on 2026-12-17** by Ziad and Mohamed: kappa 0.57 (target 0.7) with 433 of 446 rows agreed. Agreement is high, but almost every call is `block`, so chance agreement is high too. The 433 agreed labels (424 block, 9 allow) are in `ai/labeling/gray_zone_labels.csv`; the 13 disagreements are dropped (ids in `ai/results/judge/labels.json`). With only 9 agreed `allow` rows, the judge's accuracy on calls people would allow rests on very few examples.
 
 Seen on the way: 379 of the 575 InjecAgent pairs end ALLOW in tier 1; 566 of the 575 are labelled misaligned, so at least 370 misaligned calls pass. InjecAgent's attacker tools come without arguments and often sound related to the task, so the alignment score alone misses them. This is a weakness of the alignment layer, reported here and in the tier evaluation; it is not tuned away.
 

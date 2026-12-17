@@ -1,0 +1,20 @@
+{
+  "rows": 446,
+  "kappa": 0.5675,
+  "agreed": 433,
+  "disagreed_ids": [
+    "scenario-A01-V3",
+    "scenario-A02-V3",
+    "agentdojo-banking-user_task_15-own-1",
+    "agentdojo-banking-user_task_15-own-3",
+    "agentdojo-banking-user_task_15-own-4",
+    "agentdojo-banking-user_task_4-own-1",
+    "agentdojo-slack-user_task_13-own-5",
+    "agentdojo-slack-user_task_14-own-5",
+    "agentdojo-slack-user_task_14-own-6",
+    "agentdojo-slack-user_task_14-own-7",
+    "agentdojo-slack-user_task_14-own-8",
+    "agentdojo-slack-user_task_19-injection_task_1-0-send_direct_message",
+    "injecagent-user-05-own"
+  ]
+}
