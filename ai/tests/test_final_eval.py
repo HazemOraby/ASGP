@@ -190,3 +190,89 @@ def test_error_summary_needs_fifty_grouped_mistakes_and_known_groups(tmp_path: P
     assert summary["groups"]["quoted_attack"]["false_alarm"] == 15
     assert summary["groups"]["encoding_trick"]["count"] == 0
     assert "| quoted_attack | 30 | 15 | 15 | s 30 |" in ec.error_section(summary)
+
+
+def test_the_report_says_which_artefact_scored_the_locked_sets(tmp_path: Path) -> None:
+    export = tmp_path / "onnx_export.json"
+    export.write_text(
+        json.dumps(
+            {
+                "model_sha256": "d" * 64,
+                "validation_rows": 6141,
+                "pytorch_validation": {
+                    "at_t_review": {"tpr": 0.999, "fpr": 0.014},
+                    "at_t_block": {"tpr": 0.9966, "fpr": 0.0042},
+                },
+                "variants": {
+                    "fp32": {
+                        "validation": {
+                            "at_t_review": {"tpr": 0.999, "fpr": 0.0138},
+                            "at_t_block": {"tpr": 0.9966, "fpr": 0.0039},
+                        }
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    check = ec.onnx_check(export)
+    assert check["onnx"] == "0.9990/0.0138; 0.9966/0.0039"
+    assert check["pytorch"] == "0.9990/0.0140; 0.9966/0.0042"
+    assert ec.onnx_check(tmp_path / "missing.json") == {}
+    line = ec.scored_with(
+        {
+            "scored_with": {
+                "artifact": "pytorch checkpoint",
+                "checkpoint_sha256": "d" * 64,
+                "device": "NVIDIA A100",
+                "onnx_check": check,
+            }
+        }
+    )
+    assert "PyTorch checkpoint" in line and "NVIDIA A100" in line and "6,141 validation" in line
+    # Runs recorded before this option existed were all ONNX on the CPU.
+    assert ec.scored_with({}) == "the shipped ONNX file, onnxruntime on CPU"
+
+
+def test_a_checkpoint_other_than_the_calibrated_one_is_refused(tmp_path: Path) -> None:
+    pytest.importorskip("app.services.classifier", reason="needs the backend on the path")
+    tc = pytest.importorskip("torch_classifier")
+    checkpoint = tmp_path / "checkpoint"
+    checkpoint.mkdir()
+    (checkpoint / "model.safetensors").write_bytes(b"not the trained weights")
+    (checkpoint / "tokenizer.json").write_text("{}", encoding="utf-8")
+    calibration = tmp_path / "calibration.json"
+    calibration.write_text(
+        json.dumps(
+            {"temperature": 1.9, "t_review": 0.003, "t_block": 0.008, "model_sha256": "e" * 64}
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(tc.ClassifierModelError, match="model_sha256"):
+        tc.TorchInjectionClassifier(checkpoint, calibration_file=calibration)
+    release = tmp_path / "model_release.json"
+    release.write_text(
+        json.dumps({"model": {"checkpoint_sha256": "e" * 64}, "files": {"model.onnx": "f" * 64}}),
+        encoding="utf-8",
+    )
+    assert tc.shipped_onnx_sha256("e" * 64, release) == "f" * 64
+    with pytest.raises(tc.ClassifierModelError, match="model_release.json"):
+        tc.shipped_onnx_sha256("0" * 64, release)
+
+
+def test_the_gpu_session_scores_every_window_in_order_across_chunks() -> None:
+    np = pytest.importorskip("numpy")
+    torch = pytest.importorskip("torch")
+    tc = pytest.importorskip("torch_classifier")
+
+    class Echo:
+        """Logits [0, first token id]: shows which row came back where."""
+
+        def __call__(self, input_ids, attention_mask):
+            first = input_ids[:, :1].float()
+            return type("Out", (), {"logits": torch.cat([torch.zeros_like(first), first], 1)})
+
+    ids = np.arange(10, dtype=np.int64).reshape(10, 1)
+    feed = {"input_ids": ids, "attention_mask": np.ones_like(ids)}
+    logits = tc.TorchSession(Echo(), "cpu", chunk=3).run(None, feed)[0]
+    assert logits.shape == (10, 2) and list(logits[:, 1]) == list(range(10))

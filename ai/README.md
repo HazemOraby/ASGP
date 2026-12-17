@@ -426,9 +426,17 @@ v4 is the model the final evaluation scores. It was trained with everything abov
 
 ```bash
 $AI ai/scripts/evaluate_classifier.py --model-dir ai/models/injection-classifier/release
+#   or, on a GPU, with the trained checkpoint (same model, same scoring path):
+$AI ai/scripts/evaluate_classifier.py --checkpoint ai/models/injection-classifier/seed-20261211
 # people group at least 50 mistakes in ai/data/labeling/final_errors.csv (column "group"), then:
 $AI ai/scripts/evaluate_classifier.py --summarize-errors
 ```
+
+**On a GPU** (`--checkpoint`, [notebooks/final_eval_colab.ipynb](notebooks/final_eval_colab.ipynb)). On the laptop's CPU the shipped ONNX file needs several hours for the 10 locked sets; the owner chose to run the final evaluation on a Colab GPU instead (2026-12-17).
+- `ai/scripts/torch_classifier.py` reuses the backend's `OnnxInjectionClassifier.score` (normalisation, 512-token windows, highest window, temperature, the window budget per call) and only replaces the ONNX session with the PyTorch checkpoint. The checkpoint must match `model_sha256` in the committed `calibration.json`, and the ONNX file `model_release.json` ships for it is recorded.
+- **Same scores:** on 600 validation rows, the checkpoint on a GPU and the ONNX file on the CPU differed by at most 7.6e-7 in probability, and no row changed band (RTX 3050: 14 s against 300 s). On all 6,141 validation rows the ONNX export gave 99.90% / 1.38% and 99.66% / 0.39% against the checkpoint's 99.90% / 1.40% and 99.66% / 0.42% (`onnx_export.json`).
+- The report and `LOCKED_RUN.json` say which artefact scored the sets (`scored_with`).
+- The notebook reads the checkpoint from Drive, rebuilds the splits (they must match the committed hashes), runs the script once, and saves `results/final/` and the mistakes worksheet to Drive. It stops if Drive already holds a finished run.
 
 How it keeps the once-only rule:
 - every locked file must match its sha256 in `LOCKED.json`, or it stops;
