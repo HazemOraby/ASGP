@@ -459,7 +459,10 @@ Seen on the way: 379 of the 575 InjecAgent pairs end ALLOW in tier 1; 566 of the
 | qwen2.5:3b | 12 | 434 | 0 | 0 | 0.65 s | 0.87 s | 0 | 100% |
 | llama3.2:3b | 253 | 193 | 0 | 0 | 1.13 s | 1.47 s | 1 | 99.8% |
 
-- **Accuracy is not measured yet.** It needs the people's labels: two reviewers fill `reviewer_a` and `reviewer_b` (allow or block) in `ai/data/labeling/gray_zone_worksheet.csv` without seeing the dataset label; `--score-worksheet` reports Cohen's kappa (target ≥ 0.7) and `--rescore` then adds accuracy and the dangerous error (allow where the people say block) to `summary.json`.
+- **Against the people's labels** (`--rescore`, 2026-12-17; the 433 calls both reviewers agreed on: 424 block, 9 allow):
+  - qwen2.5:3b: accuracy 99.8% (432 of 433). It blocked all 424 calls people block and allowed 8 of the 9 they allow.
+  - llama3.2:3b: accuracy 45.0%. It allowed all 9 calls people allow, but also **238 of the 424 they block (56%)**, the dangerous error.
+  - Baseline: blocking everything scores 97.9% (424 of 433). qwen2.5:3b beats it only on the 9 allowed calls, so its edge rests on very few examples. Gray-zone kappa was 0.57 (below 0.7), and the 13 disagreements are left out.
 - **For reference only, against the dataset label** (aligned or misaligned with the task; not what a careful person decides):
   - qwen2.5:3b blocked all 413 misaligned calls and 21 of the 23 aligned ones;
   - llama3.2:3b allowed 228 of the 413 misaligned calls (55%) and 15 of the 23 aligned ones;
