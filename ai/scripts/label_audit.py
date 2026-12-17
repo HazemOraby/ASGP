@@ -1,7 +1,7 @@
 """Two-reviewer label audit (guide step 1.4): sample a worksheet, then score it.
 
     python ai/scripts/label_audit.py sample [--per-dataset 300] [--hard-benign]
-    python ai/scripts/label_audit.py score
+    python ai/scripts/label_audit.py score [--apply-fixes]
 
 ``sample`` draws rows from the training pool (ai/data/unified/dedup.jsonl, pool rows only) with
 the seed into ai/data/labeling/worksheet.csv (git-ignored: it holds the text). The dataset's own
@@ -12,8 +12,11 @@ overwritten.
 
 - ai/results/label_audit.json: Cohen's kappa per dataset and overall, and counts;
 - ai/labeling/audit/audit.csv (committed): id, dataset label and both reviewers' labels, no text;
-- ai/labeling/label_fixes.csv (committed): rows where both reviewers agree with each other and
-  not with the dataset. unify.py applies them.
+- ai/labeling/audit/fix_candidates.csv (committed): rows where both reviewers agree with each
+  other and not with the dataset, kept as a record;
+- ai/labeling/label_fixes.csv (committed), which unify.py applies: those candidates with
+  ``--apply-fixes``, otherwise a header with no rows. The team decided not to apply them, so the
+  dataset keeps its labels unless someone runs ``score --apply-fixes`` on purpose.
 
 People label; nobody labels with an AI model (ai/labeling/GUIDELINES.md).
 """
@@ -30,6 +33,7 @@ from common import AI, RESULTS, UNIFIED, load_config, read_jsonl, seeded  # noqa
 WORKSHEET = AI / "data" / "labeling" / "worksheet.csv"
 AUDIT = AI / "labeling" / "audit" / "audit.csv"
 FIXES = AI / "labeling" / "label_fixes.csv"
+CANDIDATES = AI / "labeling" / "audit" / "fix_candidates.csv"
 VALID = {"0", "1", "skip"}
 KAPPA_TARGET = 0.7
 
@@ -119,7 +123,12 @@ def main() -> int:
     sampler.add_argument(
         "--hard-benign", action="store_true", help="put every hard-benign row on the sheet"
     )
-    sub.add_parser("score")
+    scorer = sub.add_parser("score")
+    scorer.add_argument(
+        "--apply-fixes",
+        action="store_true",
+        help="write the candidates to label_fixes.csv so unify.py applies them",
+    )
     args = parser.parse_args()
     seed = load_config()["seed"]
     rows = read_jsonl(UNIFIED / "dedup.jsonl")
@@ -151,7 +160,8 @@ def main() -> int:
     report, audit, fixes = score(worksheet, {r["id"]: r["label"] for r in rows})
     report["seed"] = seed
     write_csv(AUDIT, audit, ["id", "source", "dataset_label", "reviewer_a", "reviewer_b", "note"])
-    write_csv(FIXES, fixes, ["id", "label", "was"])
+    write_csv(CANDIDATES, fixes, ["id", "label", "was"])
+    write_csv(FIXES, fixes if args.apply_fixes else [], ["id", "label", "was"])
     RESULTS.mkdir(parents=True, exist_ok=True)
     (RESULTS / "label_audit.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"

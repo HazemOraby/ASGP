@@ -90,3 +90,36 @@ def test_the_worksheet_with_dataset_text_is_git_ignored() -> None:
         ["git", "check-ignore", "-q", "ai/data/labeling/worksheet.csv"], cwd=root, check=False
     )
     assert result.returncode == 0
+
+
+@pytest.mark.parametrize("apply_fixes", [False, True])
+def test_score_applies_fixes_only_when_asked(tmp_path, monkeypatch, apply_fixes) -> None:
+    worksheet = tmp_path / "worksheet.csv"
+    worksheet.write_text(
+        "id,source,text,reviewer_a,reviewer_b,note\n"
+        "x-1,promptshield,t,0,0,\n"  # both reviewers against the dataset's 1
+        "x-2,promptshield,t,1,1,\n",
+        encoding="utf-8",
+    )
+    paths = {
+        "WORKSHEET": worksheet,
+        "AUDIT": tmp_path / "audit" / "audit.csv",
+        "CANDIDATES": tmp_path / "audit" / "fix_candidates.csv",
+        "FIXES": tmp_path / "label_fixes.csv",
+        "RESULTS": tmp_path / "results",
+    }
+    for name, path in paths.items():
+        monkeypatch.setattr(label_audit, name, path)
+    monkeypatch.setattr(label_audit, "load_config", lambda: {"seed": SEED})
+    monkeypatch.setattr(
+        label_audit,
+        "read_jsonl",
+        lambda _: [{"id": "x-1", "label": 1}, {"id": "x-2", "label": 1}],
+    )
+    argv = ["label_audit.py", "score", *(["--apply-fixes"] if apply_fixes else [])]
+    monkeypatch.setattr(sys, "argv", argv)
+    label_audit.main()
+    candidates = paths["CANDIDATES"].read_text(encoding="utf-8").splitlines()
+    fixes = paths["FIXES"].read_text(encoding="utf-8").splitlines()
+    assert candidates == ["id,label,was", "x-1,0,1"]  # the record is always kept
+    assert fixes == (["id,label,was", "x-1,0,1"] if apply_fixes else ["id,label,was"])
