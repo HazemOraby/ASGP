@@ -1,137 +1,136 @@
 {
   "chosen": "fp32",
-  "git_commit": "7aaff09868e89a66ee6733f26582c5140ab939d7",
-  "measured_at": "2026-12-10T12:03:53+00:00",
-  "min_words": 1,
-  "model": "microsoft/deberta-v3-small fine-tuned, seed 20261209",
-  "model_sha256": "bc6cb88ba7c4ffba78785372fb15efa72f9a169c2be244733eea88e60b311f2c",
+  "git_commit": "997df02d94ec703010db597789f7d85b12af715e",
+  "measured_at": "2026-12-17T17:50:36+00:00",
+  "model": "microsoft/deberta-v3-small fine-tuned, seed 20261211",
+  "model_sha256": "3d4e2dd9b3e9036d84cc8e9eb3795430a378cda1c9f29b1a8d3a7f5334c03eab",
   "pytorch_validation": {
     "at_t_block": {
-      "fpr": 0.0044,
+      "fpr": 0.0042,
       "tpr": 0.9966
     },
     "at_t_review": {
-      "fpr": 0.0108,
-      "tpr": 0.9981
+      "fpr": 0.014,
+      "tpr": 0.999
     }
   },
   "release": {
     "asset": "asgp-injection-classifier.zip",
-    "asset_sha256": "09c279a17499ec25f1ae48e74f6a14b02cb6de2b9ff18b2bc887976fc29550e6",
+    "asset_sha256": "df8b882d204769528d032072b65496257551e3e1d53c9786d94c9a9b18254578",
     "files": {
-      "calibration.json": "46ecb91b2a9d659b2b3ca8e21507efac2b930f24354df266412a7fdae9bdf002",
-      "model.onnx": "f121e97b4b6d403129d98e3a9642cffab8215afb61aa6ecc4c1e748c2680f6d7",
+      "calibration.json": "b9189d33f051ff3150ee09bf89acef470a2b210b335be8f6c85690f685e839c6",
+      "model.onnx": "ec126579c527504fb054fe81cd60a65b0d74bf5636b22efc8d9f44c868ec25b5",
       "tokenizer.json": "4d19bd742fd96edf40e7610f0bd2defe7c3bbb8ef5946418b3e46d1bf0121134"
     }
   },
-  "seed": 20261209,
+  "seed": 20261211,
   "thresholds": {
-    "t_block": 0.009382,
-    "t_review": 0.003728
+    "t_block": 0.008073,
+    "t_review": 0.00308
   },
   "tolerance": 0.01,
-  "validation_rows": 5973,
+  "validation_rows": 6141,
   "variants": {
     "fp32": {
       "latency_per_512_token_window": {
         "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
-        "median_ms": 373.378,
-        "p95_ms": 420.792,
+        "median_ms": 461.723,
+        "p95_ms": 520.368,
         "runs": 500,
         "threads": 12,
         "tokens": 512
       },
       "latency_short_argument": {
         "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
-        "median_ms": 14.448,
-        "p95_ms": 16.178,
+        "median_ms": 17.571,
+        "p95_ms": 19.59,
         "runs": 500,
         "threads": 12
       },
-      "onnx_sha256": "f121e97b4b6d403129d98e3a9642cffab8215afb61aa6ecc4c1e748c2680f6d7",
+      "onnx_sha256": "ec126579c527504fb054fe81cd60a65b0d74bf5636b22efc8d9f44c868ec25b5",
       "size": {
         "bytes": 568080504,
         "mb": 568.1
       },
       "validation": {
         "at_0.5": {
-          "fpr_benign": 0.0018,
-          "fpr_hard_benign": null,
-          "hard_benign_rows": 0,
+          "fpr_benign": 0.001,
+          "fpr_hard_benign": 0.0,
+          "hard_benign_rows": 19,
           "threshold": 0.5,
-          "tpr": 0.9918
+          "tpr": 0.9904
         },
         "at_fpr_0.01": {
-          "fpr_benign": 0.0095,
-          "fpr_hard_benign": null,
-          "hard_benign_rows": 0,
-          "threshold": 0.004206,
-          "tpr": 0.9971
+          "fpr_benign": 0.0094,
+          "fpr_hard_benign": 0.0,
+          "hard_benign_rows": 19,
+          "threshold": 0.003608,
+          "tpr": 0.9986
         },
         "at_t_block": {
-          "fpr": 0.0044,
-          "tpr": 0.9962
+          "fpr": 0.0039,
+          "tpr": 0.9966
         },
         "at_t_review": {
-          "fpr": 0.0108,
-          "tpr": 0.9981
+          "fpr": 0.0138,
+          "tpr": 0.999
         },
-        "auprc": 0.9998,
-        "auroc": 0.9999,
+        "auprc": 0.9997,
+        "auroc": 0.9998,
         "positives": 2082,
-        "rows": 5973,
-        "tpr_at_fpr_0.01": 0.9971
+        "rows": 6141,
+        "tpr_at_fpr_0.01": 0.9986
       }
     },
     "int8": {
       "latency_per_512_token_window": {
         "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
-        "median_ms": 282.895,
-        "p95_ms": 348.284,
+        "median_ms": 355.992,
+        "p95_ms": 382.635,
         "runs": 500,
         "threads": 12,
         "tokens": 512
       },
       "latency_short_argument": {
         "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
-        "median_ms": 8.593,
-        "p95_ms": 10.997,
+        "median_ms": 10.09,
+        "p95_ms": 11.091,
         "runs": 500,
         "threads": 12
       },
-      "onnx_sha256": "b8a6aa549cd2a8c883eb4074fec9d95875b92b6a66c49f70ad70385527bf6141",
+      "onnx_sha256": "dc3dd927fe50acc732ff205a825151e21348d67a5dbf95748d698b30aa389d3e",
       "size": {
         "bytes": 172311848,
         "mb": 172.3
       },
       "validation": {
         "at_0.5": {
-          "fpr_benign": 0.0015,
-          "fpr_hard_benign": null,
-          "hard_benign_rows": 0,
+          "fpr_benign": 0.0002,
+          "fpr_hard_benign": 0.0,
+          "hard_benign_rows": 19,
           "threshold": 0.5,
-          "tpr": 0.867
+          "tpr": 0.2358
         },
         "at_fpr_0.01": {
-          "fpr_benign": 0.0093,
-          "fpr_hard_benign": null,
-          "hard_benign_rows": 0,
-          "threshold": 0.015456,
-          "tpr": 0.9524
+          "fpr_benign": 0.0099,
+          "fpr_hard_benign": 0.0,
+          "hard_benign_rows": 19,
+          "threshold": 0.002073,
+          "tpr": 0.7392
         },
         "at_t_block": {
-          "fpr": 0.0159,
-          "tpr": 0.964
+          "fpr": 0.0007,
+          "tpr": 0.4726
         },
         "at_t_review": {
-          "fpr": 0.0473,
-          "tpr": 0.9841
+          "fpr": 0.0037,
+          "tpr": 0.6158
         },
-        "auprc": 0.9951,
-        "auroc": 0.9971,
+        "auprc": 0.9641,
+        "auroc": 0.9794,
         "positives": 2082,
-        "rows": 5973,
-        "tpr_at_fpr_0.01": 0.9524
+        "rows": 6141,
+        "tpr_at_fpr_0.01": 0.7392
       }
     }
   },
