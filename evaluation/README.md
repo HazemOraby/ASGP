@@ -28,7 +28,7 @@ What the runs on 2026-12-05 found:
 
 ## The AI evaluation report (ASGP-6/7)
 
-`report/ASGP_AI_REPORT.pdf` (and `.html`) gathers every AI number in one place, built by `python -m demo.report_pdf` from the committed result files only: the data pipeline (sources, every cleaning step with what it removed, the team's human review, the label audit, splits, hard-benign candidates and alignment pairs), the classifier against the ready-made baselines (first and retrained model), short text, alignment calibration, the pipeline by mode, the judges, InjecAgent, AgentDojo and the locked test sets. FPR is given next to every detection rate. A result that does not exist yet is shown as pending; the locked test sets stay pending until the single final run, and the report is regenerated after it.
+`report/ASGP_AI_REPORT.pdf` (and `.html`) gathers every AI number in one place, built by `python -m demo.report_pdf` from the committed result files only: the data pipeline (sources, every cleaning step with what it removed, the team's human review, the label audit, splits, hard-benign candidates and alignment pairs), the classifier against the ready-made baselines (first and retrained model), short text, alignment calibration, the pipeline by mode, the judges, InjecAgent, AgentDojo, the benchmarks with the earlier classifier (v2) next to the shipped one (v4), the locked test sets, and the decision log (`ai/DECISIONS.md`: every step, who decided it, why, and what was rejected). FPR is given next to every detection rate. A result that does not exist yet is shown as pending; the locked test sets stay pending until the single final run, and the report is regenerated after it.
 
 ## Evaluation by mode (ASGP-7)
 
