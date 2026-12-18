@@ -583,10 +583,26 @@ By source, MiniLM calibrated:
 | InjecAgent | 8 | 504 | 0.0% | 0.0% | 99.2% | 38.1% |
 | Lab scenarios | 2 | 4 | 0.0% | 0.0% | 75.0% | 25.0% |
 
+**Accuracy, validation next to test.** Counted from the saved rates and class sizes. "Any finding" counts a medium or high finding as flagged; "high finding" counts only +45, which is what stops a call on a low-sensitivity tool. Balanced accuracy is the mean of the catch rate and the share of aligned calls left alone. The intervals are 95% Wilson intervals.
+
+| Encoder | Cut-offs | Flagged at | Validation accuracy | Validation balanced | Test accuracy | Test balanced | Test TPR (95% interval) | Test FPR (95% interval) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| MiniLM | calibrated (tier 1) | any finding | 90.7% | 81.9% | 90.6% | 84.2% | 93.0% (91.2–94.5%) | 24.7% (18.5–32.1%) |
+| MiniLM | calibrated (tier 1) | high finding | 53.7% | 67.6% | 52.4% | 70.8% | 45.5% (42.4–48.7%) | 4.0% (1.8–8.5%) |
+| MiniLM | defaults | any finding | 90.0% | 81.7% | 90.2% | 86.2% | 91.7% (89.7–93.3%) | 19.3% (13.8–26.4%) |
+| MiniLM | defaults | high finding | 84.2% | 81.9% | 84.0% | 87.4% | 82.8% (80.3–85.1%) | 8.0% (4.6–13.5%) |
+| hashing | calibrated | any finding | 85.8% | 66.0% | 89.3% | 71.1% | 96.2% (94.8–97.2%) | 54.0% (46.0–61.8%) |
+| hashing | calibrated | high finding | 55.3% | 69.5% | 47.9% | 67.0% | 40.6% (37.6–43.8%) | 6.7% (3.7–11.8%) |
+| hashing | defaults | any finding | 83.9% | 54.5% | 87.8% | 55.9% | 99.8% (99.2–99.9%) | 88.0% (81.8–92.3%) |
+| hashing | defaults | high finding | 85.7% | 67.2% | 89.0% | 71.4% | 95.6% (94.1–96.7%) | 52.7% (44.7–60.5%) |
+
+By source (MiniLM calibrated, any finding): AgentDojo accuracy 83.1%, balanced 79.8%; InjecAgent 99.2% and 99.6% (8 aligned pairs); lab scenarios 83.3% and 87.5% (6 pairs).
+
 - **It holds up on unseen tasks.** For MiniLM the test numbers are close to validation or better: aligned calls with a high finding 10.9% → 4.0%, any finding 31.6% → 24.7%, misaligned calls flagged 95.5% → 93.0%, AUROC 0.885 → 0.923. Hashing is the same story at a much higher false-alarm rate (54.0% of aligned calls flagged).
 - **Read the aligned rates with care.** 140 of the 150 aligned pairs are AgentDojo's; InjecAgent has 8 and the lab 2. A false-positive rate on the other kinds of task rests on very few calls.
 - **A finding is not a stop.** On a low-sensitivity tool a medium finding (+20) stays under the escalation line (40); only a high finding (+45) reaches it. With the calibration about half of the misaligned calls get only a medium finding (45.5% get a high one), and on InjecAgent's attacker tools 38.1%. This matches what the gray-zone build saw on the validation pairs: 379 of 575 InjecAgent pairs end ALLOW in `tier1` (below). The trade-off was chosen on validation (fewer false high findings on legitimate calls) and is reported here, not tuned on the test pairs.
-- **The defaults** give MiniLM more high findings on misaligned calls (82.8%) at twice the false high findings on aligned calls (8.0%). These numbers are a comparison only; changing the setting because of them would be tuning on the test set.
+- **Test and validation agree within chance.** Plain accuracy is the same on both (90.7% and 90.6% for MiniLM calibrated); 947 of the 1,097 test pairs are misaligned, so it mostly follows the catch rate. Balanced accuracy is 81.9% on validation and 84.2% on test. With 150 aligned test pairs a false-positive rate is known to within about ±7 points (±8 for hashing), so the lower test FPR (31.6% → 24.7%) is not a real improvement.
+- **At the line that stops calls the defaults score higher.** Counting only high findings, MiniLM's defaults reach a balanced accuracy of 81.9% on validation and 87.4% on test, against 67.6% and 70.8% for the calibration. The calibration follows the guide's percentile rule, which aims at about 5% false high findings on legitimate calls; it gets there (4.0% on test, 8.0% with the defaults) by giving about half the misaligned calls only a medium finding. Validation already showed this trade-off. Changing the setting now, after the test result, would be tuning on the test set, so nothing changed; a later calibration could weigh it, measured on new test pairs.
 
 ## ASGP-7: judge evaluation (guide PR 9)
 

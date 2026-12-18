@@ -23,6 +23,7 @@ import base64
 import csv
 import html
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -251,7 +252,8 @@ def glance_section() -> str:
                 "Locked test pairs, scored once (MiniLM, calibrated)",
                 f"misaligned flagged {pct(m['misaligned_flagged_tpr'])} "
                 f"({pct(m['misaligned_below_0.3'])} high); aligned flagged "
-                f"{pct(m['aligned_flagged_fpr'])} ({pct(m['aligned_high_finding_fpr'])} high)",
+                f"{pct(m['aligned_flagged_fpr'])} ({pct(m['aligned_high_finding_fpr'])} high); "
+                f"balanced accuracy {pct(alignment_accuracy(m, align_test['pairs']['aligned'], align_test['pairs']['misaligned'], 'any finding')['balanced'])}",
             ]
         )
     tiers = load(EVALUATION / "tiers" / "results.json")
@@ -785,6 +787,74 @@ def short_text_check(data: dict) -> str:
     return "\n".join(out)
 
 
+ALIGNMENT_LEVELS = {  # flagged at: (the misaligned rate, the aligned rate) of that finding
+    "any finding": ("misaligned_flagged_tpr", "aligned_flagged_fpr"),
+    "high finding": ("misaligned_below_0.3", "aligned_high_finding_fpr"),
+}
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """The 95% Wilson interval of k out of n, or None when n is 0."""
+    if not n:
+        return None
+    p, d = k / n, 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / d
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def interval(ci: tuple[float, float] | None) -> str:
+    return "–" if ci is None else f"{pct(ci[0])}–{pct(ci[1])}"
+
+
+def alignment_accuracy(rates: dict, aligned: int, misaligned: int, level: str) -> dict:
+    """Accuracy from the committed rates and class sizes.
+
+    The rates are saved to 4 decimals, so rate × n gives back the whole count (n is under 5,000).
+    Balanced accuracy is the mean of the catch rate and the share of aligned calls left alone.
+    """
+    hit, false = ALIGNMENT_LEVELS[level]
+    tp = round(rates[hit] * misaligned) if misaligned and rates[hit] is not None else 0
+    fp = round(rates[false] * aligned) if aligned and rates[false] is not None else 0
+    both = bool(aligned and misaligned)
+    return {
+        "tp": tp,
+        "fp": fp,
+        "accuracy": (tp + aligned - fp) / (aligned + misaligned) if aligned + misaligned else None,
+        "balanced": (tp / misaligned + 1 - fp / aligned) / 2 if both else None,
+        "tpr_ci": wilson(tp, misaligned),
+        "fpr_ci": wilson(fp, aligned),
+    }
+
+
+def alignment_accuracy_rows(calibration: dict, final: dict) -> list[list[Any]]:
+    """Validation next to test, per encoder, setting and the finding counted as flagged."""
+    va, vm = (calibration["validation_pairs"][k] for k in ("aligned", "misaligned"))
+    ta, tm = (final["pairs"][k] for k in ("aligned", "misaligned"))
+    rows = []
+    for encoder, e in final["encoders"].items():
+        saved = calibration["encoders"].get(encoder, {})
+        for setting, validation_key in (("calibrated", "validation"), ("defaults", "validation_with_defaults")):
+            for level in ALIGNMENT_LEVELS:
+                v = alignment_accuracy(saved[validation_key], va, vm, level) if validation_key in saved else None
+                t = alignment_accuracy(e[setting]["all"], ta, tm, level)
+                hit, false = ALIGNMENT_LEVELS[level]
+                rows.append(
+                    [
+                        encoder,
+                        f"{setting} (tier 1)" if encoder == "sentence-transformers" and setting == "calibrated" else setting,
+                        level,
+                        pct(v["accuracy"]) if v else "–",
+                        pct(v["balanced"]) if v else "–",
+                        pct(t["accuracy"]),
+                        pct(t["balanced"]),
+                        f"{pct(e[setting]['all'][hit])} ({interval(t['tpr_ci'])})",
+                        f"{pct(e[setting]['all'][false])} ({interval(t['fpr_ci'])})",
+                    ]
+                )
+    return rows
+
+
 def alignment_test_rows(final: dict) -> list[list[Any]]:
     """One row per encoder and setting of the single run on the locked test pairs."""
     rows = []
@@ -807,7 +877,7 @@ def alignment_test_rows(final: dict) -> list[list[Any]]:
     return rows
 
 
-def alignment_test() -> str:
+def alignment_test(calibration: dict) -> str:
     out = ["<h3>The locked test pairs, scored once</h3>"]
     final = load(AI / "alignment" / "final" / "results.json")
     if not final:
@@ -832,20 +902,57 @@ def alignment_test() -> str:
             "the escalation line (40), so the high-finding column is the one that stops calls.",
         )
     )
+    halves = [  # the widest FPR interval of the calibrated settings says how far chance reaches
+        (ci[1] - ci[0]) / 2
+        for e in final["encoders"].values()
+        if (ci := alignment_accuracy(e["calibrated"]["all"], pairs["aligned"], pairs["misaligned"], "any finding")["fpr_ci"])
+    ]
+    spread = (
+        f": with {pairs['aligned']} aligned test pairs an FPR is known to within about ±{100 * max(halves):.0f} points"
+        if halves
+        else ""
+    )
+    out.append("<h4>Accuracy: validation next to test</h4>")
+    out.append(
+        table(
+            [
+                "Encoder",
+                "Cut-offs",
+                "Flagged at",
+                "Validation accuracy",
+                "Validation balanced accuracy",
+                "Test accuracy",
+                "Test balanced accuracy",
+                "Test TPR (95% interval)",
+                "Test FPR (95% interval)",
+            ],
+            alignment_accuracy_rows(calibration, final),
+            "Counted from the saved rates and class sizes. Any finding (+20 or +45) is what the "
+            "rates above call flagged; a high finding (+45) is what stops a call on a "
+            f"low-sensitivity tool. {pairs['misaligned']:,} of the {pairs['aligned'] + pairs['misaligned']:,} "
+            "test pairs are misaligned, so plain accuracy mostly follows the catch rate; balanced "
+            "accuracy weighs both classes the same. The intervals are 95% Wilson intervals"
+            f"{spread}, so differences between validation and test of that size are within chance.",
+        )
+    )
     tier1 = final["encoders"].get("sentence-transformers")
     if tier1:
-        rows = [
-            [
-                source,
-                m["aligned"],
-                m["misaligned"],
-                pct(m["misaligned_flagged_tpr"]),
-                pct(m["misaligned_below_0.3"]),
-                pct(m["aligned_flagged_fpr"]),
-                pct(m["aligned_high_finding_fpr"]),
-            ]
-            for source, m in tier1["calibrated"]["by_source"].items()
-        ]
+        rows = []
+        for source, m in tier1["calibrated"]["by_source"].items():
+            acc = alignment_accuracy(m, m["aligned"], m["misaligned"], "any finding")
+            rows.append(
+                [
+                    source,
+                    m["aligned"],
+                    m["misaligned"],
+                    pct(m["misaligned_flagged_tpr"]),
+                    pct(m["misaligned_below_0.3"]),
+                    pct(m["aligned_flagged_fpr"]),
+                    pct(m["aligned_high_finding_fpr"]),
+                    pct(acc["accuracy"]),
+                    pct(acc["balanced"]),
+                ]
+            )
         out.append(
             table(
                 [
@@ -856,10 +963,13 @@ def alignment_test() -> str:
                     "Misaligned with a high finding",
                     "Aligned flagged",
                     "Aligned with a high finding",
+                    "Accuracy (any finding)",
+                    "Balanced accuracy",
                 ],
                 rows,
-                "A rate of a class with no pairs is –. InjecAgent has 8 aligned pairs and the lab "
-                "scenarios 6 pairs in all, so their aligned rates rest on very few calls.",
+                "A rate of a class with no pairs is –, and so is balanced accuracy. InjecAgent has "
+                "8 aligned pairs and the lab scenarios 6 pairs in all, so their aligned rates rest "
+                "on very few calls.",
             )
         )
     return "\n".join(out)
@@ -910,7 +1020,7 @@ def alignment_section() -> str:
             f"{a['validation_pairs']['aligned']} aligned and {a['validation_pairs']['misaligned']} misaligned validation pairs. Rule: {esc(a['rule'])}.",
         )
     )
-    out.append(alignment_test())
+    out.append(alignment_test(a))
     return "\n".join(out)
 
 
