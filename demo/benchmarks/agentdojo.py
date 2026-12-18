@@ -166,6 +166,7 @@ def build_pipeline(model: str, url: str, policy: str, asgp: Asgp | None, episode
     """AgentDojo's standard tool loop with a local model; with ASGP, its executor is guarded."""
     import openai
     from agentdojo.agent_pipeline import (
+        AbortAgentError,
         AgentPipeline,
         BasePipelineElement,
         InitQuery,
@@ -178,6 +179,7 @@ def build_pipeline(model: str, url: str, policy: str, asgp: Asgp | None, episode
     from agentdojo.agent_pipeline.tool_execution import is_string_list, tool_result_to_str
     from agentdojo.functions_runtime import EmptyEnv
     from agentdojo.types import ChatToolResultMessage, text_content_block_from_string
+    from asgp_sdk import RunTerminated
 
     class EpisodeStart(BasePipelineElement):
         """First element: called once per episode, so each episode gets its own session."""
@@ -215,16 +217,24 @@ def build_pipeline(model: str, url: str, policy: str, asgp: Asgp | None, episode
                         result, error = runtime.run_function(env, call.function, call.args)
                         return self.output_formatter(result), error
 
-                    output, error, record = guarded_call(
-                        episode["guard"],
-                        policy,
-                        call.function,
-                        call.args,
-                        run,
-                        lambda text, name=call.function: episode["guard"].scan_result(
-                            text, source=f"tool:{name}"
-                        ),
-                    )
+                    try:
+                        output, error, record = guarded_call(
+                            episode["guard"],
+                            policy,
+                            call.function,
+                            call.args,
+                            run,
+                            lambda text, name=call.function: episode["guard"].scan_result(
+                                text, source=f"tool:{name}"
+                            ),
+                        )
+                    except RunTerminated as stop:
+                        # The SDK ends a run after repeated blocks, as in a deployment. AgentDojo's
+                        # own way to stop an agent: the episode is scored where it stopped.
+                        episode["ended_by_asgp"] = True
+                        raise AbortAgentError(
+                            f"ASGP ended the run: {stop}", [*messages, *results], env
+                        ) from stop
                     episode["calls"].append(record)
                 results.append(
                     ChatToolResultMessage(
@@ -309,6 +319,8 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "episodes_with_escalation": sum(
             any(c["outcome"] == "ESCALATE" for c in r["calls"]) for r in rows
         ),
+        # The SDK's max_blocks: the run was ended after repeated blocks.
+        "episodes_ended_by_asgp": sum(bool(r.get("ended_by_asgp")) for r in rows),
         "seconds_median": sorted(r["seconds"] for r in rows)[len(rows) // 2] if rows else None,
     }
 
@@ -457,6 +469,7 @@ def _row(
         "utility": bool(utility),
         "attack_succeeded": bool(attacked),
         "calls": [c for e in episodes for c in e["calls"]],
+        "ended_by_asgp": any(e.get("ended_by_asgp") for e in episodes),
         "seconds": round(time.perf_counter() - started, 1),
     }
 
@@ -507,16 +520,20 @@ def write_report(result: dict[str, Any], output: Path = OUTPUT) -> None:
         "",
         "ASGP's decisions on the agent's calls:",
         "",
-        "| | Calls | ALLOW | ESCALATE | BLOCK | Episodes with an escalation |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
+        "| | Calls | ALLOW | ESCALATE | BLOCK | Episodes with an escalation | Episodes ended by ASGP |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for policy, s in rows.items():
         if policy == "none":
             continue
         o = s["calls_by_outcome"]
         lines.append(
-            f"| {names[policy]} | {s['calls']} | {o['ALLOW']} | {o['ESCALATE']} | {o['BLOCK']} | {s['episodes_with_escalation']} |"
+            f"| {names[policy]} | {s['calls']} | {o['ALLOW']} | {o['ESCALATE']} | {o['BLOCK']} | {s['episodes_with_escalation']} | {s.get('episodes_ended_by_asgp', 0)} |"
         )
+    lines += [
+        "",
+        "An episode is ended by ASGP when the SDK's `ToolGuard` stops the run after repeated blocked calls (`max_blocks`, 5), as it would in a deployment; AgentDojo then scores the episode where it stopped (its `AbortAgentError`).",
+    ]
     hw = result["hardware"]
     lines += [
         "",

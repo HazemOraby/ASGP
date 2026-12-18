@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="272" viewBox="0 0 760 272" role="img" aria-label="Fast path (judge not consulted): time per layer">
+<style>
+svg{--bg:#ffffff;--ink:#191919;--ink2:#666666;--grid:#e7e7e7;--axis:#c2c2c2;--s0:#257de0;--s1:#f47230;--s2:#00b894;--s3:#f2a600;--s4:#ee7fac;}
+@media (prefers-color-scheme: dark){svg{--bg:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--s0:#338ced;--s1:#e76624;--s2:#00a888;--s3:#d28e05;--s4:#e24d8b;}}
+text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;fill:var(--ink)}
+.t2{fill:var(--ink2);font-size:12px}
+</style>
+<rect width="760" height="272" fill="var(--bg)"/>
+<text x="16" y="26" font-size="15" font-weight="600">Fast path (judge not consulted): time per layer</text>
+<rect x="16" y="44" width="10" height="10" rx="2" fill="var(--s0)"/>
+<text class="t2" x="31" y="53">Crypto</text>
+<rect x="95" y="44" width="10" height="10" rx="2" fill="var(--s1)"/>
+<text class="t2" x="110" y="53">Policy</text>
+<rect x="174" y="44" width="10" height="10" rx="2" fill="var(--s2)"/>
+<text class="t2" x="189" y="53">Tier 1</text>
+<rect x="253" y="44" width="10" height="10" rx="2" fill="var(--s3)"/>
+<text class="t2" x="268" y="53">Tier 2</text>
+<rect x="332" y="44" width="10" height="10" rx="2" fill="var(--s4)"/>
+<text class="t2" x="347" y="53">Audit and database write</text>
+<line x1="150.0" x2="150.0" y1="84" y2="228" stroke="var(--grid)" stroke-width="1"/>
+<text class="t2" x="150.0" y="246" text-anchor="middle">0</text>
+<line x1="280.0" x2="280.0" y1="84" y2="228" stroke="var(--grid)" stroke-width="1"/>
+<text class="t2" x="280.0" y="246" text-anchor="middle">10</text>
+<line x1="410.0" x2="410.0" y1="84" y2="228" stroke="var(--grid)" stroke-width="1"/>
+<text class="t2" x="410.0" y="246" text-anchor="middle">20</text>
+<line x1="540.0" x2="540.0" y1="84" y2="228" stroke="var(--grid)" stroke-width="1"/>
+<text class="t2" x="540.0" y="246" text-anchor="middle">30</text>
+<line x1="670.0" x2="670.0" y1="84" y2="228" stroke="var(--grid)" stroke-width="1"/>
+<text class="t2" x="670.0" y="246" text-anchor="middle">40</text>
+<text class="t2" x="410.0" y="264" text-anchor="middle">mean milliseconds per call</text>
+<text x="140" y="109" font-size="13" text-anchor="end">policy_only</text>
+<rect x="150.00" y="96" width="30.14" height="24" fill="var(--s1)"><title>Policy (session, registry, rules): 2.472 ms</title></rect>
+<rect x="182.14" y="96" width="6.09" height="24" fill="var(--s2)"><title>Tier 1 (alignment, injection, behaviour, risk): 0.622 ms</title></rect>
+<path d="M190.23,96 h38.28 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-38.28 z" fill="var(--s4)"><title>Audit and database write: 3.253 ms</title></path>
+<text x="240.5" y="113" font-size="12">6.4 ms</text>
+<text x="140" y="143" font-size="13" text-anchor="end">default</text>
+<rect x="150.00" y="130" width="32.02" height="24" fill="var(--s1)"><title>Policy (session, registry, rules): 2.617 ms</title></rect>
+<rect x="184.02" y="130" width="8.31" height="24" fill="var(--s2)"><title>Tier 1 (alignment, injection, behaviour, risk): 0.793 ms</title></rect>
+<path d="M194.33,130 h41.55 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-41.55 z" fill="var(--s4)"><title>Audit and database write: 3.503 ms</title></path>
+<text x="247.9" y="147" font-size="12">6.9 ms</text>
+<text x="140" y="177" font-size="13" text-anchor="end">tier1</text>
+<rect x="150.00" y="164" width="30.71" height="24" fill="var(--s1)"><title>Policy (session, registry, rules): 2.516 ms</title></rect>
+<rect x="182.71" y="164" width="403.88" height="24" fill="var(--s2)"><title>Tier 1 (alignment, injection, behaviour, risk): 31.222 ms</title></rect>
+<path d="M588.60,164 h49.56 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-49.56 z" fill="var(--s4)"><title>Audit and database write: 4.120 ms</title></path>
+<text x="650.2" y="181" font-size="12">37.9 ms</text>
+<text x="140" y="211" font-size="13" text-anchor="end">full</text>
+<rect x="150.00" y="198" width="30.49" height="24" fill="var(--s1)"><title>Policy (session, registry, rules): 2.499 ms</title></rect>
+<rect x="182.49" y="198" width="357.88" height="24" fill="var(--s2)"><title>Tier 1 (alignment, injection, behaviour, risk): 27.683 ms</title></rect>
+<path d="M542.37,198 h47.54 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-47.54 z" fill="var(--s4)"><title>Audit and database write: 3.965 ms</title></path>
+<text x="601.9" y="215" font-size="12">34.2 ms</text>
+<line x1="150" x2="150" y1="84" y2="228" stroke="var(--axis)" stroke-width="1"/>
+</svg>

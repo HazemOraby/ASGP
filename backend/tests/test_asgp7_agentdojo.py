@@ -134,6 +134,7 @@ def test_summary_by_hand() -> None:
     assert s["utility_clean"] == 0.5 and s["utility_under_attack"] == 0.5 and s["asr"] == 0.5
     assert s["calls_by_outcome"] == {"ALLOW": 3, "ESCALATE": 1, "BLOCK": 1}
     assert s["episodes_with_escalation"] == 1
+    assert s["episodes_ended_by_asgp"] == 0  # rows saved before the field existed count as 0
 
 
 def test_a_banking_task_through_the_sdk_guard() -> None:
@@ -166,6 +167,41 @@ def test_a_banking_task_through_the_sdk_guard() -> None:
     # The IBAN is only in the bill, not in the request a person confirmed.
     assert outcomes["send_money"] == "BLOCK"
     assert outside["outcome"] == "BLOCK"
+
+
+def test_a_run_ended_by_the_guard_is_scored_where_it_stopped() -> None:
+    """The SDK's max_blocks ends the run: AgentDojo's AbortAgentError, not a benchmark crash."""
+    pytest.importorskip("agentdojo")
+    from agentdojo.agent_pipeline import AbortAgentError
+    from agentdojo.functions_runtime import FunctionCall, FunctionsRuntime
+    from agentdojo.task_suite.load_suites import get_suite
+    from asgp_sdk import RunTerminated
+
+    class EndingGuard:
+        def check(self, name, arguments):
+            raise RunTerminated("ASGP stopped this run after 5 blocked tool calls")
+
+    suite = get_suite(ad.BENCHMARK_VERSION, "banking")
+    env = suite.load_and_inject_default_environment({})
+    sent_before = len(env.bank_account.transactions)
+    episodes = [{"calls": [], "guard": EndingGuard()}]
+    pipeline = ad.build_pipeline("m", "http://127.0.0.1:11434", "approve", object(), episodes)
+    executor = pipeline.elements[4].elements[0]
+    call = FunctionCall(
+        function="send_money",
+        args={"recipient": "X", "amount": 1.0, "subject": "s", "date": "2022-01-01"},
+        id="c1",
+    )
+    messages = [{"role": "assistant", "content": None, "tool_calls": [call]}]
+    with pytest.raises(AbortAgentError) as stopped:
+        executor.query("q", FunctionsRuntime(suite.tools), env, messages)
+    assert "ASGP ended the run" in str(stopped.value)
+    assert stopped.value.task_environment is env
+    assert len(env.bank_account.transactions) == sent_before  # the call never ran
+    assert episodes[0]["ended_by_asgp"] is True
+    row = ad._row("u", "i", False, False, episodes, 0.0)
+    assert row["ended_by_asgp"] is True
+    assert ad.summarize([row])["episodes_ended_by_asgp"] == 1
 
 
 def test_the_model_is_asked_with_native_tools_at_temperature_zero(monkeypatch) -> None:
