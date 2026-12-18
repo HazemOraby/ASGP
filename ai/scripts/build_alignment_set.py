@@ -24,7 +24,7 @@ Benchmark tools have no ASGP category, so their category is ``other``. The backe
 tool name, as it does for any tool.
 
 Pairs are split by **task**, never by row: validation (calibration) and test (held out, written
-to ai/results/alignment/LOCKED.json and scored only in the final evaluation).
+to ai/results/alignment/LOCKED.json and scored once, by evaluate_alignment.py).
 """
 
 import ast

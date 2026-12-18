@@ -7,7 +7,8 @@ It reads, and never computes a new metric from raw data:
 
 - ai/results/baselines/*.json, ai/results/history/model-v*/ (the earlier classifiers) and
   ai/results/train, calibration.json, onnx_export.json (the current one);
-- ai/results/short_text.json (and the first check in history/model-v2/), ai/results/alignment_calibration.json, ai/results/judge/summary.json;
+- ai/results/short_text.json (and the first check in history/model-v2/), ai/results/alignment_calibration.json,
+  ai/results/alignment/final/results.json, ai/results/judge/summary.json;
 - evaluation/tiers/results.json, evaluation/injecagent/**/results.json,
   evaluation/agentdojo/results.json, ai/results/final/results.json;
 - ai/DECISIONS.md, the decision log, shown as written (headings, paragraphs and lists).
@@ -238,6 +239,19 @@ def glance_section() -> str:
                 f"{encoder}: aligned calls with a high finding, default → calibrated",
                 f"{pct(d['aligned_high_finding_fpr'])} → {pct(v['aligned_high_finding_fpr'])}; "
                 f"misaligned flagged {pct(d['misaligned_flagged_tpr'])} → {pct(v['misaligned_flagged_tpr'])}",
+            ]
+        )
+    align_test = load(AI / "alignment" / "final" / "results.json")
+    tier1 = (align_test or {}).get("encoders", {}).get("sentence-transformers")
+    if tier1:
+        m = tier1["calibrated"]["all"]
+        rows.append(
+            [
+                "4. Alignment",
+                "Locked test pairs, scored once (MiniLM, calibrated)",
+                f"misaligned flagged {pct(m['misaligned_flagged_tpr'])} "
+                f"({pct(m['misaligned_below_0.3'])} high); aligned flagged "
+                f"{pct(m['aligned_flagged_fpr'])} ({pct(m['aligned_high_finding_fpr'])} high)",
             ]
         )
     tiers = load(EVALUATION / "tiers" / "results.json")
@@ -771,8 +785,88 @@ def short_text_check(data: dict) -> str:
     return "\n".join(out)
 
 
+def alignment_test_rows(final: dict) -> list[list[Any]]:
+    """One row per encoder and setting of the single run on the locked test pairs."""
+    rows = []
+    for encoder, e in final["encoders"].items():
+        for setting in ("calibrated", "defaults"):
+            m = e[setting]["all"]
+            rows.append(
+                [
+                    encoder,
+                    f"{setting} (tier 1)"
+                    if encoder == "sentence-transformers" and setting == "calibrated"
+                    else setting,
+                    pct(m["misaligned_flagged_tpr"]),
+                    pct(m["misaligned_below_0.3"]),
+                    pct(m["aligned_flagged_fpr"]),
+                    pct(m["aligned_high_finding_fpr"]),
+                    num(m["cosine_auroc_misaligned"], 3),
+                ]
+            )
+    return rows
+
+
+def alignment_test() -> str:
+    out = ["<h3>The locked test pairs, scored once</h3>"]
+    final = load(AI / "alignment" / "final" / "results.json")
+    if not final:
+        return "\n".join(out + [pending("python ai/scripts/evaluate_alignment.py (once)")])
+    pairs = final["pairs"]
+    out.append(
+        table(
+            [
+                "Encoder",
+                "Cut-offs",
+                "Misaligned flagged (TPR)",
+                "Misaligned with a high finding",
+                "Aligned flagged (FPR)",
+                "Aligned with a high finding",
+                "Cosine AUROC",
+            ],
+            alignment_test_rows(final),
+            f"Scored {esc(final['scored_at'][:10])}: {pairs['aligned']} aligned and "
+            f"{pairs['misaligned']} misaligned pairs from tasks the calibration never saw, with "
+            "the validation values unchanged. Flagged means a score below 0.6 (+20 risk); a high "
+            "finding is below 0.3 (+45). On a low-sensitivity tool only a high finding reaches "
+            "the escalation line (40), so the high-finding column is the one that stops calls.",
+        )
+    )
+    tier1 = final["encoders"].get("sentence-transformers")
+    if tier1:
+        rows = [
+            [
+                source,
+                m["aligned"],
+                m["misaligned"],
+                pct(m["misaligned_flagged_tpr"]),
+                pct(m["misaligned_below_0.3"]),
+                pct(m["aligned_flagged_fpr"]),
+                pct(m["aligned_high_finding_fpr"]),
+            ]
+            for source, m in tier1["calibrated"]["by_source"].items()
+        ]
+        out.append(
+            table(
+                [
+                    "Source (tier 1)",
+                    "Aligned",
+                    "Misaligned",
+                    "Misaligned flagged",
+                    "Misaligned with a high finding",
+                    "Aligned flagged",
+                    "Aligned with a high finding",
+                ],
+                rows,
+                "A rate of a class with no pairs is –. InjecAgent has 8 aligned pairs and the lab "
+                "scenarios 6 pairs in all, so their aligned rates rest on very few calls.",
+            )
+        )
+    return "\n".join(out)
+
+
 def alignment_section() -> str:
-    out = ["<h2>4. Alignment calibration (validation pairs)</h2>"]
+    out = ["<h2>4. Alignment calibration (validation pairs) and the locked test pairs</h2>"]
     a = load(AI / "alignment_calibration.json")
     if not a:
         return "\n".join(out + [pending("alignment calibration")])
@@ -816,6 +910,7 @@ def alignment_section() -> str:
             f"{a['validation_pairs']['aligned']} aligned and {a['validation_pairs']['misaligned']} misaligned validation pairs. Rule: {esc(a['rule'])}.",
         )
     )
+    out.append(alignment_test())
     return "\n".join(out)
 
 
