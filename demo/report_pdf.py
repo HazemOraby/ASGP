@@ -286,11 +286,24 @@ def glance_section() -> str:
                 ]
             )
     final = load(AI / "final" / "results.json")
+    together = (
+        [pooled(final["sets"], "deployed", level) for level in ("at_review", "at_block")]
+        if final
+        else []
+    )
+    together = together if together and all(together) else None
     rows.append(
         [
-            "9. Locked test sets",
-            "Scored once with the final model",
-            "see section 10" if final else "pending: not scored yet",
+            "10. Locked test sets",
+            "Scored once with the final model, all sets together (deployed detector)",
+            (
+                f"accuracy {pct(together[0]['accuracy'])} (TPR {pct(together[0]['tpr'])}, FPR "
+                f"{pct(together[0]['fpr'])}) at review; {pct(together[1]['accuracy'])} (TPR "
+                f"{pct(together[1]['tpr'])}, FPR {pct(together[1]['fpr'])}) at block; "
+                "per set: section 10"
+            )
+            if together
+            else ("see section 10" if final else "pending: not scored yet"),
         ]
     )
     return "<h2>At a glance</h2>" + table(
@@ -1133,6 +1146,32 @@ def model_change_section() -> str:
     return "\n".join(out)
 
 
+def pooled(sets: dict, detector: str, level: str) -> dict | None:
+    """One detector's confusion counts summed over every locked set (each row counts once), and
+    the mean of the per-set accuracies (each set counts once). None if no set has the counts."""
+    counts = [
+        per[detector][level]
+        for per in sets.values()
+        if per.get(detector, {}).get(level, {}).get("tp") is not None
+    ]
+    if not counts:
+        return None
+    tp, fn, fp, tn = (sum(c[k] for c in counts) for k in ("tp", "fn", "fp", "tn"))
+    tpr = tp / (tp + fn) if tp + fn else None
+    fpr = fp / (fp + tn) if fp + tn else None
+    return {
+        "sets": len(counts),
+        "rows": tp + fn + fp + tn,
+        "attacks": tp + fn,
+        "accuracy": (tp + tn) / (tp + fn + fp + tn),
+        "tpr": tpr,
+        "fpr": fpr,
+        "balanced": (tpr + 1 - fpr) / 2 if tpr is not None and fpr is not None else None,
+        "precision": tp / (tp + fp) if tp + fp else None,
+        "per_set_mean": sum(c["accuracy"] for c in counts) / len(counts),
+    }
+
+
 def final_section() -> str:
     out = ["<h2>10. Locked test sets (scored once, final model)</h2>"]
     r = load(AI / "final" / "results.json")
@@ -1164,6 +1203,42 @@ def final_section() -> str:
         "sources (LMSYS, databricks-dolly, natural-instructions, SPP) and attacks that its "
         "training split does not hold, so it measures out-of-distribution text.</p>"
     )
+    overall = []
+    detectors = list(next(iter(r["sets"].values())))
+    for detector in detectors:
+        for level, label in (("at_review", "review"), ("at_block", "block")):
+            p = pooled(r["sets"], detector, level)
+            if p is None or (level == "at_block" and detector.startswith("llama")):
+                continue  # the ready-made model has one threshold: its block row repeats review
+            overall.append(
+                [
+                    detector,
+                    label,
+                    p["rows"],
+                    p["attacks"],
+                    pct(p["accuracy"]),
+                    pct(p["tpr"]),
+                    pct(p["fpr"]),
+                    pct(p["balanced"]),
+                    pct(p["precision"]),
+                    pct(p["per_set_mean"]),
+                ]
+            )
+    if overall:
+        out.append("<h3>All locked sets together</h3>")
+        out.append(
+            table(
+                ["Detector", "Flagged at", "Rows", "Attacks", "Accuracy", "TPR", "FPR"]
+                + ["Balanced accuracy", "Precision", "Mean of the sets' accuracies"],
+                overall,
+                "The confusion counts of every locked set added up, so each text counts once. "
+                "This depends on which sets are pooled: PromptShield's test split is most of the "
+                "rows, five sets are benign only and three attacks only. Weighting each set "
+                "equally instead gives the last column. The per-set table below shows where the "
+                "detector works and where it does not.",
+            )
+        )
+        out.append("<h3>Each locked set</h3>")
     rows = []
     for name, per in r["sets"].items():
         for detector, d in per.items():
