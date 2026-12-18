@@ -2,6 +2,8 @@
 
 This folder holds the work behind ASGP-6 (an injection classifier that replaces the five-regex detector) and the measurements for ASGP-7. It follows the team's "ASGP AI work: step-by-step implementation guide" (Dec 2026). Only the small runtime piece ships with the backend: `backend/app/services/normalization.py`, used by both training and serving. The scripts here never run in the backend or in CI.
 
+**Every step and decision, with who took it, why and what was rejected:** [DECISIONS.md](DECISIONS.md) (also section 11 of the report PDF).
+
 **Never committed:** dataset rows, model weights and tokens. The scripts download and rebuild them. Committed files hold only revisions, hashes, counts, ids and metrics.
 
 ## Setup

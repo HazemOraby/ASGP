@@ -9,7 +9,8 @@ It reads, and never computes a new metric from raw data:
   ai/results/train, calibration.json, onnx_export.json (the current one);
 - ai/results/short_text.json (and the first check in history/model-v2/), ai/results/alignment_calibration.json, ai/results/judge/summary.json;
 - evaluation/tiers/results.json, evaluation/injecagent/**/results.json,
-  evaluation/agentdojo/results.json, ai/results/final/results.json.
+  evaluation/agentdojo/results.json, ai/results/final/results.json;
+- ai/DECISIONS.md, the decision log, shown as written (headings, paragraphs and lists).
 
 A file that does not exist yet becomes a "pending" note, never a number. Charts are drawn from
 the same values as the table beside them. The PDF is printed by a local Chrome or Edge in
@@ -34,6 +35,7 @@ AI = ROOT / "ai" / "results"
 DATA = ROOT / "ai" / "data"
 LABELING = ROOT / "ai" / "labeling"
 EVALUATION = ROOT / "evaluation"
+DECISIONS = ROOT / "ai" / "DECISIONS.md"
 OUTPUT = EVALUATION / "report"
 INK, MUTED, GRID = "#1f1f1f", "#5f5f5f", "#e6e6e6"
 BROWSERS = (
@@ -1211,6 +1213,73 @@ figure svg, figure img {{ width: 100%; height: auto; }}
 """
 
 
+def inline(text: str) -> str:
+    """One line of the decision log: `code`, **bold**, *italic*; a link keeps only its text."""
+    out = esc(re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text))
+    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
+    out = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", out)
+    return re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<em>\1</em>", out)
+
+
+def markdown(text: str) -> str:
+    """The small Markdown the decision log uses: ## and ### headings, paragraphs, two-level lists.
+    The document's own # title is left out: the section has its heading."""
+    out: list[str] = []
+    paragraph: list[str] = []
+    depth = 0  # open list levels
+
+    def flush() -> None:
+        if paragraph:
+            out.append(f"<p>{inline(' '.join(paragraph))}</p>\n")
+            paragraph.clear()
+
+    def close(to: int) -> None:
+        nonlocal depth
+        while depth > to:
+            out.append("</li></ul>")
+            depth -= 1
+
+    blank = False  # the previous line was empty
+    for line in text.splitlines():
+        item = re.match(r"^( *)- (.*)$", line)
+        after_blank, blank = blank, not line.strip()
+        if item:
+            flush()
+            level = 1 + len(item.group(1)) // 2
+            if level > depth:
+                while depth < level:
+                    out.append("<ul><li>")
+                    depth += 1
+            else:
+                close(level)
+                out.append("</li><li>")
+            out.append(inline(item.group(2)))
+        elif not line.strip():
+            flush()
+        elif line.startswith("#"):
+            flush()
+            close(0)
+            hashes = len(line) - len(line.lstrip("#"))
+            if hashes > 1:
+                level = min(hashes + 1, 4)
+                out.append(f"<h{level}>{inline(line[hashes:].strip())}</h{level}>\n")
+        elif depth and not after_blank:  # a list item's continuation line
+            out.append(" " + inline(line.strip()))
+        else:  # text after a blank line ends the list
+            close(0)
+            paragraph.append(line.strip())
+    flush()
+    close(0)
+    return "".join(out)
+
+
+def decisions_section() -> str:
+    out = ["<h2>11. Decision log: every step, who decided it and why</h2>"]
+    if not DECISIONS.exists():
+        return "\n".join(out + [pending("ai/DECISIONS.md")])
+    return "\n".join(out + [markdown(DECISIONS.read_text(encoding="utf-8"))])
+
+
 def build() -> str:
     hardware = (load(EVALUATION / "tiers" / "results.json") or {}).get("hardware", {})
     sections = [
@@ -1225,6 +1294,7 @@ def build() -> str:
         agentdojo_section(),
         model_change_section(),
         final_section(),
+        decisions_section(),
     ]
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light">
 <title>ASGP AI evaluation report</title><style>{STYLE}</style></head><body>

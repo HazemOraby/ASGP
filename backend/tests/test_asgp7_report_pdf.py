@@ -192,6 +192,40 @@ def test_every_trained_classifier_is_shown_with_the_rejected_one_marked() -> Non
     assert "Short replies flagged at t_review / t_block" in page
 
 
+def test_the_decision_log_is_shown_as_written(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(report, "DECISIONS", tmp_path / "DECISIONS.md")
+    assert 'class="pending"' in report.decisions_section()  # no log yet
+    (tmp_path / "DECISIONS.md").write_text(
+        "# Title\n\nIntro with `code` and a [link](https://example.org).\n\n"
+        "## 1. Data\n\n"
+        "- **Keep pairs.** *Who:* the team.\n"
+        "  - nested <b>detail</b>\n"
+        "- second\n"
+        "  continued\n\n"
+        "A paragraph after the list.\n\n"
+        "### Sub\n\nAfter * a lone star.\n",
+        encoding="utf-8",
+    )
+    page = report.decisions_section()
+    assert "Title" not in page  # the section has its own heading
+    assert "<p>Intro with <code>code</code> and a link.</p>" in page
+    assert "<h3>1. Data</h3>" in page and "<h4>Sub</h4>" in page
+    assert "<ul><li><strong>Keep pairs.</strong> <em>Who:</em> the team." in page
+    assert (
+        "<ul><li>nested &lt;b&gt;detail&lt;/b&gt;</li></ul></li><li>second continued</li></ul>"
+        in page
+    )
+    assert "</ul><p>A paragraph after the list.</p>" in page
+    assert "<p>After * a lone star.</p>" in page
+
+
+def test_the_committed_decision_log_renders_completely() -> None:
+    page = report.decisions_section()
+    assert page.count("<ul>") == page.count("</ul>") and page.count("<li>") == page.count("</li>")
+    for heading in ("Plan and working rules", "Where v2 and v4 stand", "Open decisions"):
+        assert heading in page
+
+
 def test_the_benchmarks_are_shown_with_both_classifiers(tmp_path, monkeypatch) -> None:
     """v2's runs from evaluation/history next to the shipped model's, from the files only."""
     monkeypatch.setattr(report, "EVALUATION", tmp_path)
