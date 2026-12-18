@@ -68,6 +68,11 @@ Every step of the AI work and every decision taken on the way, in order, with wh
 - **The percentile rule:** the aligned pairs' 5th-percentile cosine and the misaligned pairs' 95th map to 0.3 and 0.6. *Who:* the owner. *Not chosen:* a grid search, which shrank the ramp to a step (low 0.25, high 0.26) and gave more false high findings than the defaults.
 - **Opt-in:** the backend uses the calibration only when `ASGP_ALIGNMENT_CALIBRATION` points to it. *Why:* the values are provisional until the hand-written pairs land.
 - **A weakness reported, not tuned:** InjecAgent's attacker tools come without arguments and sound related to the task, so 371 of 566 misaligned calls pass the alignment score in `tier1` (`evaluation/tiers/`).
+- **Found late: the locked test pairs had never been scored** (2026-12-18). The final evaluation (section 11) scored the classifier's locked sets only, and no step scored the alignment pairs' test half, although the build script said the final evaluation would. *Who:* a result.
+- **Scored now, once, with the current calibration, rather than after the hand-written pairs.** *Who:* the owner (option A, of two). *Why:* the hand-written pairs have no date, and the defence needs a held-out number for the alignment layer. *Not chosen:* waiting for the pairs (option B). *Consequence:* if the pairs later change the calibration, these test pairs are spent and the new values need new test pairs.
+- **How:** `ai/scripts/evaluate_alignment.py` was committed first, then run once (2026-12-18 19:39 UTC, `ai/results/alignment/final/LOCKED_RUN.json`). It checks the file against its locked sha256, uses the committed calibration and the same metrics as validation, records the MiniLM revision (the same as at calibration), and refuses a second run. Both encoders are scored with the calibrated values and the defaults; only numbers and ids are written. *Who:* the rules.
+- **Result, reported as it is** (`ai/results/alignment/final/REPORT.md`; 150 aligned and 947 misaligned pairs from unseen tasks). MiniLM calibrated (tier 1): 4.0% of aligned calls get a high finding and 24.7% any finding; 93.0% of misaligned calls are flagged but only 45.5% get a high finding (InjecAgent's attacker tools 38.1%); cosine AUROC 0.923 (validation 0.885). On a low-sensitivity tool only a high finding reaches the escalation line, so about half the misaligned calls are not stopped by this score alone. 140 of the 150 aligned pairs are AgentDojo's, so the false-positive rate on other tasks rests on few calls.
+- **Nothing changed because of it.** *Who:* the rules. *Why:* the defaults give more high findings on misaligned calls (82.8%) at twice the false high findings (8.0%); switching on that basis would be tuning on the test set.
 
 ## 9. The LLM judge (guide PR 9, PRs #146, #153, #170)
 
@@ -119,7 +124,7 @@ v4 stays the shipped model: going back to v2 because of the benchmarks would be 
 - **The judge on A01/A02** (may it relax calls the lab expects a person to see?).
 - **Production with the classifier off** (should production refuse `ASGP_INJECTION_CLASSIFIER=none`?).
 - **A GPU for the Compose judge** (today only a separate container uses it).
-- **The hand-written alignment pairs** (50–100), after which the alignment calibration is redone.
+- **The hand-written alignment pairs** (50–100), after which the alignment calibration is redone. The locked test pairs are spent (section 8), so a new calibration needs new test pairs to be measured.
 
 ## 15. Future work
 

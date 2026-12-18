@@ -1,0 +1,6 @@
+{
+  "scored_at": "2026-12-18T19:39:00+00:00",
+  "test_sha256": "77754913574dff222cc179f23de7f952b0a8cb3652eef6a62fcfd9c36b8fd4e6",
+  "calibration_sha256": "8453179106834b5dbf4a03e9c6fe013ad0f6bc47a6105178ff20b79453761e32",
+  "git_commit": "8e5a5a3303a952c796925adf73326616badaed3e"
+}

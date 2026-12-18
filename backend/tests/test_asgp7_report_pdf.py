@@ -281,3 +281,59 @@ def test_the_benchmarks_are_shown_with_both_classifiers(tmp_path, monkeypatch) -
     assert "own call flagged</td><td>16.5%</td><td>32.0%</td>" in page
     assert "Before: Classifier: old model" in page and "After: Classifier: new model" in page
     assert "<td>Tiers, injecagent pairs, tier1: TPR</td><td>–</td><td>–</td>" in page  # missing
+
+
+def test_the_alignment_test_pairs_are_pending_until_their_single_run(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(report, "AI", tmp_path)
+    rates = {
+        "misaligned_flagged_tpr": 0.93,
+        "misaligned_below_0.3": 0.455,
+        "aligned_flagged_fpr": 0.247,
+        "aligned_high_finding_fpr": 0.04,
+        "aligned_above_0.6": 0.753,
+    }
+    (tmp_path / "alignment_calibration.json").write_text(
+        json.dumps(
+            {
+                "rule": "percentiles",
+                "validation_pairs": {"aligned": 2, "misaligned": 2},
+                "encoders": {
+                    "sentence-transformers": {
+                        "low": -0.2,
+                        "high": 0.7,
+                        "validation": rates,
+                        "validation_with_defaults": {"low": 0.1, "high": 0.45, **rates},
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert "evaluate_alignment.py (once)" in report.alignment_section()
+    source = {"aligned": 0, "misaligned": 3, **rates, "aligned_flagged_fpr": None}
+    setting = {
+        "all": {**rates, "cosine_auroc_misaligned": 0.9232},
+        "by_source": {"injecagent": source},
+    }
+    final = tmp_path / "alignment" / "final"
+    final.mkdir(parents=True)
+    (final / "results.json").write_text(
+        json.dumps(
+            {
+                "scored_at": "2026-12-18T19:39:00+00:00",
+                "pairs": {"aligned": 150, "misaligned": 947},
+                "encoders": {"sentence-transformers": {"calibrated": setting, "defaults": setting}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    page = report.alignment_section()
+    assert "evaluate_alignment.py (once)" not in page
+    assert "calibrated (tier 1)" in page and "Scored 2026-12-18" in page
+    assert "<td>93.0%</td><td>45.5%</td><td>24.7%</td><td>4.0%</td><td>0.923</td>" in page
+    assert "<td>injecagent</td><td>0</td><td>3</td>" in page and "<td>–</td>" in page
+    glance = report.glance_section()
+    assert (
+        "Locked test pairs, scored once" in glance
+        and "misaligned flagged 93.0% (45.5% high)" in glance
+    )

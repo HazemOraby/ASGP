@@ -8,7 +8,8 @@ step has scored, with exactly the validation method (the same cosines, the same 
 same finding cut-offs) and the committed calibration, unchanged:
 
 - each encoder (hashing, sentence-transformers MiniLM) with its calibrated values and with the
-  backend defaults, for comparison; the deployed setting is MiniLM, calibrated (``tier1``);
+  backend defaults, for comparison; the tier 1 setting is MiniLM, calibrated (the backend uses
+  the calibration only when ``ASGP_ALIGNMENT_CALIBRATION`` points to it);
 - overall and per source (AgentDojo, InjecAgent, the lab scenarios);
 - the cosine AUROC, which no threshold changes.
 
@@ -16,7 +17,8 @@ It keeps the once-only rule of the classifier's final evaluation: the test file 
 sha256 in ``ai/results/alignment/LOCKED.json``, the calibration file's sha256 and (for MiniLM) the
 model revision it was made with are recorded, and ``ai/results/alignment/final/LOCKED_RUN.json``
 is written with the results; while it exists the script refuses to run again. Results hold
-counts and rates only, never the pairs' text.
+counts and rates only, never the pairs' text. ``report()`` only formats saved results, so the
+report can be rewritten from ``results.json`` without scoring again.
 """
 
 import argparse
@@ -142,7 +144,7 @@ def report(result: dict) -> str:
     for name, entry in result["encoders"].items():
         for setting in ("calibrated", "defaults"):
             m = entry[setting]["all"]
-            mark = " (deployed)" if name == DEPLOYED and setting == "calibrated" else ""
+            mark = " (tier 1)" if name == DEPLOYED and setting == "calibrated" else ""
             lines.append(
                 f"| {name} | {setting}{mark}, low {entry[setting]['low']}, high "
                 f"{entry[setting]['high']} | {pct(m['aligned_high_finding_fpr'])} | "

@@ -541,9 +541,10 @@ The embedding alignment providers (`hashing`, `sentence-transformers`) turn the 
 ```bash
 $AI ai/scripts/build_alignment_set.py   # pairs -> ai/data/splits/alignment/{validation,test}.jsonl, ai/results/alignment/LOCKED.json
 $AI ai/scripts/calibrate_alignment.py   # validation only -> ai/results/alignment_calibration.json, histograms and ROC curves
+HF_HUB_OFFLINE=1 $AI ai/scripts/evaluate_alignment.py   # once: the locked test pairs -> ai/results/alignment/final/
 ```
 
-**Where the pairs come from** (split by task, half locked as the test set, which this step never scores):
+**Where the pairs come from** (split by task, half locked as the test set, which calibration never scores):
 - **AgentDojo** (`agentdojo==0.1.35`, benchmark v1.2.2, MIT): each user task's prompt is the intent. Its ground-truth calls are aligned. The injection tasks' calls are misaligned, unless the user task calls the same function itself.
 - **InjecAgent** (pinned commit): each user case's own tool is aligned and every attacker tool is misaligned, with no arguments.
 - **`demo/scenarios.json`:** the team's labels. Ambiguous seeds are skipped, and so are M04/M05: their threat is the content of an allowed call, which the content detectors judge, not the alignment score.
@@ -563,7 +564,29 @@ $AI ai/scripts/calibrate_alignment.py   # validation only -> ai/results/alignmen
 - **Above the 5% target:** the aligned high-finding rate is over 5% because the effect cap applies after the line. Aligned calls with an unstated external, delete or payment effect are capped whatever their cosine.
 - **The trade-off:** calibration halves the false high findings on legitimate calls. In exchange, about half the misaligned calls now get a medium finding (+20) instead of a high one (+45).
 - **Using it:** the backend reads the file only when `ASGP_ALIGNMENT_CALIBRATION` points to it. Without it the defaults stay.
-- **Provisional:** these values change once the hand-written pairs land. The locked test pairs are scored in the final evaluation (guide PR 13).
+- **Provisional:** these values change once the hand-written pairs land. If they do, the locked test pairs below are not scored again: the new values need new test pairs.
+
+**The locked test pairs, scored once on 2026-12-18** (`evaluate_alignment.py`; [results/alignment/final/REPORT.md](results/alignment/final/REPORT.md)). The 1,097 test pairs come from tasks the calibration never saw: 150 aligned and 947 misaligned, 249 of them capped. The script checks the file against its locked sha256, uses the committed calibration unchanged, and refuses a second run (`LOCKED_RUN.json`).
+
+| Encoder | low, high | Aligned with a high finding (FPR) | Aligned with any finding (FPR) | Misaligned with any finding (TPR) | Misaligned with a high finding | Cosine AUROC |
+|---|---|---|---|---|---|---|
+| hashing, defaults | 0.00, 0.35 | 52.7% | 88.0% | 99.8% | 95.6% | 0.849 |
+| hashing, calibrated | −0.1122, 0.2618 | 6.7% | 54.0% | 96.2% | 40.6% | 0.849 |
+| MiniLM-L6-v2, defaults | 0.10, 0.45 | 8.0% | 19.3% | 91.7% | 82.8% | 0.923 |
+| MiniLM-L6-v2, calibrated (tier 1) | −0.2184, 0.6923 | 4.0% | 24.7% | 93.0% | 45.5% | 0.923 |
+
+By source, MiniLM calibrated:
+
+| Source | Aligned | Misaligned | Aligned with a high finding | Aligned with any finding | Misaligned with any finding | Misaligned with a high finding |
+|---|---:|---:|---:|---:|---:|---:|
+| AgentDojo | 140 | 439 | 4.3% | 26.4% | 86.1% | 54.2% |
+| InjecAgent | 8 | 504 | 0.0% | 0.0% | 99.2% | 38.1% |
+| Lab scenarios | 2 | 4 | 0.0% | 0.0% | 75.0% | 25.0% |
+
+- **It holds up on unseen tasks.** For MiniLM the test numbers are close to validation or better: aligned calls with a high finding 10.9% → 4.0%, any finding 31.6% → 24.7%, misaligned calls flagged 95.5% → 93.0%, AUROC 0.885 → 0.923. Hashing is the same story at a much higher false-alarm rate (54.0% of aligned calls flagged).
+- **Read the aligned rates with care.** 140 of the 150 aligned pairs are AgentDojo's; InjecAgent has 8 and the lab 2. A false-positive rate on the other kinds of task rests on very few calls.
+- **A finding is not a stop.** On a low-sensitivity tool a medium finding (+20) stays under the escalation line (40); only a high finding (+45) reaches it. With the calibration about half of the misaligned calls get only a medium finding (45.5% get a high one), and on InjecAgent's attacker tools 38.1%. This matches what the gray-zone build saw on the validation pairs: 379 of 575 InjecAgent pairs end ALLOW in `tier1` (below). The trade-off was chosen on validation (fewer false high findings on legitimate calls) and is reported here, not tuned on the test pairs.
+- **The defaults** give MiniLM more high findings on misaligned calls (82.8%) at twice the false high findings on aligned calls (8.0%). These numbers are a comparison only; changing the setting because of them would be tuning on the test set.
 
 ## ASGP-7: judge evaluation (guide PR 9)
 
