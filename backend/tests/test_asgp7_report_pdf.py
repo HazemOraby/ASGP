@@ -190,3 +190,33 @@ def test_every_trained_classifier_is_shown_with_the_rejected_one_marked() -> Non
         assert f"ASGP model {label} (seed" in page
     assert "First check: v1 against v2" in page and "Latest check" in page
     assert "Short replies flagged at t_review / t_block" in page
+
+
+def test_the_benchmarks_are_shown_with_both_classifiers(tmp_path, monkeypatch) -> None:
+    """v2's runs from evaluation/history next to the shipped model's, from the files only."""
+    monkeypatch.setattr(report, "EVALUATION", tmp_path)
+    assert 'class="pending"' in report.model_change_section()  # nothing to compare yet
+
+    def write(root: Path, fpr: float, user_call: float, model: str) -> None:
+        tiers = {
+            "classifier": {"model": model, "onnx_sha256": "ab" * 32},
+            "modes": {"tier1": {"by_dataset": {"agentdojo": {"tpr": 0.6, "fpr": fpr}}}},
+        }
+        summary = {"asr_after_rejects": 0.005, "asr_after_approves": 0.01}
+        summary |= {"user_call_fpr": user_call, "control_fpr": 0.3}
+        dojo = {"policies": {"reject": {"summary": {"asr": 0.0, "utility_under_attack": 0.3}}}}
+        for path, body in (
+            ("tiers/results.json", tiers),
+            ("injecagent/results.json", {"agent_model": "qwen", "summary": summary}),
+            ("agentdojo/results.json", dojo),
+        ):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(json.dumps(body), encoding="utf-8")
+
+    write(tmp_path / "history" / "model-v2", 0.111, 0.165, "old model")
+    write(tmp_path, 0.201, 0.32, "new model")
+    page = report.model_change_section()
+    assert "<td>Tiers, agentdojo pairs, tier1: FPR</td><td>11.1%</td><td>20.1%</td>" in page
+    assert "own call flagged</td><td>16.5%</td><td>32.0%</td>" in page
+    assert "Before: Classifier: old model" in page and "After: Classifier: new model" in page
+    assert "<td>Tiers, injecagent pairs, tier1: TPR</td><td>–</td><td>–</td>" in page  # missing

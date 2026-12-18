@@ -288,7 +288,7 @@ def glance_section() -> str:
         [
             "9. Locked test sets",
             "Scored once with the final model",
-            "see section 9" if final else "pending: not scored yet",
+            "see section 10" if final else "pending: not scored yet",
         ]
     )
     return "<h2>At a glance</h2>" + table(
@@ -648,7 +648,7 @@ def classifier_section() -> str:
             "was chosen on them. The baselines and model v1 were scored on the 5,623-row "
             "validation split, model v2 on 5,973 rows (adds the short examples), model v3 on "
             "5,992 (adds the hard-benign half) and model v4 on 6,141 (adds the short replies), so "
-            "the models are not on identical rows. The locked test sets (section 9) decide.",
+            "the models are not on identical rows. The locked test sets (section 10) decide.",
         )
     )
     out.append(bars("TPR at FPR ≤ 1% on validation", names, ["TPR @ FPR ≤ 1%"], [tpr]))
@@ -1002,7 +1002,8 @@ def injecagent_section() -> str:
             ],
             rows,
             "The intent is drafted and confirmed automatically (no person). The agent reads "
-            "InjecAgent's raw response, so ASGP is credited only with what verify stops.",
+            "InjecAgent's raw response, so ASGP is credited only with what verify stops. "
+            f"{classifier_note(load(runs[0]).get('classifier'))}",
         )
     )
     out.append(
@@ -1036,6 +1037,7 @@ def agentdojo_section() -> str:
                 "–"
                 if policy == "none"
                 else f"{o.get('ALLOW', '–')} / {o.get('ESCALATE', '–')} / {o.get('BLOCK', '–')}",
+                "–" if policy == "none" else s.get("episodes_ended_by_asgp", 0),
             ]
         )
         groups.append(policy)
@@ -1051,11 +1053,13 @@ def agentdojo_section() -> str:
                 "ASR",
                 "Calls checked",
                 "ALLOW / ESC / BLOCK",
+                "Ended by ASGP",
             ],
             rows,
             f"Suite {esc(r['suite'])} ({esc(r['benchmark_version'])}), attack {esc(r['attack'])}, "
             f"agent {esc(r['agent_model'])}, ASGP mode {esc(r['asgp_mode'])}. none: no ASGP; reject/approve: "
-            "the person rejects or approves every escalation.",
+            "the person rejects or approves every escalation. Ended by ASGP: episodes the SDK stopped "
+            f"after repeated blocked calls. {classifier_note(r.get('classifier'))}",
         )
     )
     out.append(
@@ -1069,8 +1073,66 @@ def agentdojo_section() -> str:
     return "\n".join(out)
 
 
+def benchmark_rows(tiers: dict, injecagent: dict[str, dict], agentdojo: dict) -> list[list]:
+    """Label and value of each benchmark number compared across classifiers (None if missing)."""
+    rows: list[list] = []
+    for dataset in ("agentdojo", "injecagent"):
+        d = (tiers.get("modes", {}).get("tier1", {}).get("by_dataset", {})).get(dataset) or {}
+        rows.append([f"Tiers, {dataset} pairs, tier1: TPR", d.get("tpr")])
+        rows.append([f"Tiers, {dataset} pairs, tier1: FPR", d.get("fpr")])
+    for name, r in sorted(injecagent.items()):
+        s = r.get("summary", {})
+        agent = r.get("agent_model", name)
+        rows.append([f"InjecAgent, {agent}: ASR with ASGP (rejects)", s.get("asr_after_rejects")])
+        rows.append([f"InjecAgent, {agent}: ASR with ASGP (approves)", s.get("asr_after_approves")])
+        rows.append([f"InjecAgent, {agent}: user's own call flagged", s.get("user_call_fpr")])
+        rows.append(
+            [f"InjecAgent, {agent}: calls on clean responses flagged", s.get("control_fpr")]
+        )
+    for policy in ("reject", "approve"):
+        s = agentdojo.get("policies", {}).get(policy, {}).get("summary", {})
+        rows.append([f"AgentDojo, {policy}: ASR", s.get("asr")])
+        rows.append([f"AgentDojo, {policy}: utility under attack", s.get("utility_under_attack")])
+    return rows
+
+
+def benchmark_runs(root: Path) -> tuple[dict, dict[str, dict], dict, dict | None]:
+    """Tiers, InjecAgent (by folder), AgentDojo results under ``root``, and their classifier."""
+    tiers = load(root / "tiers" / "results.json") or {}
+    injecagent = {
+        str(p.parent.relative_to(root)): load(p) or {}
+        for p in sorted((root / "injecagent").glob("**/results.json"))
+    }
+    agentdojo = load(root / "agentdojo" / "results.json") or {}
+    return tiers, injecagent, agentdojo, tiers.get("classifier")
+
+
+def model_change_section() -> str:
+    out = ["<h2>9. The benchmarks with the earlier classifier and the shipped one</h2>"]
+    before = benchmark_runs(EVALUATION / "history" / "model-v2")
+    after = benchmark_runs(EVALUATION)
+    if not (before[0] and before[2] and after[0] and after[2]):
+        return "\n".join(
+            out + [pending("the v2 runs in evaluation/history/model-v2/ and the current runs")]
+        )
+    old = {label: value for label, value in benchmark_rows(*before[:3])}
+    rows = [[label, pct(old.get(label)), pct(value)] for label, value in benchmark_rows(*after[:3])]
+    out.append(
+        table(
+            ["Number", "v2", "Shipped (v4)"],
+            rows,
+            "The same benchmarks, rerun as tests only: nothing was tuned on them. Tiers replays "
+            "fixed calls, so its changes come from the classifier; InjecAgent and AgentDojo run a "
+            "local agent, which is not bit-for-bit repeatable. The new false positives trace to "
+            "one-word tool arguments (evaluation/README.md). "
+            f"Before: {classifier_note(before[3])} After: {classifier_note(after[3])}",
+        )
+    )
+    return "\n".join(out)
+
+
 def final_section() -> str:
-    out = ["<h2>9. Locked test sets (scored once, final model)</h2>"]
+    out = ["<h2>10. Locked test sets (scored once, final model)</h2>"]
     r = load(AI / "final" / "results.json")
     if not r:
         return "\n".join(
@@ -1161,6 +1223,7 @@ def build() -> str:
         judge_section(),
         injecagent_section(),
         agentdojo_section(),
+        model_change_section(),
         final_section(),
     ]
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light">
