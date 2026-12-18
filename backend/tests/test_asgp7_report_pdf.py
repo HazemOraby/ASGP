@@ -192,6 +192,33 @@ def test_every_trained_classifier_is_shown_with_the_rejected_one_marked() -> Non
     assert "Short replies flagged at t_review / t_block" in page
 
 
+def test_all_locked_sets_together_add_up_the_counts_by_hand() -> None:
+    def counts(tp, fn, fp, tn):
+        acc = (tp + tn) / (tp + fn + fp + tn)
+        return {"tp": tp, "fn": fn, "fp": fp, "tn": tn, "accuracy": acc}
+
+    sets = {
+        "mixed": {"deployed": {"at_review": counts(8, 2, 10, 80)}},  # 100 rows, acc 0.88
+        "attacks": {"deployed": {"at_review": counts(5, 5, 0, 0)}},  # 10 rows, acc 0.5
+        "benign": {"deployed": {"at_review": counts(0, 0, 1, 9)}},  # 10 rows, acc 0.9
+        "other": {"regex": {"at_review": counts(1, 0, 0, 0)}},  # another detector: left out
+    }
+    p = report.pooled(sets, "deployed", "at_review")
+    assert (p["sets"], p["rows"], p["attacks"]) == (3, 120, 20)
+    assert p["accuracy"] == pytest.approx((13 + 89) / 120)
+    assert p["tpr"] == pytest.approx(13 / 20) and p["fpr"] == pytest.approx(11 / 100)
+    assert p["balanced"] == pytest.approx((13 / 20 + 89 / 100) / 2)
+    assert p["precision"] == pytest.approx(13 / 24)
+    assert p["per_set_mean"] == pytest.approx((0.88 + 0.5 + 0.9) / 3)
+    assert report.pooled(sets, "deployed", "at_block") is None
+
+
+def test_the_committed_final_run_shows_all_sets_together() -> None:
+    page = report.build()
+    assert "All locked sets together" in page and "Mean of the sets&#x27; accuracies" in page
+    assert "all sets together (deployed detector)" in page  # at a glance
+
+
 def test_the_decision_log_is_shown_as_written(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(report, "DECISIONS", tmp_path / "DECISIONS.md")
     assert 'class="pending"' in report.decisions_section()  # no log yet

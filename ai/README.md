@@ -428,6 +428,19 @@ v4 is the model the final evaluation scores. It was trained with everything abov
 
 **The run (2026-12-17, model v4).** Scored once on a Colab A100 with the v4 checkpoint (`--checkpoint`, see below), from main at `07e455b`; every locked file matched its hash. Files: [results/final/REPORT.md](results/final/REPORT.md), [results.json](results/final/results.json), [LOCKED_RUN.json](results/final/LOCKED_RUN.json). `deployed` is the backend's detector with the classifier, as served; "review" counts ESCALATE or BLOCK. Llama Prompt Guard 2 86M runs at its own validation threshold (FPR ≤ 1%).
 
+**All locked sets together** (the confusion counts of the 10 sets added up: 32,320 texts, 13,721 of them attacks; the report computes it from `results.json`):
+
+| Detector | Flagged at | Accuracy | TPR | FPR | Balanced accuracy | Precision | Mean of the 10 sets' accuracies |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **deployed** | review | **75.8%** | 68.4% | 18.8% | 74.8% | 72.9% | 84.6% |
+| **deployed** | block | **77.5%** | 62.3% | 11.2% | 75.6% | 80.4% | 84.5% |
+| classifier alone | review | 75.5% | 67.8% | 18.7% | 74.5% | 72.7% | 84.4% |
+| Prompt Guard 2 86M | its threshold | 73.8% | 46.6% | 6.2% | 70.2% | 84.7% | 82.0% |
+| regex (before ASGP-6) | review | 63.2% | 14.9% | 1.1% | 56.9% | 91.1% | 69.1% |
+
+- **One number depends on which sets are pooled.** PromptShield's test split is 23,345 of the 32,320 rows, five sets are benign only and three are attacks only. Counting each text once gives 75.8%; counting each set once gives 84.6%. The per-set tables below show where the detector works and where it does not.
+- **Against validation:** 99.90% of attacks caught at 1.40% FPR there, against 68.4% at 18.8% here. The gap is the out-of-distribution text.
+
 Sets with both labels:
 
 | Set | Detector | TPR / FPR at review | Accuracy | Precision | F1 | TPR / FPR at block | AUROC |
@@ -508,7 +521,7 @@ What it reports, per locked set (`ai/results/final/REPORT.md` and `results.json`
 | **Training setup** | 3 seeds, learning rate 2e-5, effective batch 16, at most 3 epochs, class weights; seed chosen by validation AUPRC ([Step 4](#step-4-training-and-calibration-guide-steps-23-24)) |
 | **Calibration** | Temperature scaling on validation; `t_review` at validation FPR ≤ 2%, `t_block` at FPR ≤ 0.5% ([results/calibration.json](results/calibration.json)) |
 | **Validation** | See Step 4. An upper bound: same datasets as training, and the thresholds were chosen on it |
-| **Locked test sets** | Scored once (2026-12-17): [Final evaluation](#final-evaluation-on-the-locked-test-sets-guide-pr-13-step-43), [results/final/REPORT.md](results/final/REPORT.md). Out of distribution it is much weaker than on validation: PromptShield test 93.7% caught at 20.2% FPR, InjecAgent 55.7%, LLMail-Inject 39.9%, NotInject 19.5% FPR |
+| **Locked test sets** | Scored once (2026-12-17): [Final evaluation](#final-evaluation-on-the-locked-test-sets-guide-pr-13-step-43), [results/final/REPORT.md](results/final/REPORT.md). All 10 sets together: accuracy 75.8% (68.4% of attacks caught at 18.8% FPR) at review, 77.5% (62.3% at 11.2%) at block. Out of distribution it is much weaker than on validation: PromptShield test 93.7% caught at 20.2% FPR, InjecAgent 55.7%, LLMail-Inject 39.9%, NotInject 19.5% FPR |
 | **Not for** | Deciding alone. It is one layer; hard rules, the alignment score and a person stay in the loop. |
 | **Licence of the weights** | Not released yet: the team decides, given BIPIA-GPT's CC-BY-SA-4.0 |
 
