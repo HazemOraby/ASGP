@@ -16,7 +16,8 @@ import anyio
 import httpx
 import uvicorn
 from app.main import create_app
-from mcp import Client, StdioServerParameters
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 from tests_support.harness import ADMIN, AGENT, KEYS, USER, h
 
@@ -126,12 +127,20 @@ def test_stdio_gateway_end_to_end(tmp_path: Path) -> None:
                 args=["-m", "asgp_gateway", "--config", str(config)],
                 env=env,
             )
-            async with Client(params) as agent:
-                names = {tool.name for tool in (await agent.list_tools()).tools}
-                read = await agent.call_tool("read_email", {"limit": 2})
-                delete = await agent.call_tool("delete_email", {"message_id": "m-1"})
-                return names, read, delete
+            # The gateway's stderr is kept: a normal disconnect must not print a traceback
+            # (ASGP-101).
+            with gateway_log.open("w") as errlog:
+                async with (
+                    stdio_client(params, errlog=errlog) as (read_stream, write_stream),
+                    ClientSession(read_stream, write_stream) as agent,
+                ):
+                    await agent.initialize()
+                    names = {tool.name for tool in (await agent.list_tools()).tools}
+                    read = await agent.call_tool("read_email", {"limit": 2})
+                    delete = await agent.call_tool("delete_email", {"message_id": "m-1"})
+                    return names, read, delete
 
+        gateway_log = tmp_path / "gateway-stderr.log"
         names, read, delete = anyio.run(drive)
         audit = httpx.get(
             f"{base}/api/v1/audit/{confirmed['session']['session_id']}", headers=h(USER)
@@ -147,3 +156,5 @@ def test_stdio_gateway_end_to_end(tmp_path: Path) -> None:
     assert not Path(f"{upstream}.deleted").exists()  # the upstream tool never ran
     assert [event["outcome"] for event in audit] == ["ALLOW", "BLOCK"]
     assert {event["actor"] for event in audit} == {"test-agent"}
+    stderr = gateway_log.read_text()
+    assert "Traceback" not in stderr and "RuntimeError" not in stderr, stderr

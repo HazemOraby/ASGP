@@ -320,14 +320,29 @@ async def serve(config: GatewayConfig) -> None:
         # The advertised tools can change: with the registry and with upstream tool changes.
         options = server.create_initialization_options(NotificationOptions(tools_changed=True))
         async with anyio.create_task_group() as tasks:
+            finished = anyio.Event()
+            started = anyio.Event()
 
             async def answer_requests() -> None:
-                await server.run(read_stream, write_stream, options)
-                tasks.cancel_scope.cancel()  # the host has gone: stop starting up
+                try:
+                    await server.run(read_stream, write_stream, options)
+                finally:
+                    finished.set()
+                    if not started.is_set():
+                        tasks.cancel_scope.cancel()  # the host has gone: stop starting up
 
             tasks.start_soon(answer_requests)
             # Upstreams are opened here, in this task, which also closes them (anyio requires it).
             await start_up(config, gateway, upstreams)
+            started.set()
+            await finished.wait()
+            # Close them before the task group exits: their cancel scopes were entered inside the
+            # group's, so they must exit first. Closing them later, from the exit stack, raised
+            # "Attempted to exit a cancel scope that isn't the current task's current cancel
+            # scope" on every normal disconnect (ASGP-101). Nothing cancels this task once
+            # start-up is done, so the close runs to the end.
+            for managed in upstreams.values():
+                await managed.aclose()
 
 
 async def start_up(
