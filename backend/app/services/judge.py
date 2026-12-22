@@ -9,9 +9,11 @@ Safety properties enforced here and in ``GovernanceService``:
   or file content and never tool results.
 - Output must be strict JSON ``{"verdict": "allow"|"block"|"escalate", "reason": "..."}``;
   anything else raises and the caller escalates (fail closed).
-- The caller only lets an ``allow`` through for non-high-impact tools in a non-suspicious
-  session; ``block`` always tightens. The judge can never override a rules block because it is
-  only consulted after the rules layer passed.
+- The caller consults the judge only for the gray zone (ASGP-97): a score-decided escalation of
+  a non-high-impact tool, in a non-suspicious session, with no injection or behaviour evidence.
+  There ``allow`` relaxes and ``block`` tightens. Any other escalation stays with the person, so
+  a judge ``block`` never takes a call the owner must approve away from them. The judge can never
+  override a rules block because it is only consulted after the rules layer passed.
 """
 
 import json

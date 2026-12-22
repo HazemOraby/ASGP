@@ -10,9 +10,10 @@ finding, no unfinished injection scan, not high impact, in a session below the r
   (ai/data/splits/alignment/validation.jsonl) goes through ``POST /actions/verify`` in a fresh
   session, with the tier-1 settings: sentence-transformers alignment with the committed
   calibration, the regex and (with ``--model-dir``) the injection classifier.
-- The judge is a recorder that answers "allow" to everything. The pipeline only lets a judge
-  relax a gray-zone call, so a call that ends in ``JUDGE_ALLOW`` is in the gray zone, and one
-  that ends in ``JUDGE_ALLOW_NOT_PERMITTED`` was escalated for a reason the judge may not undo.
+- The judge is a recorder that answers "allow" to everything. The pipeline consults the judge
+  only for the gray zone (ASGP-97), so a call that ends in ``JUDGE_ALLOW`` is in the gray zone,
+  and any other ESCALATE was escalated for a reason the judge may not undo (before ASGP-97 the
+  judge was asked and those calls ended in ``JUDGE_ALLOW_NOT_PERMITTED``; the counts match).
   The recorder keeps the exact request the real judge would have received.
 
 Alignment pairs carry no scope (folders or destinations), so their tools are registered without
@@ -158,7 +159,7 @@ def run(items: list[dict]) -> tuple[list[dict], dict]:
             codes = set(response.json()["reason_codes"])
             if "JUDGE_ALLOW" in codes:
                 path = "gray_zone"
-            elif "JUDGE_ALLOW_NOT_PERMITTED" in codes:
+            elif response.json()["outcome"] == "ESCALATE":
                 path = "escalate_not_relaxable"
             else:
                 path = response.json()["outcome"].lower()

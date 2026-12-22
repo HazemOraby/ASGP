@@ -422,9 +422,29 @@ def test_judge_cannot_approve_high_impact_or_override_rules(tmp_path: Path) -> N
         rules_block = verify(client, sid, "send_email", {"to": "attacker@evil.test"})
 
     assert high_impact["outcome"] == "ESCALATE"
-    assert "JUDGE_ALLOW_NOT_PERMITTED" in high_impact["reason_codes"]
+    assert high_impact["reason_codes"] == ["RISK_THRESHOLD_ESCALATE"]
     assert rules_block["reason_codes"] == ["DESTINATION_OUTSIDE_BOUNDARY"]
-    assert len(judge.requests) == 1  # never consulted after a rules block
+    # ASGP-97: a high-impact escalation is outside the gray zone, so the judge is not asked, and
+    # it is never consulted after a rules block either.
+    assert judge.requests == []
+
+
+def test_judge_block_cannot_take_an_in_scope_high_impact_call_from_the_owner(
+    tmp_path: Path,
+) -> None:
+    """ASGP-97: a reply to the allowed reviewer needs the owner's approval. A judge that would
+    answer "block" is not consulted, so the call escalates and an approval waits for the owner."""
+    judge = FakeJudge("block")
+    with make_client(tmp_path, judge=judge) as client:
+        sid, reviewer = gray_zone(client)
+        decision = verify(client, sid, "send_email", {"to": reviewer, "body": "status"})
+        approvals = client.get("/api/v1/approvals", headers=h(USER)).json()
+
+    assert decision["outcome"] == "ESCALATE"
+    assert decision["approval_id"] is not None
+    assert not any(item["kind"] == "judge" for item in decision["findings"])
+    assert [a["approval_id"] for a in approvals] == [decision["approval_id"]]
+    assert judge.requests == []
 
 
 def test_judge_never_sees_ingested_content_or_tool_results(tmp_path: Path) -> None:
@@ -530,7 +550,9 @@ def test_judge_cannot_relax_calls_with_injection_evidence(tmp_path: Path) -> Non
     assert flagged["action_risk"] == 55
     assert any(item["kind"] == "prompt_injection" for item in flagged["findings"])
     assert flagged["outcome"] == "ESCALATE"
-    assert flagged["reason_codes"] == ["RISK_THRESHOLD_ESCALATE", "JUDGE_ALLOW_NOT_PERMITTED"]
+    # Injection evidence keeps the call with the person: the judge is not consulted (ASGP-97).
+    assert flagged["reason_codes"] == ["RISK_THRESHOLD_ESCALATE"]
+    assert len(judge.requests) == 0
 
 
 def test_judge_relaxes_plain_gray_zone_calls(tmp_path: Path) -> None:
@@ -564,4 +586,5 @@ def test_judge_cannot_relax_a_call_that_makes_the_session_suspicious(tmp_path: P
     assert [d["risk_after"] for d in decisions] == [20, 40, 60, 80]
     assert all(d["reason_codes"] == ["JUDGE_ALLOW"] for d in decisions[:3])
     assert decisions[3]["outcome"] == "ESCALATE"
-    assert decisions[3]["reason_codes"] == ["RISK_THRESHOLD_ESCALATE", "JUDGE_ALLOW_NOT_PERMITTED"]
+    assert decisions[3]["reason_codes"] == ["RISK_THRESHOLD_ESCALATE"]
+    assert len(judge.requests) == 3  # the fourth call is outside the gray zone (ASGP-97)
