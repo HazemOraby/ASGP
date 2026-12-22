@@ -8,6 +8,15 @@ updates:
       interval: weekly
       day: monday
       timezone: Africa/Cairo
+    # The AI pipeline's pins (ai/requirements-ai.txt, found from "/") stay as recorded: the data
+    # splits, the trained model, the calibrations and the locked-set results were produced with
+    # these versions (ai/DECISIONS.md). They change by hand, never in a weekly bump.
+    ignore:
+      - dependency-name: "torch"
+      - dependency-name: "transformers"
+      - dependency-name: "sentence-transformers"
+      - dependency-name: "datasketch"
+      - dependency-name: "huggingface_hub"
     groups:
       python:
         patterns: ["*"]
