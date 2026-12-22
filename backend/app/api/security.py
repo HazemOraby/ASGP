@@ -17,8 +17,10 @@ router = APIRouter(tags=["security"])
 logger = logging.getLogger(__name__)
 
 
+# Plain ``def`` (not ``async``): FastAPI runs these in its thread pool, so a slow classifier scan
+# does not stop the worker from answering other requests (ASGP-91).
 @router.post("/content/scan", response_model=ContentScanResult)
-async def scan_content(
+def scan_content(
     request: ContentScanRequest, services: Services, _: AgentOrUser
 ) -> ContentScanResult:
     result = services.injection.scan_text(request.content)
@@ -31,7 +33,7 @@ async def scan_content(
 
 
 @router.post("/content/ingress", response_model=ContentIngressResult)
-async def guard_content_ingress(
+def guard_content_ingress(
     request: ContentIngressRequest, services: Services, principal: AgentOrUser
 ) -> ContentIngressResult:
     # Owner-only like every other session endpoint: a human key that does not own the session
