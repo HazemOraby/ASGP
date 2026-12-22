@@ -1,6 +1,6 @@
-# Implementation plan — branch `new-test-branch-with-newer-sdks-and-proxy`
+# Implementation plan
 
-Goal: move `main` (additive-score MVP) to the final hybrid design in `docs/context/DESIGN.md` §5–11 without a rewrite. Each phase lands as its own commit with tests. Status boxes are updated as work lands.
+Started on the branch `new-test-branch-with-newer-sdks-and-proxy` to move the additive-score MVP to the final hybrid design in `docs/context/DESIGN.md` §5–11 without a rewrite; that work is on `main` now. Each item lands as its own commit with tests, and its status entry below is added when it lands. For an overview of the whole project, read `docs/context/PROJECT_HANDBOOK.md` first.
 
 Design invariants every change must keep (DESIGN.md §6, §12):
 
@@ -58,7 +58,7 @@ Design invariants every change must keep (DESIGN.md §6, §12):
 
 ## Out of scope for this branch (future work)
 
-Exporting audit heads outside the DB; multi-agent chain of trust; per-client sessions for the Streamable-HTTP gateway; dashboard pages for drafts/policies; AgentDojo run. (Rate limiting, the Streamable-HTTP transport and the OpenAI Agents SDK adapter landed in ASGP-11; see Status.)
+Exporting audit heads outside the database (signed checkpoints written outside it cover part of this, ASGP-66); multi-agent chain of trust. Landed since this list was written: rate limiting, the Streamable-HTTP transport and the OpenAI Agents SDK adapter (ASGP-11), per-client gateway sessions (ASGP-20), the dashboard pages for drafts and policies (ASGP-9), the AgentDojo run (ASGP-7).
 
 ## Status
 
@@ -195,6 +195,7 @@ Exporting audit heads outside the DB; multi-agent chain of trust; per-client ses
 - [x] ASGP-90 — the judge relaxes a gray-zone call only if the session is below 70 both before and after the call (`max(session.risk_score, assessment.current)`), the same condition as the owner pre-approval. Before, a call whose own alignment signal took the session from 60 to 80 could still be allowed by the judge. Only tightens; the lab scenarios run without the judge and are unchanged. Test in `backend/tests/test_phase14_hybrid_pipeline.py` (fails on the old code)
 - [x] ASGP-91 — `POST /content/scan`, `POST /content/ingress`, `POST /audit/{id}/verify` and `GET /audit/{id}/export` are plain `def` handlers, so FastAPI runs them in its thread pool like `/actions/verify`. As `async def` they ran the injection classifier (about 460 ms per 512-token window, up to 64 windows) and the chain hashing on the event loop, and the worker answered nothing else meanwhile. No change in behaviour. Tests in `backend/tests/test_asgp91_blocking_handlers.py`: with a 1 s scan, a concurrent health check now answers at once (it waited the whole second before)
 - [x] ASGP-92 — the dashboard's Research view shows the legitimate false-positive rate (16.7% today) in a card next to exact accuracy, as the project rule asks, and its limitations box reads the number of seed scenarios from the report (it said 12; the report has 19). Vitest in `frontend/src/ResearchPage.test.tsx` (both fail on the old page)
+- [x] ASGP-93 — `docs/context/PROJECT_HANDBOOK.md`: one document that explains the whole project to a new AI model or teammate (what ASGP is, team and workflow, rules, repository map, the pipeline step by step, endpoints and data model, SDK and gateway, the AI layers with their measured numbers, the evaluations and how to report them, running it, the design document v5, the history, open decisions, vocabulary). Linked from `CLAUDE.md`, `AGENTS.md` and this plan, whose header and out-of-scope list were out of date
 
 ## Design v4 alignment (branch `design-v4-alignment`)
 
