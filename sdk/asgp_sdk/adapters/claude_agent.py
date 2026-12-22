@@ -24,6 +24,7 @@ SDK's normal permission rules still apply — ASGP can only make a decision stri
 """
 
 import json
+import re
 from typing import Any
 
 try:
@@ -116,6 +117,27 @@ def _stop_unscanned() -> dict[str, Any]:
     }
 
 
+_QUARANTINE_CODES = re.compile(
+    r"\[ASGP quarantined this tool output: ([A-Z0-9_]+(?:, [A-Z0-9_]+)*)\]"
+)
+
+
+def _stop_quarantined(notice: str) -> dict[str, Any]:
+    """The scan worked and found unsafe content (ASGP-100): say so, not that it failed.
+
+    Only finding codes are copied from the notice, never any text of the tool output.
+    """
+    match = _QUARANTINE_CODES.search(notice)
+    found = f": {match.group(1)}" if match else ""
+    return {
+        "continue_": False,
+        "stopReason": (
+            f"ASGP stopped the run: the tool output was quarantined{found}. It was withheld "
+            "from the model."
+        ),
+    }
+
+
 def _mcp_quarantine(response: Any) -> Any | None:
     notice = "[ASGP quarantined this tool output]"
     block = {"type": "text", "text": notice}
@@ -168,7 +190,8 @@ def asgp_post_tool_use_hook(guard: ToolGuard):
                         "updatedToolOutput": replacement,
                     }
                 }
-        return _stop_unscanned()  # built-in tools require tool-specific output schemas
+        # Built-in tools require tool-specific output schemas, so the output cannot be replaced.
+        return _stop_quarantined(scanned)
 
     return hook
 
