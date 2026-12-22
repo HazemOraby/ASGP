@@ -545,3 +545,23 @@ def test_judge_relaxes_plain_gray_zone_calls(tmp_path: Path) -> None:
     # medium base 40 + alignment 20 = 60: gray zone without injection/behavior evidence
     assert decision["action_risk"] == 60
     assert decision["outcome"] == "ALLOW" and decision["reason_codes"] == ["JUDGE_ALLOW"]
+
+
+def test_judge_cannot_relax_a_call_that_makes_the_session_suspicious(tmp_path: Path) -> None:
+    """ASGP-90: the judge relaxes only in a non-suspicious session, counting this call's own
+    signals. Each call here adds 20 to the session; the fourth takes it from 60 to 80."""
+
+    class MiddlingProvider:
+        def score_alignment(self, context):
+            return {"score": 0.5, "reason": "Partially related to the intent."}
+
+    judge = FakeJudge("allow")
+    with make_client(tmp_path, judge=judge, ai_provider=MiddlingProvider()) as client:
+        sid, _ = gray_zone(client)
+        decisions = [
+            verify(client, sid, "archive_report", {"report_id": f"r-{i}"}) for i in range(4)
+        ]
+    assert [d["risk_after"] for d in decisions] == [20, 40, 60, 80]
+    assert all(d["reason_codes"] == ["JUDGE_ALLOW"] for d in decisions[:3])
+    assert decisions[3]["outcome"] == "ESCALATE"
+    assert decisions[3]["reason_codes"] == ["RISK_THRESHOLD_ESCALATE", "JUDGE_ALLOW_NOT_PERMITTED"]
