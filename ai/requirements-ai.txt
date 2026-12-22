@@ -8,7 +8,7 @@ scikit-learn==1.10.0
 numpy==2.5.5
 pandas==3.1.2
 pyarrow==26.0.1
-PyYAML==6.0.4
+PyYAML==6.0.5
 pytest>=9.2.0,<10
 # Alignment calibration (ASGP-7). torch comes first from https://download.pytorch.org/whl/cu126
 torch==2.14.1
@@ -19,5 +19,5 @@ agentdojo==0.1.35
 # Training (ASGP-6, guide PR 4)
 accelerate==1.16.0
 sentencepiece==0.2.3
-protobuf==7.37.0
+protobuf==7.37.1
 scipy==1.18.1
