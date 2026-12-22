@@ -17,6 +17,10 @@ updates:
       - dependency-name: "sentence-transformers"
       - dependency-name: "datasketch"
       - dependency-name: "huggingface_hub"
+      # The deployed classifier was checked against PyTorch with tokenizers 0.x; a new major
+      # could cut text into different tokens and change its scores (ASGP-6).
+      - dependency-name: "tokenizers"
+        update-types: ["version-update:semver-major"]
     groups:
       python:
         patterns: ["*"]
