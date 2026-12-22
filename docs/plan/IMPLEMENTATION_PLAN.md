@@ -194,6 +194,7 @@ Exporting audit heads outside the DB; multi-agent chain of trust; per-client ses
 
 - [x] ASGP-90 — the judge relaxes a gray-zone call only if the session is below 70 both before and after the call (`max(session.risk_score, assessment.current)`), the same condition as the owner pre-approval. Before, a call whose own alignment signal took the session from 60 to 80 could still be allowed by the judge. Only tightens; the lab scenarios run without the judge and are unchanged. Test in `backend/tests/test_phase14_hybrid_pipeline.py` (fails on the old code)
 - [x] ASGP-91 — `POST /content/scan`, `POST /content/ingress`, `POST /audit/{id}/verify` and `GET /audit/{id}/export` are plain `def` handlers, so FastAPI runs them in its thread pool like `/actions/verify`. As `async def` they ran the injection classifier (about 460 ms per 512-token window, up to 64 windows) and the chain hashing on the event loop, and the worker answered nothing else meanwhile. No change in behaviour. Tests in `backend/tests/test_asgp91_blocking_handlers.py`: with a 1 s scan, a concurrent health check now answers at once (it waited the whole second before)
+- [x] ASGP-92 — the dashboard's Research view shows the legitimate false-positive rate (16.7% today) in a card next to exact accuracy, as the project rule asks, and its limitations box reads the number of seed scenarios from the report (it said 12; the report has 19). Vitest in `frontend/src/ResearchPage.test.tsx` (both fail on the old page)
 
 ## Design v4 alignment (branch `design-v4-alignment`)
 
