@@ -294,11 +294,13 @@ class GovernanceService:
             )
         # The judge may only relax plain gray-zone calls. Injection or behavior evidence, an
         # injection scan that could not finish, high impact, or a suspicious session always
-        # keep the human in the loop.
+        # keep the human in the loop. "Suspicious" counts this call too: a call whose own
+        # signals take the session to the review threshold is not relaxed (ASGP-90), the same
+        # condition as the owner pre-approval.
         may_relax = (
             assessment.decided_by == DecisionLayer.SCORE
             and not tool.is_high_impact
-            and session.risk_score < self.risk.SESSION_REVIEW_AT
+            and max(session.risk_score, assessment.current) < self.risk.SESSION_REVIEW_AT
             and not any(
                 finding.kind in {FindingKind.PROMPT_INJECTION, FindingKind.BEHAVIOR}
                 or finding.code in INJECTION_SCAN_GAPS
