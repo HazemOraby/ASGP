@@ -84,6 +84,8 @@ describe('dashboard governance pages', () => {
     window.history.pushState({}, '', `/sessions/${SESSION_ID}`)
     render(<App />)
     expect(await screen.findByText('Quarantined')).toBeInTheDocument()
+    // A withheld output is not a blocked call: the e2e counts `.decision.block` (ASGP-102).
+    expect(screen.getByText('Quarantined')).not.toHaveClass('block')
     expect(screen.getByText('INSTRUCTION_OVERRIDE, HIDDEN_ACTION_REQUEST')).toBeInTheDocument()
     expect(screen.getByText(/ASGP withheld this tool's output from the agent\./)).toBeInTheDocument()
   })
