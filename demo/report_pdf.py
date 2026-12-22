@@ -31,6 +31,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from demo.tiers import LIGHT, ROOT
 
 AI = ROOT / "ai" / "results"
@@ -1513,6 +1515,37 @@ V5_TESTS = {
 }
 
 
+V5_GROUPS = {
+    "fine_tune": "neural model, trained on v5",
+    "simple": "simple method, trained on v5",
+    "as_released": "ready-made, tested as released",
+    "ours": "already in ASGP",
+}
+
+
+def v5_models() -> str:
+    """The models to compare, from the config that pins them, so the counts can't drift."""
+    config = yaml.safe_load((ROOT / "ai" / "config" / "models_v5.yaml").read_text(encoding="utf-8"))
+    models, seeds = config["models"], config["seeds"]
+    count = {g: sum(m["group"] == g for m in models.values()) for g in V5_GROUPS}
+    trained = count["fine_tune"] + count["simple"]
+    rows = [
+        [name, V5_GROUPS[m["group"]]]
+        + [f"{m['parameters_m']}M" if "parameters_m" in m else "–", m.get("license", "–"), m["why"]]
+        for group in V5_GROUPS
+        for name, m in models.items()
+        if m["group"] == group
+    ]
+    return "<h3>Step 6. Models to compare</h3>" + table(
+        ["Model", "Group", "Parameters", "Licence", "Why"],
+        rows,
+        f"{len(models)} models are tested on the same locked rows. {trained} of them are trained on "
+        f"v5's data: {count['fine_tune']} neural models with {seeds} seeds each "
+        f"({count['fine_tune'] * seeds} runs) and {count['simple']} simple methods. Downloaded files "
+        "and their sha256 are in ai/data/MODELS_v5.json.",
+    )
+
+
 def v5_section() -> str:
     """Model v5, step by step. Later steps (training, testing) are added here as they are run."""
     out = ["<h2>11. Model v5: new data (in progress)</h2>"]
@@ -1618,6 +1651,7 @@ def v5_section() -> str:
             "are longer than the 512-token window, so train.py leaves them out for a model with "
             "that window (the position of the attack is not recorded).</p>"
         )
+    out.append(v5_models())
     out.append("<h3>Next steps</h3>")
     out.append(pending("training, choosing thresholds, and the single run on the locked tests"))
     return "\n".join(out)

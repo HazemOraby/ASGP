@@ -151,3 +151,15 @@ def test_the_check_finds_a_shared_unit_a_copied_text_and_reused_wording() -> Non
     inside = r("d", "hello there, " + LONG, 1, unit="3")
     table = check_v5.reuse(splits(train=[a], test_web=[inside, r("e", "short", 1, unit="4")]))
     assert table["test_web"] == {"attacks": 2, "any_run_seen": 1, "half_or_more": 1}
+
+
+def test_every_downloaded_model_is_pinned_and_recorded() -> None:
+    import download_models
+
+    models = download_models.to_download(load_config("models_v5.yaml"))
+    recorded = json.loads(download_models.MANIFEST.read_text(encoding="utf-8"))
+    assert set(models) == set(recorded)
+    for name, spec in models.items():
+        assert len(spec["revision"]) == 40
+        assert recorded[name]["revision"] == spec["revision"]
+        assert set(recorded[name]["files"]) == set(spec["files"])

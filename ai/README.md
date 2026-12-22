@@ -518,6 +518,7 @@ python ai/scripts/download.py --config datasets_v5.yaml   # pinned -> ai/data/ra
 python ai/scripts/llmail_teams.py                         # which team wrote each email attack (streams 1.7 GB, keeps an index)
 python ai/scripts/build_v5.py                             # locks the tests, cleans, splits -> ai/data/v5/, ai/results/v5/data.json
 python ai/scripts/check_v5.py                             # independent check -> ai/results/v5/overlap.json
+python ai/scripts/download_models.py                      # the compared models -> ai/models/, ai/data/MODELS_v5.json
 ```
 
 It needs v4's splits (step 1) and downloads about 1 GB. Sources, licences and revisions are in [config/datasets_v5.yaml](config/datasets_v5.yaml); the reasons for each choice are in [DECISIONS.md](DECISIONS.md), section 14.
@@ -533,6 +534,7 @@ It needs v4's splits (step 1) and downloads about 1 GB. Sources, licences and re
 | tau_bench, toucan_outputs, toucan_arguments, enron_test (locked) | 851, 1,500, 500, 1,500 | 0 |
 
 - **Unseen sources decide.** Nearly half of the attacks in `known_sources` (828 of 1,748) reuse at least half of their wording from a training attack; in the unseen sources none of the 3,058 do.
+- **Models compared:** 17, of which 10 are trained on v5's data: [config/models_v5.yaml](config/models_v5.yaml).
 - **Never commit a row.** Enron holds real people's emails. Only hashes and counts are in git.
 
 ## Model card: ASGP injection classifier

@@ -383,3 +383,10 @@ def test_v5_cleaning_counts_add_up() -> None:
         dropped = sum(counts.get(reason, 0) for reason, _ in report.V5_REASONS)
         kept = sum(v for k, v in counts.items() if "/" in k)
         assert dropped + kept == counts["looked_at"]
+
+
+def test_the_v5_model_table_counts_what_the_config_lists() -> None:
+    html = report.v5_models()
+    assert html.count("<tr>") == 1 + 17  # the header and every model
+    assert "17 models are tested" in html and "10 of them are trained" in html
+    assert "8 neural models with 5 seeds each (40 runs)" in html
