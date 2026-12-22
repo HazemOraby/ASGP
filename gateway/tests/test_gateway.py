@@ -203,19 +203,21 @@ def test_gateway_reports_a_rejection_distinctly(tmp_path: Path) -> None:
 
 
 def test_gateway_reports_a_timeout_distinctly_with_increasing_progress(tmp_path: Path) -> None:
+    # 3 s, polled every 0.05 s: room for several notifications even on a slow CI runner, where
+    # one approval check can take longer than a whole 0.5 s timeout (ASGP-94).
     upstream = Upstream()
     with gateway(tmp_path) as client:
         guard = ToolGuard(
-            InProcessClient(client), session_id=setup_session(client), approval_timeout_seconds=0.5
+            InProcessClient(client), session_id=setup_session(client), approval_timeout_seconds=3
         )
         result, progress = anyio.run(escalate_with_progress, client, guard, upstream, None)
 
     assert result.is_error and upstream.calls == []
     assert text(result).startswith("Blocked by ASGP: APPROVAL_TIMEOUT. A human approval was")
-    assert "within 0.5 s" in text(result) and "ASGP dashboard" in text(result)
+    assert "within 3 s" in text(result) and "ASGP dashboard" in text(result)
     values = [value for value, _, _ in progress]
     assert len(values) >= 3 and values == sorted(set(values))  # strictly increasing
-    assert all(total == 0.5 for _, total, _ in progress)
+    assert all(total == 3 for _, total, _ in progress)
 
 
 def test_gateway_wait_without_progress_token_still_resolves(tmp_path: Path) -> None:

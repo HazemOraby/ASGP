@@ -197,6 +197,8 @@ Exporting audit heads outside the database (signed checkpoints written outside i
 - [x] ASGP-92 — the dashboard's Research view shows the legitimate false-positive rate (16.7% today) in a card next to exact accuracy, as the project rule asks, and its limitations box reads the number of seed scenarios from the report (it said 12; the report has 19). Vitest in `frontend/src/ResearchPage.test.tsx` (both fail on the old page)
 - [x] ASGP-93 — `docs/context/PROJECT_HANDBOOK.md`: one document that explains the whole project to a new AI model or teammate (what ASGP is, team and workflow, rules, repository map, the pipeline step by step, endpoints and data model, SDK and gateway, the AI layers with their measured numbers, the evaluations and how to report them, running it, the design document v5, the history, open decisions, vocabulary). Linked from `CLAUDE.md`, `AGENTS.md` and this plan, whose header and out-of-scope list were out of date
 
+- [x] ASGP-94 — the gateway's approval-timeout test waits 3 s instead of 0.5 s. It failed once on the PostgreSQL CI job (PR #187) because the first approval check took longer than the whole 0.5 s timeout, so no progress notification was sent; the gateway behaved correctly. It now checks the distinct `APPROVAL_TIMEOUT` and strictly increasing progress without depending on the runner's speed
+
 ## Design v4 alignment (branch `design-v4-alignment`)
 
 Brings the code in line with `docs/design/ASGP_Analysis_and_Design_v4.pdf`. Details and the
