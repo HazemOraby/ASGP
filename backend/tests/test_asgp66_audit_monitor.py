@@ -87,6 +87,7 @@ def _rewrite_chain(store, session_id: str) -> None:
                 intent_anchor_hash=event.intent_anchor_hash,
                 decided_by=event.decided_by,
                 actor=event.actor,
+                action_risk=event.action_risk,
             )
             previous = event.entry_hash
         db.get(AuditHeadRecord, session_id).last_hash = previous

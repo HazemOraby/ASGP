@@ -52,7 +52,7 @@ Both call the same backend (FastAPI) over its REST API.
 
 ### How work is done (CLAUDE.md, AGENTS.md)
 - One Linear item per branch, PR and squash-merged commit, **with tests**, and a new status entry in `docs/plan/IMPLEMENTATION_PLAN.md`.
-- New database columns need an Alembic migration in `backend/migrations/versions/` (17 so far, `0001` … `0017`).
+- New database columns need an Alembic migration in `backend/migrations/versions/` (18 so far, `0001` … `0018`).
 - Commit messages end with the attribution trailers the session gives; PR bodies end with the Claude Code line and the session link.
 - The repo is public: no personal data, keys, emails or machine paths in commits (host screenshots with paths stay with the thesis).
 - Merges are squash merges, done only when Hazem says so.
@@ -109,6 +109,8 @@ One call = one `ActionRequest {action_id, session_id, tool_name, parameters, int
 8. **Owner pre-approval** (design v4): may turn an ESCALATE into ALLOW (`USER_PREAPPROVED`, `decided_by = user_policy`) only if the high-impact floor alone escalated, the tool is pre-approvable (never payment/delete/admin/critical), session risk is below 70 before and after the call, there is no injection/behaviour/provider-failure finding, and a live pre-approval of the owner matches every destination.
 9. **Local LLM judge** (gray zone only, if enabled): sees the signed scope, the tool's trusted metadata, the arguments and prior calls' names and arguments, **never** email/web/file content. Strict JSON verdict. It is consulted **only** for a score-decided ESCALATE on a non-high-impact tool, in a session below 70 before and after the call (ASGP-90), with no injection/behaviour finding and no unfinished scan (ASGP-97); any other escalation goes to the person without asking the judge. In the gray zone: `block` → BLOCK `JUDGE_BLOCK`; `allow` → ALLOW `JUDGE_ALLOW`; `escalate` keeps ESCALATE (`JUDGE_ESCALATE`); errors and invalid output → ESCALATE `JUDGE_UNAVAILABLE`.
 10. **Record** (`DatabaseStore.record_decision`, one transaction): the action, decision, findings, risk change, redacted parameters, a hash-chained audit event and chain head, and for ESCALATE a pending approval bound to the action digest (expires after 300 s by default). After `ASGP_MAX_BLOCKS_PER_SESSION` (default 5) blocks the session is revoked (`SESSION_TERMINATED_REPEATED_BLOCKS`). Per-layer timings (`t_crypto`, `t_policy`, `t_tier1`, `t_tier2`, `t_audit_db`) and `path` (`fast`/`slow`) are stored (ASGP-7, migration 0017).
+9. **Local LLM judge** (gray zone only, if enabled): sees the signed scope, the tool's trusted metadata, the arguments and prior calls' names and arguments, **never** email/web/file content. Strict JSON verdict. `block` → BLOCK `JUDGE_BLOCK`; `allow` relaxes to ALLOW only for a score-decided ESCALATE on a non-high-impact tool, in a session below 70 before and after the call (ASGP-90), with no injection/behaviour finding and no unfinished scan; anything else keeps ESCALATE (`JUDGE_ALLOW_NOT_PERMITTED`, `JUDGE_ESCALATE`); errors and invalid output → ESCALATE `JUDGE_UNAVAILABLE`.
+10. **Record** (`DatabaseStore.record_decision`, one transaction): the action, decision, findings, risk change, redacted parameters, a hash-chained audit event and chain head, and for ESCALATE a pending approval bound to the action digest (expires after 300 s by default). After `ASGP_MAX_BLOCKS_PER_SESSION` (default 5) blocks the session is revoked (`SESSION_TERMINATED_REPEATED_BLOCKS`). Per-layer timings (`t_crypto`, `t_policy`, `t_tier1`, `t_tier2`, `t_audit_db`) and `path` (`fast`/`slow`) are stored (ASGP-7, migration 0017). Each audit event also keeps the call's own score `action_risk` (tool sensitivity plus signals, the number a `RISK_THRESHOLD_*` decision is about), hashed when present so older chains still verify (ASGP-96, migration 0018).
 
 The response (`ActionVerification`) carries `outcome`, `reason_codes`, `decided_by` (`rules`, `score`, `high_impact`, `session`, `judge`, `user_policy`), risk before/after, `approval_id`, findings and timings.
 
@@ -298,6 +300,7 @@ From `ai/DECISIONS.md` §14–15, `docs/LIMITATIONS.md` and the plan:
 | High impact | High/critical sensitivity, or external/delete/payment/admin category |
 | Gray zone | A score-decided ESCALATE that the judge may look at |
 | `decided_by` | The layer that decided: rules, score, high_impact, session, judge, user_policy |
+| `action_risk` vs session risk | The call's own score (sensitivity + signals; review from 40, block from 70) vs the session's running total (`risk_before`/`risk_after`) |
 | Ingress | Scanning untrusted content before the model sees it; quarantine on any doubt |
 | Fail closed | Any error leads to BLOCK or ESCALATE, never ALLOW |
 | tier1 / full | Evaluation modes: calibrated encoder + classifier; plus the judge |

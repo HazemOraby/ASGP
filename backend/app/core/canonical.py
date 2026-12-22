@@ -86,6 +86,7 @@ def audit_entry_hash(
     intent_anchor_hash: str | None = None,
     decided_by: str | None = None,
     actor: str | None = None,
+    action_risk: int | None = None,
 ) -> str:
     from datetime import UTC
 
@@ -112,6 +113,11 @@ def audit_entry_hash(
     }
     # Fields added after Phase 6 are hashed only when present, so chains written before the
     # migration still verify unchanged.
-    optional = {"actor": actor, "decided_by": decided_by, "intent_anchor_hash": intent_anchor_hash}
+    optional = {
+        "action_risk": action_risk,
+        "actor": actor,
+        "decided_by": decided_by,
+        "intent_anchor_hash": intent_anchor_hash,
+    }
     payload.update({key: value for key, value in optional.items() if value is not None})
     return hashlib.sha256(canonical_json(payload)).hexdigest()

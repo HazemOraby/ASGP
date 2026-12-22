@@ -239,7 +239,7 @@ function EventDrawer({ event, findings, onClose }: { event: AuditEvent; findings
       {contributing.length > 0 && <section><h3>Findings</h3>{contributing.map(f => <article className={`finding severity-${f.severity}`} key={f.finding_id}><div><span className={`severity ${f.severity}`}>{label(f.severity)}</span><strong>{reasonText(f.code)}</strong></div><p>{f.evidence}</p><small>{Math.round(f.confidence * 100)}% confidence, +{f.risk_delta} risk</small></article>)}</section>}
       <section><h3>Arguments</h3><pre>{JSON.stringify(event.safe_parameters, null, 2)}</pre><small className="muted">Known secret fields are redacted before storage.</small></section>
       <section><h3>Trace</h3>
-        <div className="trace"><Info label="Session risk" value={`${event.risk_before} → ${event.risk_after}`} /><Info label="Entry hash" value={`${short(event.entry_hash, 16)}…`} mono /><Info label="Previous hash" value={`${short(event.previous_hash, 16)}…`} mono /></div>
+        <div className="trace"><Info label="Call risk" value={event.action_risk != null ? String(event.action_risk) : 'Not recorded'} /><Info label="Session risk" value={`${event.risk_before} → ${event.risk_after}`} /><Info label="Entry hash" value={`${short(event.entry_hash, 16)}…`} mono /><Info label="Previous hash" value={`${short(event.previous_hash, 16)}…`} mono /></div>
         <div className="timings">{Object.entries(event.stage_timings_ms).map(([name, value]) => <span key={name}>{label(name)} <strong>{value.toFixed(1)} ms</strong></span>)}</div>
       </section>
     </aside>
@@ -252,7 +252,7 @@ function EventRow({ event, onClick, showSession = false }: { event: AuditEvent; 
   return <button className={`event outcome-${outcome}`} onClick={onClick}>
     <span className={`decision ${outcome}`}>{outcomeWord[event.outcome]}</span>
     <span className="event-main"><strong>{event.tool_name}</strong><span>{event.reason_codes[0] ? reasonText(event.reason_codes[0]) : 'Every check passed.'}</span></span>
-    <span className="event-meta">{showSession && <small className="mono">{short(event.session_id)}</small>}<span className="risk-move" title="Session risk after this call">{event.risk_before === event.risk_after ? `Risk ${event.risk_after}` : `Risk ${event.risk_before}→${event.risk_after}`}</span><small>{timeAgo(event.created_at)}</small></span>
+    <span className="event-meta">{showSession && <small className="mono">{short(event.session_id)}</small>}{event.action_risk != null && <span className="risk-move" title="The call's own risk score: review from 40, block from 70">Call {event.action_risk}</span>}<span className="risk-move" title="Session risk before and after this call">{event.risk_before === event.risk_after ? `Session ${event.risk_after}` : `Session ${event.risk_before}→${event.risk_after}`}</span><small>{timeAgo(event.created_at)}</small></span>
   </button>
 }
 function RiskPanel({ sessions }: { sessions: Session[] }) {
@@ -260,7 +260,7 @@ function RiskPanel({ sessions }: { sessions: Session[] }) {
   return <section className="risk-panel" aria-labelledby="risk-heading">
     <div className="section-heading"><h2 id="risk-heading">Sessions by risk</h2></div>
     {sorted.length ? sorted.map(s => <div className="risk-row" key={s.session_id}><div><strong>{s.intent}</strong><small className="mono">{short(s.session_id)}</small></div><div className="risk-track" aria-hidden="true"><span className={`risk-${riskLevel(s.risk_score)}`} style={{ width: `${s.risk_score}%` }} /></div><b className={`risk-${riskLevel(s.risk_score)}`}>{s.risk_score}</b></div>) : <Empty title="No sessions" text="Session risk shows here once a session exists." />}
-    {sorted.length > 0 && <p className="footnote">Risk runs 0 to 100. A call scored 40 or more needs review and 70 or more is blocked. Once a session reaches 70, even its allowed calls go to review.</p>}
+    {sorted.length > 0 && <p className="footnote">Each call gets its own score from the tool's sensitivity and any signals: 40 or more needs review, 70 or more is blocked. The session score adds up the signals; once it reaches 70, even allowed calls go to review.</p>}
   </section>
 }
 function Info({ label: name, value, mono = false }: { label: string; value: string; mono?: boolean }) { return <div className="info"><small>{name}</small><strong className={mono ? 'mono' : ''}>{value}</strong></div> }

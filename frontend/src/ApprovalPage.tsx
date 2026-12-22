@@ -67,7 +67,7 @@ export function ApprovalPage({ approvals, events, sessions = [], details = {}, b
         </div>
         <h4>Why ASGP paused it</h4>
         <ul className="reasons">{call.reason_codes.map(code => <li key={code}><span>{reasonText(code)}</span><code>{code}</code></li>)}</ul>
-        {event && <p className="risk-line">Session risk <strong>{event.risk_before}</strong> before this call, <strong>{event.risk_after}</strong> after it.</p>}
+        {event && <p className="risk-line">{event.action_risk != null && <>This call scores <strong>{event.action_risk}</strong> (review from 40, block from 70). </>}Session risk <strong>{event.risk_before}</strong> before this call, <strong>{event.risk_after}</strong> after it.</p>}
       </> : <p role="alert">Action details are unavailable. Approval is disabled until they can be reviewed.</p>}
       <div className="approval-actions">
         <button disabled={busy === approval.approval_id} onClick={() => onResolve(approval, 'rejected')} className="reject"><X size={16} aria-hidden="true" /> Reject</button>
