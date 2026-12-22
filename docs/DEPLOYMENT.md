@@ -32,6 +32,8 @@ docker compose --profile judge up --build
 
 To choose a different Ollama model, set `ASGP_JUDGE_MODEL` before running `docker compose --profile judge up`.
 
+**Timeouts must nest (ASGP-99).** The judge runs after the other stages, and intent drafting can call the same model, so one request can take up to `ASGP_JUDGE_TIMEOUT_SECONDS` (default 10) plus the injection classifier's `ASGP_INJECTION_TIMEOUT_SECONDS` (default 2) plus the rest of the pipeline. The clients wait 20 s by default: `ASGPClient(timeout_seconds=...)` in the SDK, and `asgp.timeout_seconds` in the gateway config. If you raise the judge timeout (for example on a CPU-only machine, where a call takes about 6 s or more), raise the clients' timeouts above it. A client that gives up first fails closed with `ASGP_UNAVAILABLE`, while the backend still records a decision, and may open an approval for a call the agent has already abandoned.
+
 ## Injection classifier (ASGP-6)
 
 `ASGP_INJECTION_CLASSIFIER` chooses what scans tool arguments and ingested content for prompt injection:

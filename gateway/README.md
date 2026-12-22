@@ -13,7 +13,7 @@ An MCP server that sits between an MCP client (Claude Desktop, Cursor, any agent
 | too many blocks (`asgp.max_blocks`, default 5) | `Blocked by ASGP: RUN_TERMINATED` | **no** |
 | ASGP unavailable for `asgp.max_unavailable` calls in a row (default 10) | `Blocked by ASGP: RUN_TERMINATED_ASGP_UNAVAILABLE` | **no** |
 
-Connection errors, `5xx` and `429` are retried `asgp.max_retries` times (default 2) with backoff; a `429` waits for `Retry-After` up to `asgp.max_retry_after_seconds` (default 10). Outages and rate limits are not counted as policy blocks: they stop the run only after `max_unavailable` failures in a row, and one successful verification resets that count.
+Each ASGP request may take up to `asgp.timeout_seconds` (default 20, longer than the backend's 10 s judge timeout; see `docs/DEPLOYMENT.md`). Connection errors, `5xx` and `429` are retried `asgp.max_retries` times (default 2) with backoff; a `429` waits for `Retry-After` up to `asgp.max_retry_after_seconds` (default 10). Outages and rate limits are not counted as policy blocks: they stop the run only after `max_unavailable` failures in a row, and one successful verification resets that count.
 
 Use the gateway when you **don't own the agent code** but its tools are MCP servers (see `docs/context/DESIGN.md` §5). It is bypass-resistant only if the upstream servers can be reached **only** through the gateway — e.g. the gateway launches them over stdio, as below.
 

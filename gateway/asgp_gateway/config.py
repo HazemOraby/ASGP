@@ -138,7 +138,10 @@ class ASGPConnection(BaseModel):
     max_blocks: int = Field(default=5, ge=1)
     max_unavailable: int = Field(default=10, ge=1)
     """Consecutive calls ASGP could not verify (outage, rate limit) before the run is stopped."""
-    timeout_seconds: float = Field(default=10, gt=0, le=120)
+    timeout_seconds: float = Field(default=20, gt=0, le=120)
+    """How long one ASGP request may take. Keep it longer than the backend's judge timeout
+    (``ASGP_JUDGE_TIMEOUT_SECONDS``, 10 s by default) plus the other stages, or a slow judge call
+    fails closed here while the backend still records a decision (ASGP-99)."""
     max_retries: int = Field(default=2, ge=0, le=10)
     """Retries for connection errors, ``5xx`` and ``429`` before a call fails closed."""
     max_retry_after_seconds: float = Field(default=10, ge=0, le=120)
