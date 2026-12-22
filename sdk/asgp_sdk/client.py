@@ -72,6 +72,13 @@ SUPPORTED_BACKEND_VERSIONS = ((0, 1, 0), (1, 0, 0))
 """Backend versions this SDK works with: at least the first, below the second."""
 
 
+# Longer than the backend's slowest stage: the local LLM judge (``ASGP_JUDGE_TIMEOUT_SECONDS``,
+# 10 s by default) runs after the other stages, and intent drafting can call the same model. A
+# shorter client timeout fails closed with ASGP_UNAVAILABLE while the backend still records a
+# decision nobody waits for (ASGP-99). Raise it if you raise the judge timeout.
+DEFAULT_TIMEOUT_SECONDS = 20.0
+
+
 @dataclass(frozen=True)
 class BackendInfo:
     """What ``check_backend()`` found."""
@@ -165,7 +172,7 @@ class _ClientPolicy:
     def __init__(
         self,
         base_url: str,
-        timeout_seconds: float = 5.0,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         *,
         signer: ActionSigner | None = None,
         intent_anchor_hash: str | None = None,
@@ -270,7 +277,7 @@ class ASGPClient(_ClientPolicy):
     def __init__(
         self,
         base_url: str,
-        timeout_seconds: float = 5.0,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         *,
         http_client: httpx.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,
@@ -540,7 +547,7 @@ class AsyncASGPClient(_ClientPolicy):
     def __init__(
         self,
         base_url: str,
-        timeout_seconds: float = 5.0,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         *,
         http_client: httpx.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
