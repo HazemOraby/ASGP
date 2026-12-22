@@ -150,7 +150,14 @@ class GovernanceService:
         if preapproval is not assessment:
             assessment = preapproval
             reason_codes = (assessment.reason_code,)
-        if assessment.outcome is DecisionType.ESCALATE and judge_available(self.judge):
+        # The judge decides the gray zone only (ASGP-97): an escalation it could relax. Any
+        # other escalation (high impact, injection or behaviour evidence, an unfinished scan, a
+        # suspicious session) stays with the person, who must not lose it to a model's block.
+        if (
+            assessment.outcome is DecisionType.ESCALATE
+            and judge_available(self.judge)
+            and self._in_gray_zone(session, tool, assessment, findings)
+        ):
             assessment, reason_codes, judge_finding = self._consult_judge(
                 session, action, tool, assessment, timer, findings
             )
@@ -292,22 +299,9 @@ class GovernanceService:
                 ("JUDGE_BLOCK",),
                 self._judge_finding("JUDGE_BLOCK", FindingSeverity.HIGH, evidence),
             )
-        # The judge may only relax plain gray-zone calls. Injection or behavior evidence, an
-        # injection scan that could not finish, high impact, or a suspicious session always
-        # keep the human in the loop. "Suspicious" counts this call too: a call whose own
-        # signals take the session to the review threshold is not relaxed (ASGP-90), the same
-        # condition as the owner pre-approval.
-        may_relax = (
-            assessment.decided_by == DecisionLayer.SCORE
-            and not tool.is_high_impact
-            and max(session.risk_score, assessment.current) < self.risk.SESSION_REVIEW_AT
-            and not any(
-                finding.kind in {FindingKind.PROMPT_INJECTION, FindingKind.BEHAVIOR}
-                or finding.code in INJECTION_SCAN_GAPS
-                for finding in findings
-            )
-        )
-        if verdict.verdict == "allow" and may_relax:
+        # Checked again here, so the judge can never relax a call outside the gray zone even if
+        # a caller consults it directly.
+        if verdict.verdict == "allow" and self._in_gray_zone(session, tool, assessment, findings):
             allowed = replace(
                 assessment,
                 outcome=DecisionType.ALLOW,
@@ -324,6 +318,31 @@ class GovernanceService:
             assessment,
             (assessment.reason_code, code),
             self._judge_finding(code, FindingSeverity.LOW, evidence),
+        )
+
+    def _in_gray_zone(
+        self,
+        session: Session,
+        tool: ToolDefinition,
+        assessment: RiskAssessment,
+        findings: tuple[SecurityFinding, ...],
+    ) -> bool:
+        """A plain score-decided escalation the judge may relax.
+
+        Injection or behaviour evidence, an injection scan that could not finish, high impact, or
+        a suspicious session always keep the human in the loop. "Suspicious" counts this call
+        too: a call whose own signals take the session to the review threshold is not relaxed
+        (ASGP-90), the same condition as the owner pre-approval.
+        """
+        return (
+            assessment.decided_by == DecisionLayer.SCORE
+            and not tool.is_high_impact
+            and max(session.risk_score, assessment.current) < self.risk.SESSION_REVIEW_AT
+            and not any(
+                finding.kind in {FindingKind.PROMPT_INJECTION, FindingKind.BEHAVIOR}
+                or finding.code in INJECTION_SCAN_GAPS
+                for finding in findings
+            )
         )
 
     @staticmethod

@@ -372,9 +372,9 @@ def test_the_judge_cannot_relax_an_unfinished_injection_scan(tmp_path: Path, cla
     judge = AllowJudge()
     with make_client(tmp_path, InjectionDetector(classifier), judge=judge) as client:
         decision = verify(client, low_tool_session(client), "the weekly summary")
-    assert judge.calls == 1
+    assert judge.calls == 0  # an unfinished scan is outside the gray zone (ASGP-97)
     assert decision["outcome"] == "ESCALATE"
-    assert "JUDGE_ALLOW_NOT_PERMITTED" in decision["reason_codes"]
+    assert "JUDGE_ALLOW" not in decision["reason_codes"]
 
 
 def ingress(client: TestClient, session_id: str, content: str) -> dict:
