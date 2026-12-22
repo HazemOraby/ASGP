@@ -534,6 +534,23 @@ It needs v4's splits (step 1) and downloads about 1 GB. Sources, licences and re
 | tau_bench, toucan_outputs, toucan_arguments, enron_test (locked) | 851, 1,500, 500, 1,500 | 0 |
 
 - **Unseen sources decide.** Nearly half of the attacks in `known_sources` (828 of 1,748) reuse at least half of their wording from a training attack; in the unseen sources none of the 3,058 do.
+### Training and comparing (v5)
+
+```bash
+$AI ai/scripts/v5_prepare.py                                    # texts -> token files, ai/data/v5/tokens/
+$AI ai/scripts/v5_simple.py                                     # laptop: regex, logistic regression, XGBoost
+$AI ai/scripts/v5_run.py run --root ai/data/v5 --models ai/models --gpus 0 --workers 1 \
+    --only asgp-v4 piguard protectai-deberta-v3-base-v2 llama-prompt-guard-2-86m horizon-labs-small wolf-defender-small
+$AI ai/scripts/v5_copy.py send --host USER@HOST --key KEYFILE   # to the server; checks every file's sha256
+python3 v5_run.py run --root . --gpus 4,5,6,7                   # on the server, inside tmux; `status` shows progress
+$AI ai/scripts/v5_copy.py fetch --host USER@HOST --key KEYFILE  # scores and logs back
+$AI ai/scripts/v5_compare.py                                    # ai/results/v5/comparison.json
+```
+
+- **It can be stopped at any time.** Started again, it skips finished jobs.
+- **The locked tests are separate:** `v5_run.py final`, `v5_simple.py --final`, then `v5_compare.py --final`. They run once, after the winner rule is chosen. Their tokens stay off the server until then (`v5_copy.py send --locked`).
+- **Shared server:** only the GPUs named in `--gpus` are used, even when others are free.
+
 - **Models compared:** 17, of which 10 are trained on v5's data: [config/models_v5.yaml](config/models_v5.yaml).
 - **Never commit a row.** Enron holds real people's emails. Only hashes and counts are in git.
 

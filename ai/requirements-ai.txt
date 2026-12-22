@@ -21,3 +21,5 @@ accelerate==1.16.0
 sentencepiece==0.2.3
 protobuf==7.37.1
 scipy==1.18.1
+# v5 comparison (ASGP-6)
+xgboost==3.5.0

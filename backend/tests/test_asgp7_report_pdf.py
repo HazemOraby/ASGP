@@ -374,7 +374,6 @@ def test_the_v5_section_shows_the_committed_counts_and_what_is_still_pending() -
         assert f"<td>{name}</td><td>{locked['rows']:,}</td>" in page
     assert f"<td>train</td><td>{data['train']['rows']:,}</td>" in page
     assert "Is any test wording already in training?" in page
-    assert "Pending: training" in page  # no result is claimed before a run
 
 
 def test_v5_cleaning_counts_add_up() -> None:
@@ -390,3 +389,19 @@ def test_the_v5_model_table_counts_what_the_config_lists() -> None:
     assert html.count("<tr>") == 1 + 17  # the header and every model
     assert "17 models are tested" in html and "10 of them are trained" in html
     assert "8 neural models with 5 seeds each (40 runs)" in html
+
+
+def test_v5_results_are_pending_until_a_run_and_then_ranked(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(report, "AI", tmp_path)
+    assert "Pending: not run yet" in report.v5_results("comparison.json", "Results")
+
+    def entry(tpr: float) -> dict:
+        value = {"mean/tpr": {"mean": tpr, "std": 0.02}, "mean/fpr": {"mean": 0.03, "std": 0.0}}
+        return {"runs": 5, "at_1_percent": value, "as_shipped": value}
+
+    (tmp_path / "v5").mkdir()
+    results = {"weak": entry(0.4), "strong": entry(0.7)}
+    (tmp_path / "v5" / "comparison.json").write_text(json.dumps(results), encoding="utf-8")
+    html = report.v5_results("comparison.json", "Results")
+    assert html.index("strong") < html.index("weak")
+    assert "<td>70.0% ± 2.0</td><td>70.0%</td><td>3.0%</td>" in html  # FPR next to TPR

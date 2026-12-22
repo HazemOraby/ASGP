@@ -4,7 +4,21 @@
 #        as_released ready-made detectors, scored as their authors published them
 #        simple      trained on the v5 data, nothing to download
 #        ours        what ASGP already has
+# folder: where the starting weights are, under ai/models/ (from repo unless given).
+# window, overlap, pool: how a text longer than one window is read. The trained models all use the
+# training defaults; a ready-made detector uses what its authors recommend.
 seeds: 5
+training:
+  window: 512
+  overlap: 64
+  max_benign_windows: 4
+  learning_rates: [1.0e-5, 2.0e-5, 5.0e-5]  # one trial each per model, the best on development data
+  batch: 16
+  epochs: 3
+  patience: 1
+  warmup: 0.1
+  weight_decay: 0.01
+  max_grad_norm: 1.0
 models:
   deberta-v3-small:
     group: fine_tune
@@ -55,16 +69,20 @@ models:
     why: the base of the Horizon-Labs and Wolf Defender small models
     files: [config.json, pytorch_model.bin, tokenizer.json, tokenizer_config.json, special_tokens_map.json]
   horizon-labs-small-fine-tuned:
+    folder: Horizon-Labs--prompt-injection-guard-small
     group: fine_tune
     license: Apache-2.0
     parameters_m: 141
     why: horizon-labs-small trained further on our data
   wolf-defender-small-fine-tuned:
+    folder: patronus-studio--wolf-defender-prompt-injection-small
     group: fine_tune
     license: Apache-2.0
     parameters_m: 141
     why: wolf-defender-small trained further on our data
   horizon-labs-small:
+    window: 2048
+    overlap: 512
     group: as_released
     repo: Horizon-Labs/prompt-injection-guard-small
     revision: e06f9626dc214338093993e1ac7a6bc687b1a555
@@ -73,6 +91,8 @@ models:
     why: strongest rival that could be shipped
     files: [config.json, model.safetensors, tokenizer.json, tokenizer_config.json, special_tokens_map.json, README.md, LICENSE, NOTICE]
   wolf-defender-small:
+    window: 2048
+    pool: smoothmax
     group: as_released
     repo: patronus-studio/wolf-defender-prompt-injection-small
     revision: abe07c1cb4a50eee451db8a931f36b14ca3e3787
@@ -89,11 +109,13 @@ models:
     why: built to reduce false alarms
     files: [config.json, model.safetensors, tokenizer.json, tokenizer_config.json, special_tokens_map.json, added_tokens.json, spm.model, README.md, modeling_piguard.py]
   llama-prompt-guard-2-86m:
+    folder: meta-llama--Llama-Prompt-Guard-2-86M
     group: as_released
     license: Llama 4 Community License (comparison only, never shipped)
     parameters_m: 279
     why: well known, few false alarms (pinned in models.yaml)
   protectai-deberta-v3-base-v2:
+    folder: protectai--deberta-v3-base-prompt-injection-v2
     group: as_released
     license: Apache-2.0
     parameters_m: 184
@@ -105,6 +127,7 @@ models:
     group: simple
     why: the simplest trained baseline
   asgp-v4:
+    folder: injection-classifier/seed-20261211
     group: ours
     license: pending (see the decision log)
     parameters_m: 142

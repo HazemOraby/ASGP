@@ -1546,6 +1546,49 @@ def v5_models() -> str:
     )
 
 
+def v5_method() -> str:
+    """How every model is trained and scored, from the config the training reads."""
+    config = yaml.safe_load((ROOT / "ai" / "config" / "models_v5.yaml").read_text(encoding="utf-8"))
+    t, seeds = config["training"], config["seeds"]
+    rates = ", ".join(f"{lr:g}" for lr in t["learning_rates"])
+    return "<h3>Step 7. How they are trained and compared</h3>" + table(
+        ["What", "Choice"],
+        [
+            ["Training rows", "the same v5 rows for every trained model"],
+            ["Learning rate", f"one trial each with {rates}; the best on development data is used"],
+            ["Seeds", f"{seeds} per neural model; results are the mean and the spread"],
+            ["Batch, epochs", f"{t['batch']}; up to {t['epochs']}, best epoch by validation AUPRC"],
+            ["Long texts", f"windows of {t['window']} tokens, {t['overlap']} shared; highest counts"],
+            ["Ready-made models", "the window their authors recommend"],
+            ["Main score", "attacks caught when 1% of benign text is flagged, each set equal"],
+            ["Also reported", "the same with the threshold taken from validation, as shipped"],
+            ["Data or model?", "DeBERTa-v3-small and the best new model are also trained on v4's data"],
+        ],
+        "Development data is v4's ten old test sets. The neural models train on a university server "
+        "(up to four RTX A6000 GPUs, never others), the rest runs on the laptop. The server gets "
+        "token numbers, not texts.",
+    )
+
+
+def v5_results(file: str, title: str) -> str:
+    results = load(AI / "v5" / file)
+    if not results:
+        return f"<h3>{title}</h3>" + pending("not run yet")
+    ranked = sorted(results.items(), key=lambda r: -r[1]["at_1_percent"]["mean/tpr"]["mean"])
+    rows = [
+        [name, r["runs"]]
+        + [f"{pct(m['mean'])} ± {100 * m['std']:.1f}" for m in (r["at_1_percent"]["mean/tpr"],)]
+        + [pct(r["as_shipped"][f"mean/{what}"]["mean"]) for what in ("tpr", "fpr")]
+        for name, r in ranked
+    ]
+    return f"<h3>{title}</h3>" + table(
+        ["Model", "Runs", "TPR at 1% FPR", "TPR as shipped", "FPR as shipped"],
+        rows,
+        "Each set counts the same. As shipped: the threshold comes from validation, so the "
+        f"false-positive rate can differ from 1%. Every set and seed: ai/results/v5/{file}.",
+    )
+
+
 def v5_section() -> str:
     """Model v5, step by step. Later steps (training, testing) are added here as they are run."""
     out = ["<h2>11. Model v5: new data (in progress)</h2>"]
@@ -1652,8 +1695,9 @@ def v5_section() -> str:
             "that window (the position of the attack is not recorded).</p>"
         )
     out.append(v5_models())
-    out.append("<h3>Next steps</h3>")
-    out.append(pending("training, choosing thresholds, and the single run on the locked tests"))
+    out.append(v5_method())
+    out.append(v5_results("comparison.json", "Step 8. Results on development data"))
+    out.append(v5_results("final.json", "Step 9. Locked tests, scored once"))
     return "\n".join(out)
 
 
