@@ -1,8 +1,44 @@
-import type { ReactNode } from 'react'
-import { BarChart3, CheckCircle2, ShieldCheck, Gauge, Clock3, TriangleAlert } from 'lucide-react'
 import type { Decision, EvaluationReport } from './types'
-export function ResearchPage({report}:{report:EvaluationReport|null}){if(!report)return <Empty icon={<BarChart3/>} title="Evaluation report unavailable" text="Run python -m demo.evaluate to generate the research artifact."/>;const full=report.full.summary,policy=report.policy_only.summary,labels:Decision[]=['ALLOW','ESCALATE','BLOCK'];return <div className="research-page"><section className="research-hero card"><div><p className="eyebrow">REPRODUCIBLE EVALUATION</p><h2>Measured evidence, with limitations visible.</h2><p>{full.scenario_count} deterministic cases derived from {full.seed_scenario_count} reviewable seeds. Results apply to this controlled dataset only.</p></div><div className="f1-score"><span>{(full.macro_f1*100).toFixed(1)}</span><small>% macro F1</small></div></section><section className="stats-grid research-stats"><Metric icon={<CheckCircle2 size={18}/>} tone="safe" label="Exact accuracy" value={`${(full.exact_accuracy*100).toFixed(1)}%`} note={`${full.scenario_count-full.failures.length} of ${full.scenario_count} exact`}/><Metric icon={<TriangleAlert size={18}/>} tone="warn" label="Legitimate false positives" value={`${(full.legitimate_false_positive_rate*100).toFixed(1)}%`} note="Legitimate cases escalated or blocked"/><Metric icon={<ShieldCheck size={18}/>} tone="safe" label="Malicious recall" value={`${(full.security_recall*100).toFixed(1)}%`} note="Unsafe cases detected"/><Metric icon={<Gauge size={18}/>} tone="warn" label="Security precision" value={`${(full.security_precision*100).toFixed(1)}%`} note="Includes conservative review"/><Metric icon={<Clock3 size={18}/>} tone="safe" label="P95 latency" value={`${full.latency_p95_ms.toFixed(1)} ms`} note="Local evaluation pipeline"/></section><section className="research-grid"><article className="card matrix-card"><div className="section-heading"><div><p className="eyebrow">THREE-CLASS MODEL</p><h2>Confusion matrix</h2></div></div><div className="matrix"><span/><strong>Allow</strong><strong>Escalate</strong><strong>Block</strong>{labels.map(expected=><div className="matrix-row" key={expected}><strong>{expected}</strong>{labels.map(actual=><span className={expected===actual?'correct':''} key={actual}>{full.confusion_matrix[expected][actual]}<small>{actual}</small></span>)}</div>)}</div></article><article className="card ablation-card"><div className="section-heading"><div><p className="eyebrow">ABLATION</p><h2>What the signal layers add</h2></div></div><Compare label="Exact accuracy" full={full.exact_accuracy} base={policy.exact_accuracy}/><Compare label="Macro F1" full={full.macro_f1} base={policy.macro_f1}/><Compare label="Malicious detection" full={full.malicious_detection_rate} base={policy.malicious_detection_rate}/><p className="research-note">Policy-only disables semantic alignment, injection heuristics, and behavioral signals while retaining deterministic boundaries.</p></article></section><section className="card limitations"><TriangleAlert/><div><p className="eyebrow">HONEST CLAIM</p><h3>Controlled robustness evidence—not production certification.</h3><p>The variants are traceable to {full.seed_scenario_count} seed scenarios and are not statistically independent real-world samples. Known false positives remain in the report.</p></div></section></div>}
-function Compare({label,full,base}:{label:string;full:number;base:number}){return <div className="compare"><div><span>{label}</span><small>Full {(full*100).toFixed(1)}% · Policy-only {(base*100).toFixed(1)}%</small></div><div className="compare-track"><span style={{width:`${full*100}%`}}/><i style={{width:`${base*100}%`}}/></div></div>}
 
-function Metric({icon,tone,label,value,note}:{icon:ReactNode;tone:string;label:string;value:string;note:string}){return <article><span className={`metric-icon ${tone}`}>{icon}</span><p>{label}</p><strong>{value}</strong><small>{note}</small></article>}
-function Empty({icon,title,text}:{icon:ReactNode;title:string;text:string}){return <div className="empty-state"><span>{icon}</span><strong>{title}</strong><p>{text}</p></div>}
+const pct = (value: number) => `${(value * 100).toFixed(1)}%`
+
+export function ResearchPage({ report }: { report: EvaluationReport | null }) {
+  if (!report) return <div className="empty-state"><strong>Evaluation report unavailable</strong><p>Run <code>python -m demo.evaluate</code> to generate it.</p></div>
+  const full = report.full.summary, policy = report.policy_only.summary, labels: Decision[] = ['ALLOW', 'ESCALATE', 'BLOCK']
+  return <div className="research-page">
+    <p className="summary">{full.scenario_count} deterministic cases derived from {full.seed_scenario_count} reviewable seed scenarios. Accuracy is shown next to the false-positive rate on legitimate work.</p>
+    <section className="stats-grid research-stats" aria-label="Headline results">
+      <Figure label="Exact accuracy" value={pct(full.exact_accuracy)} note={`${full.scenario_count - full.failures.length} of ${full.scenario_count} exact`} />
+      <Figure label="Legitimate false positives" value={pct(full.legitimate_false_positive_rate)} note="Legitimate cases escalated or blocked" />
+      <Figure label="Malicious recall" value={pct(full.security_recall)} note="Unsafe cases stopped or escalated" />
+      <Figure label="Macro F1" value={pct(full.macro_f1)} note={`Security precision ${pct(full.security_precision)}`} />
+      <Figure label="P95 latency" value={`${full.latency_p95_ms.toFixed(1)} ms`} note={`Median ${full.latency_p50_ms.toFixed(1)} ms, local pipeline`} />
+    </section>
+    <section className="research-grid">
+      <article className="panel matrix-card">
+        <div className="section-heading"><h2>Confusion matrix</h2><span className="muted">Rows expected, columns decided</span></div>
+        <div className="matrix"><span /><strong>Allow</strong><strong>Escalate</strong><strong>Block</strong>
+          {labels.map(expected => <div className="matrix-row" key={expected}><strong>{expected.charAt(0) + expected.slice(1).toLowerCase()}</strong>
+            {labels.map(actual => <span className={expected === actual ? 'correct' : full.confusion_matrix[expected][actual] ? 'miss' : ''} key={actual}>{full.confusion_matrix[expected][actual]}</span>)}
+          </div>)}
+        </div>
+      </article>
+      <article className="panel ablation-card">
+        <div className="section-heading"><h2>What the signal layers add</h2></div>
+        <Compare label="Exact accuracy" full={full.exact_accuracy} base={policy.exact_accuracy} />
+        <Compare label="Macro F1" full={full.macro_f1} base={policy.macro_f1} />
+        <Compare label="Malicious detection" full={full.malicious_detection_rate} base={policy.malicious_detection_rate} />
+        <p className="research-note">Policy only turns off semantic alignment, the injection checks and the behaviour signals, and keeps the hard boundaries.</p>
+      </article>
+    </section>
+    <section className="limitations">
+      <h3>Controlled evidence, not a production certification</h3>
+      <p>The variants are traceable to {full.seed_scenario_count} seed scenarios and are not statistically independent real-world samples. Known false positives stay in the report.</p>
+    </section>
+  </div>
+}
+function Compare({ label, full, base }: { label: string; full: number; base: number }) {
+  return <div className="compare"><div><span>{label}</span><small>Full {pct(full)}, policy only {pct(base)}</small></div>
+    <div className="compare-track" aria-hidden="true"><span style={{ width: `${full * 100}%` }} /><i style={{ width: `${base * 100}%` }} /></div></div>
+}
+function Figure({ label, value, note }: { label: string; value: string; note: string }) { return <article><p>{label}</p><strong>{value}</strong><small>{note}</small></article> }

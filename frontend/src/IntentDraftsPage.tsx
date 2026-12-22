@@ -48,7 +48,7 @@ export function IntentDraftsPage({ onConfirmed }: { onConfirmed: () => void }) {
       {draft && <label>Draft to review
         <select value={draft.draft_id} onChange={event => setSelected(event.target.value)}>
           {drafts.map(item => <option key={item.draft_id} value={item.draft_id}>
-            {item.intent} · {item.status} · {item.draft_id.slice(0, 8)}
+            {item.intent} ({item.status}, {item.draft_id.slice(0, 8)})
           </option>)}
         </select>
       </label>}
@@ -113,7 +113,7 @@ function DraftDetails({ draft, update, onConfirmed }: {
     {draft.items.length > 0 && <details>
       <summary>Original tool recommendations</summary>
       <ul>{draft.items.map(item => <li key={item.tool}>
-        <strong>{item.tool}</strong> · {item.included ? item.requires_approval ? 'Approval required' : 'Included' : 'Excluded'} · {item.reason}
+        <strong>{item.tool}</strong>: {item.included ? item.requires_approval ? 'approval required' : 'included' : 'excluded'}. {item.reason}
       </li>)}</ul>
     </details>}
     {pending ? <form onSubmit={confirm}>
