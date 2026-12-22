@@ -42,6 +42,9 @@ JOB_RAM_GB = 1.5
 # Rough training time next to DeBERTa-v3-small; only used to start the longest jobs first.
 COST = {"deberta-v3-base": 2.0, "ettin-encoder-150m": 2.0, "deberta-v3-xsmall": 1.3}
 FIRST_SEED = 1
+# The maths libraries start one thread per core of the whole machine. The server allows us 512
+# threads, so several jobs together would crash; one thread is also all a job needs.
+ONE_THREAD = dict.fromkeys(("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"), "1")
 
 
 # --- which jobs exist and which may start ---
@@ -236,7 +239,9 @@ class Runner:
         process = subprocess.Popen(
             [sys.executable, str(WORKER), "--root", str(self.root), "--models", str(self.models)]
             + ["--job", json.dumps(job)],
-            env=os.environ | {"CUDA_VISIBLE_DEVICES": str(gpu), "CUDA_DEVICE_ORDER": "PCI_BUS_ID"},
+            env=os.environ
+            | ONE_THREAD
+            | {"CUDA_VISIBLE_DEVICES": str(gpu), "CUDA_DEVICE_ORDER": "PCI_BUS_ID"},
             stdout=log,
             stderr=subprocess.STDOUT,
         )

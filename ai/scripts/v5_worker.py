@@ -33,7 +33,8 @@ from pathlib import Path
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
-os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+# Not "expandable_segments": it reserves more address space than the server allows one program
+# (50 GB), and the job stops with "CUDA driver error: out of memory" on an empty GPU.
 
 # Newer transformers versions fetch extra model code from the internet unless told not to.
 os.environ["USE_HUB_KERNELS"] = "NO"

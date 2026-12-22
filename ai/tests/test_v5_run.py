@@ -212,6 +212,27 @@ def test_a_failing_job_is_tried_twice_and_reported(tmp_path, monkeypatch) -> Non
     assert log.count("start ") == 2 and log.count("FAILED") == 2 and "1 jobs without" in log
 
 
+def test_a_job_sees_only_its_gpu_and_uses_one_thread(tmp_path, monkeypatch) -> None:
+    made = runner(tmp_path)
+    worker_file = tmp_path / "worker.py"
+    worker_file.write_text(
+        "import os\n"
+        "for k in ('CUDA_VISIBLE_DEVICES', 'OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS'):\n"
+        "    print(k, os.environ[k])\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(v5_run, "WORKER", worker_file)
+    made.start({"model": "piguard", "name": "as-is", "kind": "score"}, 6)
+    next(iter(made.running)).wait()
+    made.collect()
+    log = (tmp_path / "runs" / "piguard" / "as-is" / "job.log").read_text(encoding="utf-8")
+    assert log.split("\n")[:3] == [
+        "CUDA_VISIBLE_DEVICES 6",
+        "OPENBLAS_NUM_THREADS 1",
+        "OMP_NUM_THREADS 1",
+    ]
+
+
 # --- the files for the server ---
 
 
