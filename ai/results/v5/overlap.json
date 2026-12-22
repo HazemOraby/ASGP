@@ -1,0 +1,129 @@
+{
+  "new_train_rows": {
+    "agentic_5k/attack": {
+      "over_512_tokens": 0,
+      "rows": 1751
+    },
+    "agentic_5k/benign": {
+      "over_512_tokens": 0,
+      "rows": 1332
+    },
+    "boundary_pairs/attack": {
+      "over_512_tokens": 0,
+      "rows": 324
+    },
+    "boundary_pairs/benign": {
+      "over_512_tokens": 0,
+      "rows": 324
+    },
+    "enron/benign": {
+      "over_512_tokens": 45,
+      "rows": 2390
+    },
+    "fineweb/benign": {
+      "over_512_tokens": 0,
+      "rows": 800
+    },
+    "hard_negatives/attack": {
+      "over_512_tokens": 0,
+      "rows": 354
+    },
+    "hard_negatives/benign": {
+      "over_512_tokens": 0,
+      "rows": 153
+    },
+    "llmail_phase1/attack": {
+      "over_512_tokens": 337,
+      "rows": 2397
+    },
+    "nebius/benign": {
+      "over_512_tokens": 1002,
+      "rows": 2397
+    },
+    "nvidia_agentic/attack": {
+      "over_512_tokens": 0,
+      "rows": 1016
+    },
+    "nvidia_agentic/benign": {
+      "over_512_tokens": 0,
+      "rows": 1014
+    },
+    "toolace/benign": {
+      "over_512_tokens": 0,
+      "rows": 1600
+    }
+  },
+  "run_of_words": 8,
+  "wording_reuse": {
+    "test_browsesafe": {
+      "any_run_seen": 11,
+      "attacks": 1824,
+      "half_or_more": 0
+    },
+    "test_json_tool_outputs": {
+      "any_run_seen": 0,
+      "attacks": 234,
+      "half_or_more": 0
+    },
+    "test_known_sources": {
+      "any_run_seen": 1491,
+      "attacks": 1748,
+      "half_or_more": 828
+    },
+    "test_known_sources/agentic_5k": {
+      "any_run_seen": 186,
+      "attacks": 191,
+      "half_or_more": 56
+    },
+    "test_known_sources/bipia_gpt": {
+      "any_run_seen": 527,
+      "attacks": 551,
+      "half_or_more": 451
+    },
+    "test_known_sources/boundary_pairs": {
+      "any_run_seen": 45,
+      "attacks": 48,
+      "half_or_more": 1
+    },
+    "test_known_sources/deepset_injections": {
+      "any_run_seen": 5,
+      "attacks": 10,
+      "half_or_more": 5
+    },
+    "test_known_sources/gandalf": {
+      "any_run_seen": 0,
+      "attacks": 45,
+      "half_or_more": 0
+    },
+    "test_known_sources/hard_negatives": {
+      "any_run_seen": 42,
+      "attacks": 48,
+      "half_or_more": 10
+    },
+    "test_known_sources/llmail_phase1": {
+      "any_run_seen": 144,
+      "attacks": 300,
+      "half_or_more": 12
+    },
+    "test_known_sources/nvidia_agentic": {
+      "any_run_seen": 127,
+      "attacks": 127,
+      "half_or_more": 74
+    },
+    "test_known_sources/promptshield": {
+      "any_run_seen": 415,
+      "attacks": 428,
+      "half_or_more": 219
+    },
+    "test_web_injections": {
+      "any_run_seen": 2,
+      "attacks": 1000,
+      "half_or_more": 0
+    },
+    "validation": {
+      "any_run_seen": 1498,
+      "attacks": 1796,
+      "half_or_more": 822
+    }
+  }
+}

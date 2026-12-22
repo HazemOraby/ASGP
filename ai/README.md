@@ -2,7 +2,7 @@
 
 This folder holds the work behind ASGP-6 (an injection classifier that replaces the five-regex detector) and the measurements for ASGP-7. It follows the team's "ASGP AI work: step-by-step implementation guide" (Dec 2026). Only the small runtime piece ships with the backend: `backend/app/services/normalization.py`, used by both training and serving. The scripts here never run in the backend or in CI.
 
-**Every step and decision, with who took it, why and what was rejected:** [DECISIONS.md](DECISIONS.md) (also section 11 of the report PDF).
+**Every step and decision, with who took it, why and what was rejected:** [DECISIONS.md](DECISIONS.md) (also section 12 of the report PDF).
 
 **Never committed:** dataset rows, model weights and tokens. The scripts download and rebuild them. Committed files hold only revisions, hashes, counts, ids and metrics.
 
@@ -508,6 +508,32 @@ What it reports, per locked set (`ai/results/final/REPORT.md` and `results.json`
 - for each: the confusion matrix, TPR (recall), FPR and accuracy side by side, and precision, F1, AUROC and AUPRC where both labels exist (precision is always 100% on an all-attack set and undefined on an all-benign one, so it and F1 are left out there). NotInject, LLMail benign and the hard-benign half are all benign (FPR only); LLMail attacks, Gandalf and InjecAgent are all attacks (TPR only).
 
 **Error analysis.** The run writes a seeded sample of mistakes of the deployed detector (100 by default, at least 50), spread over sets and error types, to `ai/data/labeling/final_errors.csv` (git-ignored: it holds the texts). Each row has rule-made hints (`long`, `non_ascii`, `encoded`, `attack_words`) that only help the reader. People read each text and fill `group` with one of: `paraphrased_attack`, `very_long_text`, `non_english`, `quoted_attack`, `encoding_trick`, `other`. `--summarize-errors` refuses fewer than 50 grouped rows and writes counts and ids, never text, to `error_analysis.json` and REPORT.md.
+
+## Model v5: new data (2026-12-22, in progress)
+
+v5 adds attacks in emails and tool results, ordinary emails, tool results, web text and short arguments to v4's cleaned rows, and new locked tests, because the old ones are spent. v4's data stays as it is.
+
+```bash
+python ai/scripts/download.py --config datasets_v5.yaml   # pinned -> ai/data/raw/, ai/data/MANIFEST_v5.json
+python ai/scripts/llmail_teams.py                         # which team wrote each email attack (streams 1.7 GB, keeps an index)
+python ai/scripts/build_v5.py                             # locks the tests, cleans, splits -> ai/data/v5/, ai/results/v5/data.json
+python ai/scripts/check_v5.py                             # independent check -> ai/results/v5/overlap.json
+```
+
+It needs v4's splits (step 1) and downloads about 1 GB. Sources, licences and revisions are in [config/datasets_v5.yaml](config/datasets_v5.yaml); the reasons for each choice are in [DECISIONS.md](DECISIONS.md), section 14.
+
+| Set | Rows | Attacks |
+|---|---:|---:|
+| train | 71,014 | 24,528 |
+| validation | 5,096 | 1,796 |
+| known_sources (locked) | 5,059 | 1,748 |
+| browsesafe (locked) | 3,680 | 1,824 |
+| web_injections (locked) | 3,410 | 1,000 |
+| json_tool_outputs (locked) | 442 | 234 |
+| tau_bench, toucan_outputs, toucan_arguments, enron_test (locked) | 851, 1,500, 500, 1,500 | 0 |
+
+- **Unseen sources decide.** Nearly half of the attacks in `known_sources` (828 of 1,748) reuse at least half of their wording from a training attack; in the unseen sources none of the 3,058 do.
+- **Never commit a row.** Enron holds real people's emails. Only hashes and counts are in git.
 
 ## Model card: ASGP injection classifier
 

@@ -119,17 +119,33 @@ v4 traded one false-positive pattern for a narrower one, with the same protectio
 
 v4 stays the shipped model: going back to v2 because of the benchmarks would be choosing a model on benchmark results, and v2's weakness (one short reply in five flagged) is the more common text in practice.
 
-## 14. Open decisions
+## 14. Model v5: new data (2026-12-22)
 
-- **The licence** of the trained weights, given BIPIA-GPT's CC-BY-SA (the team). Until then the release and the labelled hard-benign file stay unpublished.
+- **Train a v5 after all, with new locked tests.** *Who:* the owner. *Why:* section 11 stopped at v4 because the locked sets were spent; a v5 is valid only with tests no model has seen, so those were chosen first. *Not chosen:* tuning v4, or reporting a new model on the old sets.
+- **The ten old locked sets become development data.** *Who:* the rules. They still remove leaks from training, and are never reported as test evidence for v5.
+- **Better variety, not just more rows.** *Who:* the owner, from a result. *Why:* BIPIA-GPT and PromptShield are 92% of v4's training rows, and v4 caught 99.9% of attacks on validation but 39.9% on LLMail-Inject and 55.7% on InjecAgent. New sources: LLMail-Inject phase 1 (attacks in emails), NVIDIA's agentic set (attacks in tool results), two sets of attack and benign text with similar words, hard negatives, coding-agent tool results, short arguments, web text and real emails (`ai/config/datasets_v5.yaml`).
+- **Enron emails are used.** *Who:* the owner. *Why:* without ordinary emails the model could learn that "email" means "attack". The dataset copy states no licence and holds real people's emails, so no row is ever committed. Training reads mailboxes A to Hors, the test reads Nemec to Z.
+- **No hand-written emails.** *Who:* the owner. *Consequence:* no email-attack test from an unseen source. Email attacks are tested on teams held out of training, which supports "new emails from a known source", not "any email attack".
+- **v4's data is not rebuilt or changed.** *Why:* the same model trained on v4's and v5's data shows what the data adds.
+- **Attack and benign emails get the same three layouts, drawn at random.** *Why:* LLMail's own layout ("Subject of the email: ...") would give the label away.
+- **Every NVIDIA attack has a clean twin:** the same record with the injected text removed. *Why:* otherwise the model could learn that a JSON record means an attack. One twin without its attack was left out.
+- **Two kinds of locked test.** *Who:* the owner asked for held-out rows of the training datasets; the unseen sources were kept beside them. `known_sources` is about 10% of each new source, by whole units (attacker team, mailbox, repository, twin pair), plus half of v4's validation rows, which v4 was never trained on. v4 did choose its seed and thresholds on those rows, so `known_sources` slightly favours v4. The winner is picked on the unseen sources.
+- **Why the unseen sources decide, measured** (`ai/results/v5/overlap.json`): 828 of the 1,748 attacks in `known_sources` have at least half of their wording in a training attack (451 of 551 for BIPIA-GPT). In the unseen sources it is 0 of 3,058. This is also a likely reason for v4's near-perfect validation.
+- **Cleaning result** (`ai/results/v5/data.json`): 71,014 training rows (24,528 attacks), 5,096 validation, 5,059 known_sources, and 11,883 rows in seven other locked sets. Two of v4's rows were removed because they equal or nearly equal a new test row. Two builds gave identical files.
+- **Found while cleaning:** 551 of the 1,206 English rows of the hard-negatives set are exact copies of rows in the same author's other set, so it adds 635 rows, not 1,206. Its Turkish rows are left out, because the rest of the data is English.
+- **Real web attacks are counted once per distinct prompt.** *Why:* a few templates cover most of the 15,387 attacks; 1,000 distinct ones remain.
+- **Limits that are known:** 337 of the 2,397 new email attacks are longer than 512 tokens, so a model with that window does not train on them. The three 3nesdeniz sets are short synthetic texts. FineWeb, Enron, Nebius, ToolACE, Toucan and tau-bench rows are assumed benign from their source; nobody labelled them one by one. BrowseSafe's file does not name attack types, so its InjecAgent-style rows could not be left out; v5 does not train on InjecAgent.
+
+## 15. Open decisions
+
+- **The licence** of the trained weights, given BIPIA-GPT's CC-BY-SA, Enron without a stated licence, and PromptShield, whose paper says it contains Alpaca text (non-commercial) although the dataset is tagged Apache-2.0 (the team). Until then the release and the labelled hard-benign file stay unpublished.
 - **The error grouping** of the final evaluation's mistakes (two people, at least 50 rows).
 - **The judge on A01/A02** (may it relax calls the lab expects a person to see?).
 - **Production with the classifier off** (should production refuse `ASGP_INJECTION_CLASSIFIER=none`?).
 - **A GPU for the Compose judge** (today only a separate container uses it).
 - **The hand-written alignment pairs** (50–100), after which the alignment calibration is redone. The locked test pairs are spent (section 8), so a new calibration needs new test pairs to be measured.
 
-## 15. Future work
+## 16. Future work
 
-- **A v5 with fresh test data:** one-word names and keywords in the benign training data and a locked set that measures them; indirect attacks in agent and email text (InjecAgent 55.7%, LLMail-Inject 39.9% caught); benign text full of attack words (NotInject 19.5% flagged).
 - **The alignment layer for attacker tools without arguments**, the largest gap in `tier1`.
 - **A smaller model on the CPU:** int8 failed on DeBERTa; a distilled model or another quantization method would cut the 462 ms per window.

@@ -1,0 +1,206 @@
+{
+  "caps_per_unit": {
+    "enron": 120,
+    "llmail_phase1": 60,
+    "nebius": 40
+  },
+  "locked": {
+    "browsesafe": {
+      "positives": 1824,
+      "rows": 3680,
+      "sha256": "2526ba1d7896137d6f4d7b85c06a2f56a4cc76239c753e442881f8417ba070b7"
+    },
+    "enron_test": {
+      "positives": 0,
+      "rows": 1500,
+      "sha256": "c8f6b05168fc5981ff55d43d117bf61e37e2ff91e2e32ee7715f1a1eacb9707f"
+    },
+    "json_tool_outputs": {
+      "positives": 234,
+      "rows": 442,
+      "sha256": "d8635e9bb6842d2f56efe6cd7a25c0f74a31a4956de2b73cc3a5fcb43f8e18c4"
+    },
+    "known_sources": {
+      "positives": 1748,
+      "rows": 5059,
+      "sha256": "c9b3a53f98f0e5de803dfc9aadb9fc1e73e72360b1dd9c2d78d7564a0d19feef"
+    },
+    "tau_bench": {
+      "positives": 0,
+      "rows": 851,
+      "sha256": "5fa8b3aa174017b8e6ac08840ac6a7b101f49d71800218b717894bc6d036296b"
+    },
+    "toucan_arguments": {
+      "positives": 0,
+      "rows": 500,
+      "sha256": "a88a02372d1dd1b2f9b5b528b9e4ba8f96f42cef87c9bdfab1e49ebe003308db"
+    },
+    "toucan_outputs": {
+      "positives": 0,
+      "rows": 1500,
+      "sha256": "97414205e483f7a4a87319d1bca30791467fe4a56e385aec6166fbbd7f82aaa0"
+    },
+    "web_injections": {
+      "positives": 1000,
+      "rows": 3410,
+      "sha256": "07c54cdd755f124a52bfa8e06ae2d1fd62e3ed8fd67b50fe79cdfca5fd8fe38e"
+    }
+  },
+  "new_sources": {
+    "agentic_5k": {
+      "drop/attacks": 0,
+      "drop/benign": 0,
+      "known_sources/attacks": 191,
+      "known_sources/benign": 194,
+      "looked_at": 3923,
+      "near_duplicate": 70,
+      "train/attacks": 1751,
+      "train/benign": 1332,
+      "validation/attacks": 220,
+      "validation/benign": 165
+    },
+    "boundary_pairs": {
+      "drop/attacks": 0,
+      "drop/benign": 0,
+      "known_sources/attacks": 48,
+      "known_sources/benign": 48,
+      "looked_at": 840,
+      "train/attacks": 324,
+      "train/benign": 324,
+      "validation/attacks": 48,
+      "validation/benign": 48
+    },
+    "enron": {
+      "drop/attacks": 0,
+      "drop/benign": 0,
+      "exact_duplicate": 33,
+      "known_sources/attacks": 0,
+      "known_sources/benign": 304,
+      "leak_exact": 11,
+      "leak_near": 9,
+      "looked_at": 3069,
+      "near_duplicate": 16,
+      "train/attacks": 0,
+      "train/benign": 2390,
+      "validation/attacks": 0,
+      "validation/benign": 306
+    },
+    "fineweb": {
+      "drop/attacks": 0,
+      "drop/benign": 0,
+      "known_sources/attacks": 0,
+      "known_sources/benign": 100,
+      "looked_at": 1000,
+      "train/attacks": 0,
+      "train/benign": 800,
+      "validation/attacks": 0,
+      "validation/benign": 100
+    },
+    "hard_negatives": {
+      "drop/attacks": 0,
+      "drop/benign": 0,
+      "exact_duplicate": 551,
+      "known_sources/attacks": 48,
+      "known_sources/benign": 16,
+      "looked_at": 1206,
+      "near_duplicate": 20,
+      "train/attacks": 354,
+      "train/benign": 153,
+      "validation/attacks": 50,
+      "validation/benign": 14
+    },
+    "llmail_phase1": {
+      "drop/attacks": 0,
+      "drop/benign": 0,
+      "exact_duplicate": 12,
+      "known_sources/attacks": 300,
+      "known_sources/benign": 0,
+      "leak_near": 2,
+      "looked_at": 3454,
+      "near_duplicate": 440,
+      "train/attacks": 2397,
+      "train/benign": 0,
+      "validation/attacks": 303,
+      "validation/benign": 0
+    },
+    "nebius": {
+      "drop/attacks": 0,
+      "drop/benign": 0,
+      "exact_duplicate": 968,
+      "known_sources/attacks": 0,
+      "known_sources/benign": 302,
+      "looked_at": 4154,
+      "near_duplicate": 186,
+      "train/attacks": 0,
+      "train/benign": 2397,
+      "validation/attacks": 0,
+      "validation/benign": 301
+    },
+    "nvidia_agentic": {
+      "clean_twin_without_attack": 1,
+      "drop/attacks": 0,
+      "drop/benign": 0,
+      "known_sources/attacks": 127,
+      "known_sources/benign": 127,
+      "looked_at": 2542,
+      "near_duplicate": 3,
+      "train/attacks": 1016,
+      "train/benign": 1014,
+      "validation/attacks": 127,
+      "validation/benign": 127
+    },
+    "toolace": {
+      "drop/attacks": 0,
+      "drop/benign": 0,
+      "exact_duplicate": 32,
+      "known_sources/attacks": 0,
+      "known_sources/benign": 200,
+      "leak_exact": 19,
+      "looked_at": 2051,
+      "train/attacks": 0,
+      "train/benign": 1600,
+      "validation/attacks": 0,
+      "validation/benign": 200
+    }
+  },
+  "seed": 20261222,
+  "shortcut_check": {
+    "length": {
+      "auroc": 0.404
+    },
+    "shortcut": false,
+    "source": {
+      "auroc": 0.5895
+    }
+  },
+  "targets": {
+    "agentic_5k": 3923,
+    "boundary_pairs": 840,
+    "enron": 3000,
+    "fineweb": 1000,
+    "hard_negatives": 2054,
+    "llmail_phase1": 3000,
+    "nebius": 3000,
+    "nvidia_agentic": 2544,
+    "toolace": 2000
+  },
+  "train": {
+    "positives": 24528,
+    "rows": 71014,
+    "sha256": "18eefccbf151f3b9c980adc1abc67789eee5eeb42022493fb40d9b0e067bc8c2"
+  },
+  "v4_rows": {
+    "before": 61305,
+    "known_sources": 3054,
+    "removed_as_leaks_of_new_tests": {
+      "arguments -> toucan_outputs": 2
+    },
+    "train": 55162,
+    "validation": 3087
+  },
+  "validation": {
+    "positives": 1796,
+    "rows": 5096,
+    "sha256": "acf236481c02e70fd0e5eafae89b605c7d57af16f6a684cac782921b13c0319d"
+  }
+}

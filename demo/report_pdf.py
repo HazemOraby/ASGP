@@ -1493,6 +1493,136 @@ figure svg, figure img {{ width: 100%; height: auto; }}
 """
 
 
+V5_REASONS = [
+    ("exact_duplicate", "Exact dup."),
+    ("near_duplicate", "Near dup."),
+    ("label_conflict", "Label conflict"),
+    ("leak_exact", "Leak exact"),
+    ("leak_near", "Leak near"),
+    ("clean_twin_without_attack", "Twin without attack"),
+]
+V5_TESTS = {
+    "json_tool_outputs": "attacks inside JSON tool results",
+    "browsesafe": "attacks inside web pages",
+    "web_injections": "real attacks found on websites, and false matches",
+    "tau_bench": "false alarms on tool results",
+    "toucan_outputs": "false alarms on results of real MCP servers",
+    "toucan_arguments": "false alarms on short tool arguments",
+    "enron_test": "false alarms on real emails (other mailboxes than training)",
+    "known_sources": "new rows of the training datasets",
+}
+
+
+def v5_section() -> str:
+    """Model v5, step by step. Later steps (training, testing) are added here as they are run."""
+    out = ["<h2>11. Model v5: new data (in progress)</h2>"]
+    data = load(AI / "v5" / "data.json")
+    if not data:
+        return "\n".join(out + [pending("ai/scripts/build_v5.py")])
+    manifest = load(DATA / "MANIFEST_v5.json")
+    out.append(
+        "<p>v4 catches 99.9% of attacks from the datasets it was trained on, but far fewer from "
+        "other sources (section 10). v5 adds attacks in emails and tool results, ordinary emails, "
+        "tool results, web text and short arguments, and new locked tests, because the old ones "
+        "are used up. v4's data is unchanged, so old and new data can be compared.</p>"
+    )
+    if manifest:
+        out.append("<h3>Step 1. New sources (pinned)</h3>")
+        out.append(
+            table(
+                ["Dataset", "Repository", "Revision", "Licence", "Role"],
+                [
+                    [name, d["repo"], d["revision"][:7], d["license"], d["role"]]
+                    for name, d in manifest["datasets"].items()
+                ],
+                "Every file's sha256 is in ai/data/MANIFEST_v5.json. No dataset row is committed.",
+            )
+        )
+    out.append("<h3>Step 2. New locked tests, fixed before any training row was chosen</h3>")
+    out.append(
+        table(
+            ["Set", "Rows", "Attacks", "Measures", "sha256"],
+            [
+                [n, f"{d['rows']:,}", f"{d['positives']:,}", V5_TESTS.get(n, "–"), d["sha256"][:12]]
+                for n, d in data["locked"].items()
+            ],
+            "Scored once, at the end. known_sources comes from the training datasets; every other "
+            "set is a source v5 does not train on, except that enron_test shares its archive.",
+        )
+    )
+    rows = []
+    for name, c in data["new_sources"].items():
+        kept = sum(v for k, v in c.items() if "/" in k and not k.startswith("drop"))
+        rows.append(
+            [name, f"{c['looked_at']:,}"]
+            + [f"{c.get(k, 0):,}" for k, _ in V5_REASONS]
+            + [f"{kept:,}", f"{c['train/attacks']:,}", f"{c['train/benign']:,}"]
+        )
+    leaks = sum(data["v4_rows"]["removed_as_leaks_of_new_tests"].values())
+    out.append("<h3>Step 3. Cleaning</h3>")
+    out.append(
+        table(
+            ["Source", "Looked at"]
+            + [label for _, label in V5_REASONS]
+            + ["Kept", "Attacks in train", "Benign in train"],
+            rows,
+            "Same comparison as section 1. Rows are looked at in a seeded order until the source's "
+            f"target is reached. {leaks} of v4's rows were removed because they equal or nearly "
+            "equal a new test row.",
+        )
+    )
+    split_rows = [
+        [n, f"{data[n]['rows']:,}", f"{data[n]['positives']:,}"]
+        + [pct(data[n]["positives"] / data[n]["rows"]), data[n]["sha256"][:12]]
+        for n in ("train", "validation")
+    ]
+    s = data["shortcut_check"]
+    out.append("<h3>Step 4. Splits</h3>")
+    out.append(
+        table(
+            ["Set", "Rows", "Attacks", "Attack share", "sha256"],
+            split_rows,
+            f"Seed {data['seed']}. New sources: about 80% train, 10% validation, 10% known_sources, "
+            "and whole units (an attacker team, a mailbox, a repository, an attack with its clean "
+            "twin) stay in one split. v4's validation rows are halved between validation and "
+            f"known_sources. Shortcut check on train: source alone {num(s['source']['auroc'], 3)}, "
+            f"length alone {num(s['length']['auroc'], 3)} AUROC (limit 0.8; below 0.5 leans the "
+            "other way).",
+        )
+    )
+    overlap = load(AI / "v5" / "overlap.json")
+    if overlap:
+        reuse = overlap["wording_reuse"]
+        out.append("<h3>Step 5. Is any test wording already in training?</h3>")
+        out.append(
+            table(
+                ["Attacks of", "Attacks", "Share any 8-word run", "At least half reused"],
+                [
+                    [n.replace("test_", "", 1)]
+                    + [f"{d['attacks']:,}"]
+                    + [
+                        f"{d[k]:,} ({pct(d[k] / d['attacks'])})"
+                        for k in ("any_run_seen", "half_or_more")
+                    ]
+                    for n, d in reuse.items()
+                ],
+                "No test text is in train. This looks deeper: how much of an attack's wording also "
+                "occurs in a training attack. A high share in validation and known_sources means a "
+                "good score there partly measures memory, so the unseen sources decide.",
+            )
+        )
+        long = {n: d for n, d in overlap["new_train_rows"].items() if n.endswith("/attack")}
+        left_out = sum(d["over_512_tokens"] for d in long.values())
+        out.append(
+            f"<p>{left_out:,} of the {sum(d['rows'] for d in long.values()):,} new training attacks "
+            "are longer than the 512-token window, so train.py leaves them out for a model with "
+            "that window (the position of the attack is not recorded).</p>"
+        )
+    out.append("<h3>Next steps</h3>")
+    out.append(pending("training, choosing thresholds, and the single run on the locked tests"))
+    return "\n".join(out)
+
+
 def inline(text: str) -> str:
     """One line of the decision log: `code`, **bold**, *italic*; a link keeps only its text."""
     out = esc(re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text))
@@ -1554,7 +1684,7 @@ def markdown(text: str) -> str:
 
 
 def decisions_section() -> str:
-    out = ["<h2>11. Decision log: every step, who decided it and why</h2>"]
+    out = ["<h2>12. Decision log: every step, who decided it and why</h2>"]
     if not DECISIONS.exists():
         return "\n".join(out + [pending("ai/DECISIONS.md")])
     return "\n".join(out + [markdown(DECISIONS.read_text(encoding="utf-8"))])
@@ -1574,6 +1704,7 @@ def build() -> str:
         agentdojo_section(),
         model_change_section(),
         final_section(),
+        v5_section(),
         decisions_section(),
     ]
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light">
