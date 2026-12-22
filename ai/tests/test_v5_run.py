@@ -319,3 +319,23 @@ def test_only_what_training_needs_goes_to_the_server(tmp_path, monkeypatch) -> N
         "tokens/rows/train.npz",
         f"models/{folder}/config.json",
     }
+
+
+def test_fetched_results_never_replace_our_own_log_or_locked_record(tmp_path) -> None:
+    import tarfile
+
+    import v5_copy
+
+    for name in ("runs/LOCKED_RUN.json", "runs/m/seed-1/result.json"):
+        for side in ("server", "laptop"):
+            path = tmp_path / side / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(side, encoding="utf-8")
+    with tarfile.open(tmp_path / "x.tar", "w") as archive:
+        archive.add(tmp_path / "server" / "runs", "runs")
+    with tarfile.open(tmp_path / "x.tar") as archive:
+        archive.extractall(tmp_path / "laptop", filter=v5_copy.keep_ours)
+    runs = tmp_path / "laptop" / "runs"
+    assert (runs / "LOCKED_RUN.json").read_text(encoding="utf-8") == "laptop"
+    assert (runs / "server-LOCKED_RUN.json").read_text(encoding="utf-8") == "server"
+    assert (runs / "m" / "seed-1" / "result.json").read_text(encoding="utf-8") == "server"

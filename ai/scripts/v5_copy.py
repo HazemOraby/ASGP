@@ -95,13 +95,21 @@ def send(server: Server, locked: bool) -> None:
     print("every file is there and its sha256 matches")
 
 
+def keep_ours(member: tarfile.TarInfo, target: str) -> "tarfile.TarInfo | None":
+    """The server's own log and locked-run record get another name, so ours are not overwritten."""
+    folder, _, name = member.name.rpartition("/")
+    if folder == "runs" and member.isfile():
+        member = member.replace(name=f"runs/server-{name}")
+    return tarfile.data_filter(member, target)
+
+
 def fetch(server: Server) -> None:
     command = f"cd {server.folder} && tar -cf - --exclude=weights --exclude='*.part' runs"
     process = subprocess.Popen(
         ["ssh", *server.options, server.host, command], stdout=subprocess.PIPE
     )
     with tarfile.open(fileobj=process.stdout, mode="r|") as archive:
-        archive.extractall(OUT, filter="data")
+        archive.extractall(OUT, filter=keep_ours)
     if process.wait():
         sys.exit("the copy stopped early: run fetch again")
     print(f"results are in {OUT / 'runs'}")
