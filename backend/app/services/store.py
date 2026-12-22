@@ -1539,9 +1539,39 @@ class DatabaseStore:
                     confidence=record.confidence,
                     evidence=record.evidence,
                     risk_delta=record.risk_delta,
+                    source=record.source,
+                    created_at=record.created_at,
                 )
                 for record in records
             ]
+
+    def record_quarantine(
+        self, session_id: UUID, source: str, findings: tuple[SecurityFinding, ...]
+    ) -> None:
+        """Keep a content-ingress quarantine as session findings (ASGP-98).
+
+        Only the findings are stored (codes, severity, confidence, content-free evidence) and the
+        source; never the content. A quarantine has no tool call, so ``action_id`` stays NULL.
+        """
+        now = datetime.now(UTC)
+        with self.database.session() as db:
+            for finding in findings:
+                db.add(
+                    SecurityFindingRecord(
+                        id=str(uuid4()),
+                        action_id=None,
+                        session_id=str(session_id),
+                        kind=finding.kind.value,
+                        code=finding.code,
+                        severity=finding.severity.value,
+                        confidence=finding.confidence,
+                        evidence=finding.evidence,
+                        risk_delta=finding.risk_delta,
+                        created_at=now,
+                        source=source[:200],
+                    )
+                )
+            db.commit()
 
     @staticmethod
     def _anchor_record(

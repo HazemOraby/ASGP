@@ -40,6 +40,19 @@ const timeAgo = (date: string) => {
 }
 const riskLevel = (score: number) => score > 69 ? 'high' : score > 39 ? 'medium' : 'low'
 const outcomeWord: Record<AuditEvent['outcome'], string> = { ALLOW: 'Allowed', BLOCK: 'Blocked', ESCALATE: 'Escalated' }
+// A quarantined tool output, recorded as findings that share a source and a time (ASGP-98).
+interface Quarantine { key: string; source: string; created_at: string; codes: string[] }
+function quarantines(findings: Finding[]): Quarantine[] {
+  const groups = new Map<string, Quarantine>()
+  findings.filter(f => f.source && f.created_at).forEach(f => {
+    const key = `${f.source}|${f.created_at}`
+    const group = groups.get(key) ?? { key, source: f.source as string, created_at: f.created_at as string, codes: [] }
+    if (!group.codes.includes(f.code)) group.codes.push(f.code)
+    groups.set(key, group)
+  })
+  return [...groups.values()]
+}
+const sourceName = (source: string) => source.includes(':') ? source.slice(source.indexOf(':') + 1) : source
 
 interface Snapshot { sessions: Session[]; approvals: Approval[]; events: AuditEvent[]; risk: Record<string, RiskChange[]>; findings: Record<string, Finding[]>; verification: Record<string, AuditVerification>; metrics: PipelineMetrics }
 const empty: Snapshot = { sessions: [], approvals: [], events: [], risk: {}, findings: {}, verification: {}, metrics: {} }
@@ -165,9 +178,10 @@ function Overview({ data, pending, loading, offline, onEvent, onNavigate }: { da
     : !hasSessions ? 'No agent sessions yet. Confirm an intent draft to start one.'
       : auditValid ? `${data.events.length} ${data.events.length === 1 ? 'decision' : 'decisions'} across ${data.sessions.length} ${data.sessions.length === 1 ? 'session' : 'sessions'}. Every audit chain verifies.`
         : `The audit chain of ${broken} ${broken === 1 ? 'session' : 'sessions'} failed verification. Open Sessions to see which.`
+  const withheld = Object.values(data.findings).reduce((total, list) => total + quarantines(list).length, 0)
   const auditLabel = offline ? 'Unavailable' : !hasSessions ? 'No sessions' : auditValid ? 'Valid' : 'Broken'
   return <>
-    <p className={`summary ${!unknown && !auditValid ? 'alarm' : ''}`}>{summary}</p>
+    <p className={`summary ${!unknown && !auditValid ? 'alarm' : ''}`}>{summary}{!unknown && withheld > 0 && ` ${withheld} tool ${withheld === 1 ? 'output was' : 'outputs were'} quarantined before the agent could read ${withheld === 1 ? 'it' : 'them'}.`}</p>
     {pending > 0 && <section className="waiting-strip" aria-label="Waiting for you">
       <p><strong>{pending} {pending === 1 ? 'call is' : 'calls are'} waiting for your decision.</strong> The agent is paused until you approve or reject.</p>
       <button className="primary" onClick={() => onNavigate('approvals')}>Review approvals</button>
@@ -192,6 +206,8 @@ function Sessions({ data, selected, onSelect, onEvent }: { data: Snapshot; selec
   const session = data.sessions.find(x => x.session_id === selected) || data.sessions[0]
   if (!session) return <Empty title="No sessions found" text="Confirm an intent draft to create a session, then point an agent at it." />
   const events = data.events.filter(x => x.session_id === session.session_id), risk = data.risk[session.session_id] || [], verify = data.verification[session.session_id]
+  const withheld = quarantines(data.findings[session.session_id] || [])
+  const ledger = [...events.map(event => ({ at: event.created_at, event })), ...withheld.map(quarantine => ({ at: quarantine.created_at, quarantine }))].sort((a, b) => +new Date(b.at) - +new Date(a.at))
   return <div className="sessions-layout">
     <section className="session-list" aria-label="Sessions">
       {data.sessions.map(item => <button key={item.session_id} onClick={() => onSelect(item.session_id)} className={item.session_id === session.session_id ? 'session-option selected' : 'session-option'} aria-current={item.session_id === session.session_id ? 'true' : undefined}>
@@ -217,8 +233,8 @@ function Sessions({ data, selected, onSelect, onEvent }: { data: Snapshot; selec
         {risk.length ? <div className="risk-bars" role="img" aria-label={`Risk after each change: ${risk.map(p => p.new_score).join(', ')}`}>{risk.map((point, i) => <div className="risk-column" key={`${point.action_id}-${i}`} title={`${label(point.reason)}: ${point.new_score}`}><span className={`risk-${riskLevel(point.new_score)}`} style={{ height: `${Math.max(3, point.new_score)}%` }} /><small>{point.new_score}</small></div>)}</div> : <Empty title="No risk changes" text="The session has not made a checked tool call yet." />}
       </section>
       <section className="ledger">
-        <div className="section-heading"><h2>Decisions</h2><span className="muted">{events.length}</span></div>
-        {events.length ? events.map(event => <EventRow event={event} key={event.event_id} onClick={() => onEvent(event)} />) : <Empty title="No decisions yet" text="Decisions appear once the agent asks to use a tool." />}
+        <div className="section-heading"><h2>Decisions</h2><span className="muted">{ledger.length}</span></div>
+        {ledger.length ? ledger.map(item => 'event' in item && item.event ? <EventRow event={item.event} key={item.event.event_id} onClick={() => onEvent(item.event)} /> : <QuarantineRow quarantine={(item as { quarantine: Quarantine }).quarantine} key={(item as { quarantine: Quarantine }).quarantine.key} />) : <Empty title="No decisions yet" text="Decisions appear once the agent asks to use a tool." />}
       </section>
     </div>
   </div>
@@ -254,6 +270,13 @@ function EventRow({ event, onClick, showSession = false }: { event: AuditEvent; 
     <span className="event-main"><strong>{event.tool_name}</strong><span>{event.reason_codes[0] ? reasonText(event.reason_codes[0]) : 'Every check passed.'}</span></span>
     <span className="event-meta">{showSession && <small className="mono">{short(event.session_id)}</small>}{event.action_risk != null && <span className="risk-move" title="The call's own risk score: review from 40, block from 70">Call {event.action_risk}</span>}<span className="risk-move" title="Session risk before and after this call">{event.risk_before === event.risk_after ? `Session ${event.risk_after}` : `Session ${event.risk_before}→${event.risk_after}`}</span><small>{timeAgo(event.created_at)}</small></span>
   </button>
+}
+function QuarantineRow({ quarantine }: { quarantine: Quarantine }) {
+  return <div className="event outcome-quarantine">
+    <span className="decision block">Quarantined</span>
+    <span className="event-main"><strong>{sourceName(quarantine.source)}</strong><span>ASGP withheld this tool's output from the agent. {reasonText(quarantine.codes[0])}</span></span>
+    <span className="event-meta"><small className="mono">{quarantine.codes.join(', ')}</small><small>{timeAgo(quarantine.created_at)}</small></span>
+  </div>
 }
 function RiskPanel({ sessions }: { sessions: Session[] }) {
   const sorted = useMemo(() => [...sessions].sort((a, b) => b.risk_score - a.risk_score).slice(0, 6), [sessions])

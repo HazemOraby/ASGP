@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
 
@@ -29,6 +30,10 @@ class SecurityFinding(BaseModel):
     confidence: float = Field(ge=0, le=1)
     evidence: str = Field(min_length=1, max_length=500)
     risk_delta: int = Field(ge=0, le=100)
+    # Set on findings read back for a session: where quarantined content came from (None for a
+    # tool call's own findings) and when (ASGP-98).
+    source: str | None = Field(default=None, max_length=200)
+    created_at: datetime | None = None
 
 
 class ContentScanRequest(BaseModel):

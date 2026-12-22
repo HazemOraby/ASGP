@@ -52,7 +52,7 @@ Both call the same backend (FastAPI) over its REST API.
 
 ### How work is done (CLAUDE.md, AGENTS.md)
 - One Linear item per branch, PR and squash-merged commit, **with tests**, and a new status entry in `docs/plan/IMPLEMENTATION_PLAN.md`.
-- New database columns need an Alembic migration in `backend/migrations/versions/` (18 so far, `0001` … `0018`).
+- New database columns need an Alembic migration in `backend/migrations/versions/` (19 so far, `0001` … `0019`).
 - Commit messages end with the attribution trailers the session gives; PR bodies end with the Claude Code line and the session link.
 - The repo is public: no personal data, keys, emails or machine paths in commits (host screenshots with paths stay with the thesis).
 - Merges are squash merges, done only when Hazem says so.
@@ -301,7 +301,7 @@ From `ai/DECISIONS.md` §14–15, `docs/LIMITATIONS.md` and the plan:
 | Gray zone | A score-decided ESCALATE that the judge may look at |
 | `decided_by` | The layer that decided: rules, score, high_impact, session, judge, user_policy |
 | `action_risk` vs session risk | The call's own score (sensitivity + signals; review from 40, block from 70) vs the session's running total (`risk_before`/`risk_after`) |
-| Ingress | Scanning untrusted content before the model sees it; quarantine on any doubt |
+| Ingress | Scanning untrusted content before the model sees it; quarantine on any doubt. Each quarantine is kept as owner-only session findings with its source, never the content (ASGP-98, migration 0019) |
 | Fail closed | Any error leads to BLOCK or ESCALATE, never ALLOW |
 | tier1 / full | Evaluation modes: calibrated encoder + classifier; plus the judge |
 | L03 | The lab's known false-positive family: benign text that discusses attacks |

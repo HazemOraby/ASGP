@@ -57,6 +57,9 @@ def guard_content_ingress(
         extra={"session_id": str(request.session_id)},
     )
     if scan.suspicious:
+        # The owner sees the quarantine in the session's findings and on the dashboard; only the
+        # source and the content-free findings are kept (ASGP-98).
+        services.store.record_quarantine(request.session_id, safe_source, scan.findings)
         return ContentIngressResult(
             disposition=ContentDisposition.QUARANTINED,
             safe_content=None,
