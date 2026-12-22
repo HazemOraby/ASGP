@@ -101,12 +101,19 @@ describe('ApprovalPage', () => {
     expect(confirmed).toHaveTextContent('read_email, send_email')
     expect(confirmed).toHaveTextContent('reviewer@example.test')
     expect(screen.getByRole('region', { name: 'What the agent asks to do' })).toHaveTextContent('"to": "reviewer@example.test"')
-    expect(screen.getByText(/before this call/)).toHaveTextContent('Session risk 10 before this call, 35 after it.')
+    // ASGP-96: the call's own score explains the threshold; the session risk sits beside it.
+    expect(screen.getByText(/before this call/)).toHaveTextContent('This call scores 45 (review from 40, block from 70). Session risk 10 before this call, 35 after it.')
     expect(screen.getByRole('link', { name: 'Link to this approval' })).toHaveClass('permalink')
   })
 
   it('tells a backup approver that only the owner sees the confirmed task', () => {
     render(<ApprovalPage approvals={[approval]} events={[escalation]} sessions={[]} busy="" onResolve={vi.fn()} />)
     expect(screen.getByText('Only the session owner can see the confirmed task.')).toBeInTheDocument()
+  })
+
+  it('leaves the call score out for events recorded before it was stored', () => {
+    render(<ApprovalPage approvals={[approval]} events={[{ ...escalation, action_risk: null }]} busy="" onResolve={vi.fn()} />)
+    expect(screen.getByText(/before this call/)).toHaveTextContent('Session risk 10 before this call, 35 after it.')
+    expect(screen.queryByText(/This call scores/)).not.toBeInTheDocument()
   })
 })

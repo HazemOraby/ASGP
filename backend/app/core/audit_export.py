@@ -54,6 +54,7 @@ EVENT_FIELDS = (
     "intent_anchor_hash",
     "decided_by",
     "actor",
+    "action_risk",
 )
 
 
@@ -188,6 +189,7 @@ def chain_problems(
             intent_anchor_hash=event.get("intent_anchor_hash"),
             decided_by=event.get("decided_by"),
             actor=event.get("actor"),
+            action_risk=event.get("action_risk"),
         )
         if calculated != event["entry_hash"]:
             problems.append(f"Entry hash mismatch at event {name}")

@@ -784,6 +784,7 @@ class DatabaseStore:
                 intent_anchor_hash=intent_anchor_hash,
                 decided_by=effective_assessment.decided_by,
                 actor=actor,
+                action_risk=effective_assessment.action_risk,
             )
             db.add(
                 AuditRecord(
@@ -805,6 +806,7 @@ class DatabaseStore:
                     intent_anchor_hash=intent_anchor_hash,
                     decided_by=effective_assessment.decided_by,
                     actor=actor,
+                    action_risk=effective_assessment.action_risk,
                 )
             )
             head.last_sequence = sequence
@@ -1146,6 +1148,7 @@ class DatabaseStore:
                     intent_anchor_hash=record.intent_anchor_hash,
                     decided_by=record.decided_by,
                     actor=record.actor,
+                    action_risk=record.action_risk,
                 )
                 for record in records
             ]
@@ -1247,6 +1250,7 @@ class DatabaseStore:
                     "intent_anchor_hash": record.intent_anchor_hash,
                     "decided_by": record.decided_by,
                     "actor": record.actor,
+                    "action_risk": record.action_risk,
                 }
                 for record in records
             ]

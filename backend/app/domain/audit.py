@@ -28,6 +28,9 @@ class AuditEvent(BaseModel):
     intent_anchor_hash: str | None = Field(default=None, min_length=64, max_length=64)
     decided_by: str | None = None
     actor: str | None = None
+    # The call's own risk score (tool sensitivity plus signals), which RISK_THRESHOLD_* decisions
+    # are about; risk_before/risk_after are the session's. None before migration 0018 (ASGP-96).
+    action_risk: int | None = Field(default=None, ge=0, le=100)
 
 
 class AuditVerification(BaseModel):

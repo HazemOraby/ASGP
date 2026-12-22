@@ -39,6 +39,7 @@ export const escalation: AuditEvent = {
   safe_parameters: { to: 'reviewer@example.test', api_key: '[REDACTED]' },
   outcome: 'ESCALATE',
   reason_codes: ['RISK_THRESHOLD_ESCALATE'],
+  action_risk: 45,
   sequence: 1,
   previous_hash: '0'.repeat(64),
   entry_hash: '1'.repeat(64),

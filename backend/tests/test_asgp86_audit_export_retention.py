@@ -123,6 +123,7 @@ def _age_events(store, session_id: str, sequences: range, days: int = 40) -> Non
                 intent_anchor_hash=record.intent_anchor_hash,
                 decided_by=record.decided_by,
                 actor=record.actor,
+                action_risk=record.action_risk,
             )
             previous = record.entry_hash
         db.execute(

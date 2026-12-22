@@ -86,6 +86,9 @@ describe('dashboard governance pages', () => {
     expect(screen.queryByText(/All controls active|Gateway connected/)).not.toBeInTheDocument()
     // Decisions read in plain language.
     expect(screen.getByText("The call's own risk score, from the tool's sensitivity and any signals, reached the level that needs a person.")).toBeInTheDocument()
+    // ASGP-96: each row shows the call's own score next to the session risk.
+    expect(screen.getByText('Call 45')).toBeInTheDocument()
+    expect(screen.getByText('Session 10→35')).toBeInTheDocument()
   })
   it('says the API is unreachable and keeps the last data time', async () => {
     let fail = false

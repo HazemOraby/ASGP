@@ -195,6 +195,8 @@ class AuditRecord(Base):
     intent_anchor_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
     actor: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # The call's own score (ASGP-96); NULL on events written before migration 0018.
+    action_risk: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class AuditHeadRecord(Base):
