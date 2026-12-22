@@ -3,7 +3,7 @@
     python ai/scripts/v5_simple.py [--final]
 
 - ``tfidf-logistic-regression``: word (1-2) and character (3-5) TF-IDF, then logistic regression.
-- ``xgboost``: gradient-boosted trees on the same TF-IDF features, one model per seed.
+- ``xgboost``: gradient-boosted trees on the 20,000 most useful of the same features, five seeds.
 - ``regex``: the rules ASGP had before the classifier, on the raw text.
 
 Trained on v5's training rows with the same class weights as the neural models. Settings are picked
@@ -30,7 +30,10 @@ from v5_worker import average_precision, development  # noqa: E402
 RUNS = OUT / "runs"
 THREADS = max(1, (os.cpu_count() or 2) - 2)  # leaves the laptop usable
 REGULARIZATION = (0.3, 1.0, 3.0, 10.0)
-TREES = ({"max_depth": 6, "learning_rate": 0.3}, {"max_depth": 10, "learning_rate": 0.1})
+TREES = ({"max_depth": 6, "learning_rate": 0.3}, {"max_depth": 8, "learning_rate": 0.1})
+# All 200,000 features need 15 GB for the trees' histograms, more than the laptop has. The trees get
+# the 20,000 that separate the training classes best (chi-squared), in 64 steps each.
+TREE_FEATURES = 20_000
 FEATURES = 100_000
 
 
@@ -95,6 +98,7 @@ def margins(model, features: dict) -> dict:
 
 def train(seeds: int) -> None:
     import joblib
+    from sklearn.feature_selection import SelectKBest, chi2
     from sklearn.linear_model import LogisticRegression
     from xgboost import XGBClassifier
 
@@ -109,6 +113,10 @@ def train(seeds: int) -> None:
     }
     joblib.dump(encoder, RUNS / "tfidf.joblib")
     y = rows["train"]["label"]
+    chosen = SelectKBest(chi2, k=min(TREE_FEATURES, train_x.shape[1])).fit(train_x, y)
+    columns = chosen.get_support(indices=True)
+    tree_x = train_x[:, columns]
+    tree_features = {s: x[:, columns] for s, x in features.items()}
     print(f"features ready after {time.perf_counter() - started:.0f} s", flush=True)
 
     def linear(c: float, name: str, kind: str) -> dict:
@@ -117,7 +125,7 @@ def train(seeds: int) -> None:
         kept = save("tfidf-logistic-regression", name, margins(model, features), rows, begun,
                     kind=kind, C=c)  # fmt: skip
         if kind == "seed":
-            joblib.dump(model, RUNS / "tfidf-logistic-regression" / name / "model.joblib")
+            joblib.dump((model, None), RUNS / "tfidf-logistic-regression" / name / "model.joblib")
         return kept
 
     def trees(setting: dict, seed: int, name: str, kind: str) -> dict:
@@ -127,15 +135,16 @@ def train(seeds: int) -> None:
             subsample=0.8,
             colsample_bytree=0.3,
             tree_method="hist",
+            max_bin=64,
             scale_pos_weight=float((y == 0).sum() / (y == 1).sum()),
             n_jobs=THREADS,
             random_state=seed,
             **setting,
-        ).fit(train_x, y)
-        kept = save("xgboost", name, margins(model, features), rows, begun,
+        ).fit(tree_x, y)
+        kept = save("xgboost", name, margins(model, tree_features), rows, begun,
                     kind=kind, seed=seed, **setting)  # fmt: skip
         if kind == "seed":
-            joblib.dump(model, RUNS / "xgboost" / name / "model.joblib")
+            joblib.dump((model, columns), RUNS / "xgboost" / name / "model.joblib")
         return kept
 
     def dev(record: dict) -> float:
@@ -161,9 +170,13 @@ def final() -> None:
     texts, _ = load(("locked_",))
     np.savez(RUNS / "regex" / "as-is" / "final.npz", **regex_scores(texts))
     encoder = joblib.load(RUNS / "tfidf.joblib")
-    features = {s: encoder.transform([normalize(t) for t in part]) for s, part in texts.items()}
+    features = {
+        s: encoder.transform([normalize(t) for t in part]).tocsr() for s, part in texts.items()
+    }
     for path in sorted(RUNS.glob("*/seed-*/model.joblib")):
-        np.savez(path.parent / "final.npz", **margins(joblib.load(path), features))
+        model, columns = joblib.load(path)
+        used = features if columns is None else {s: x[:, columns] for s, x in features.items()}
+        np.savez(path.parent / "final.npz", **margins(model, used))
 
 
 def main() -> int:

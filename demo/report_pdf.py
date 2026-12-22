@@ -1581,7 +1581,10 @@ def v5_results(file: str, title: str) -> str:
         + [pct(r["as_shipped"][f"mean/{what}"]["mean"]) for what in ("tpr", "fpr")]
         for name, r in ranked
     ]
-    return f"<h3>{title}</h3>" + table(
+    config = yaml.safe_load((ROOT / "ai" / "config" / "models_v5.yaml").read_text(encoding="utf-8"))
+    missing = [m for m in config["models"] if not any(n.startswith(f"{m} (") for n in results)]
+    note = pending(f"not run yet: {', '.join(missing)}") if missing else ""
+    return f"<h3>{title}</h3>{note}" + table(
         ["Model", "Runs", "TPR at 1% FPR", "TPR as shipped", "FPR as shipped"],
         rows,
         "Each set counts the same. As shipped: the threshold comes from validation, so the "

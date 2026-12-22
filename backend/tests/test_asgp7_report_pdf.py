@@ -401,7 +401,10 @@ def test_v5_results_are_pending_until_a_run_and_then_ranked(tmp_path, monkeypatc
 
     (tmp_path / "v5").mkdir()
     results = {"weak": entry(0.4), "strong": entry(0.7)}
+    results["xgboost (v5 data)"] = entry(0.1)
     (tmp_path / "v5" / "comparison.json").write_text(json.dumps(results), encoding="utf-8")
     html = report.v5_results("comparison.json", "Results")
     assert html.index("strong") < html.index("weak")
     assert "<td>70.0% ± 2.0</td><td>70.0%</td><td>3.0%</td>" in html  # FPR next to TPR
+    unfinished = html.split("not run yet:")[1].split("<table")[0]
+    assert "mmbert-small" in unfinished and "xgboost" not in unfinished
