@@ -74,6 +74,31 @@ afterEach(() => {
 })
 
 describe('dashboard governance pages', () => {
+  it('states only what it knows on the command center (ASGP-95)', async () => {
+    mockApi()
+    window.history.pushState({}, '', '/')
+    render(<App />)
+    // The pending approval is the first thing on the page, with a way to act on it.
+    expect(await screen.findByRole('region', { name: 'Waiting for you' })).toHaveTextContent('1 call is waiting for your decision.')
+    expect(screen.getByText('1 decision across 1 session. Every audit chain verifies.')).toBeInTheDocument()
+    // The status reports reachability, never claims about controls it cannot see.
+    expect(await screen.findByText('API reachable')).toBeInTheDocument()
+    expect(screen.queryByText(/All controls active|Gateway connected/)).not.toBeInTheDocument()
+    // Decisions read in plain language.
+    expect(screen.getByText("The call's own risk score, from the tool's sensitivity and any signals, reached the level that needs a person.")).toBeInTheDocument()
+  })
+  it('says the API is unreachable and keeps the last data time', async () => {
+    let fail = false
+    mockApi(call => fail && call.path !== '/auth/session' ? { status: 503, body: { detail: 'Service unavailable' } } : undefined)
+    window.history.pushState({}, '', '/')
+    render(<App />)
+    await screen.findByText('API reachable')
+    fail = true
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await screen.findByText('API unreachable')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent("The dashboard can't reach the ASGP API.")
+    expect(screen.getByText(/^Last data/)).toBeInTheDocument()
+  })
   it('persists the selected dashboard theme per browser', async () => {
     mockApi()
     localStorage.setItem('asgp.apiKey', KEY)
@@ -104,7 +129,7 @@ describe('dashboard governance pages', () => {
     localStorage.setItem('asgp.apiKey', KEY)
     render(<App />)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Intent Drafts' }))
+    await user.click(await screen.findByRole('button', { name: 'Intent drafts' }))
     const allowed = await screen.findByLabelText('Allowed paths')
     await user.clear(allowed)
     await user.type(allowed, '/reports/quarterly')
@@ -231,11 +256,11 @@ describe('browser sign-in', () => {
     const input=await screen.findByLabelText('API key')
     const button=screen.getByRole('button',{name:'Sign in'})
     expect(input.closest('form')).toHaveClass('signin-form')
-    expect(input.closest('main')).toHaveClass('signin-card')
+    expect(input.closest('.signin-card')).toBeInTheDocument()
     // The control is not left as a bare, unstyled element: it lives inside the styled form.
     expect(button.closest('form')).toHaveClass('signin-form')
   })
-  it('exchanges a key, uses cookies, and revokes on change key', async () => {
+  it('exchanges a key, uses cookies, names the account and revokes on sign out', async () => {
     const calls=mockApi()
     openApprovals(null)
     await userEvent.type(await screen.findByLabelText('API key'),KEY)
@@ -248,8 +273,11 @@ describe('browser sign-in', () => {
       if(init){expect(init.credentials).toBe('include');expect(new Headers(init.headers).get('X-ASGP-Browser')).toBe('1')}
     }
     expect(localStorage.getItem('asgp.apiKey')).toBeNull()
-    await userEvent.click(screen.getByText('Account'))
-    await userEvent.click(screen.getByRole('button',{name:'Change key'}))
+    // The sidebar names the signed-in account; there is one way out, and it ends the server session.
+    expect(screen.getByText('Signed in as')).toBeInTheDocument()
+    expect(screen.getByText('alice')).toBeInTheDocument()
+    expect(screen.queryByRole('button',{name:'Change key'})).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button',{name:'Sign out'}))
     expect(await screen.findByRole('heading',{name:'Sign in to ASGP'})).toBeInTheDocument()
     expect(calls.some(c=>c.path==='/auth/session'&&c.method==='DELETE')).toBe(true)
   })
@@ -267,7 +295,7 @@ describe('session errors',()=>{
   it('returns to sign-in after server revocation',async()=>{
     mockApi()
     openApprovals()
-    await screen.findByText('Account')
+    await screen.findByText('Signed in as')
     act(()=>window.dispatchEvent(new Event('asgp-signed-out')))
     expect(await screen.findByRole('heading',{name:'Sign in to ASGP'})).toBeInTheDocument()
   })

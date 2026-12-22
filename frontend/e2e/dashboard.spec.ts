@@ -60,9 +60,8 @@ class DemoAgent {
 }
 
 async function signIn(page: Page, key: string) {
-  if(await page.getByText('Account',{exact:true}).isVisible()){
-    await page.getByText('Account',{exact:true}).click()
-    await page.getByRole('button',{name:'Change key'}).click()
+  if(await page.getByRole('button',{name:'Sign out'}).isVisible()){
+    await page.getByRole('button',{name:'Sign out'}).click()
   }
   if (process.env.E2E_RECORD) await page.getByLabel('API key').pressSequentially(key, { delay: 35 })
   else await page.getByLabel('API key').fill(key)
@@ -199,7 +198,7 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
   }
   await expect(metric('Audit integrity')).toHaveText('Valid')
   await expect(metric('Blocked actions')).toHaveText(String(allBlocks))
-  await expect(page.getByText('Agent activity is protected and traceable.')).toBeVisible()
+  await expect(page.getByText(/Every audit chain verifies\./)).toBeVisible()
   await recordFrame(page, '06-audited')
 
   // The session itself: verified chain, the blocks in its decision history.
@@ -215,7 +214,7 @@ test("another user's key sees none of that session", async ({ page }) => {
   await page.goto('/')
   await signIn(page, OTHER_KEY)
   await expect(page.locator('.stats-grid article', { hasText: 'Audit integrity' }).locator('strong')).toHaveText('No sessions')
-  await expect(page.getByText('No agent sessions to assess.')).toBeVisible()
+  await expect(page.getByText('No agent sessions yet. Confirm an intent draft to start one.')).toBeVisible()
   await expect(page.locator('body')).not.toContainText(sessionId.slice(0, 8))
 
   await page.goto(`/sessions/${sessionId}`)

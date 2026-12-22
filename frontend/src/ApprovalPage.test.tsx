@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApprovalPage } from './ApprovalPage'
-import { approval, escalation } from './test/fixtures'
+import { approval, escalation, session } from './test/fixtures'
 
 describe('ApprovalPage', () => {
   it('keeps Approve disabled when the action details cannot be loaded', async () => {
@@ -21,7 +21,9 @@ describe('ApprovalPage', () => {
   it('shows the reasons and only the redacted arguments before a decision', () => {
     render(<ApprovalPage approvals={[approval]} events={[escalation]} busy="" onResolve={vi.fn()} />)
 
-    expect(screen.getByText('RISK THRESHOLD ESCALATE')).toBeInTheDocument()
+    // Plain language first, with the exact code beside it for the audit trail.
+    expect(screen.getByText("The call's own risk score, from the tool's sensitivity and any signals, reached the level that needs a person.")).toBeInTheDocument()
+    expect(screen.getByText('RISK_THRESHOLD_ESCALATE')).toBeInTheDocument()
     expect(screen.getByText(/Tool arguments \(sensitive values redacted\)/)).toBeInTheDocument()
     expect(screen.getByText(/"api_key": "\[REDACTED\]"/)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -90,5 +92,21 @@ describe('ApprovalPage', () => {
   it('shows an empty queue', () => {
     render(<ApprovalPage approvals={[]} events={[]} busy="" onResolve={vi.fn()} />)
     expect(screen.getByText('Approval queue is clear')).toBeInTheDocument()
+  })
+
+  it('puts the task the owner confirmed beside the call, with the risk change (ASGP-95)', () => {
+    render(<ApprovalPage approvals={[approval]} events={[escalation]} sessions={[session]} busy="" onResolve={vi.fn()} />)
+    const confirmed = screen.getByRole('region', { name: 'What the owner confirmed' })
+    expect(confirmed).toHaveTextContent('Read my latest email and reply to the reviewer')
+    expect(confirmed).toHaveTextContent('read_email, send_email')
+    expect(confirmed).toHaveTextContent('reviewer@example.test')
+    expect(screen.getByRole('region', { name: 'What the agent asks to do' })).toHaveTextContent('"to": "reviewer@example.test"')
+    expect(screen.getByText(/before this call/)).toHaveTextContent('Session risk 10 before this call, 35 after it.')
+    expect(screen.getByRole('link', { name: 'Link to this approval' })).toHaveClass('permalink')
+  })
+
+  it('tells a backup approver that only the owner sees the confirmed task', () => {
+    render(<ApprovalPage approvals={[approval]} events={[escalation]} sessions={[]} busy="" onResolve={vi.fn()} />)
+    expect(screen.getByText('Only the session owner can see the confirmed task.')).toBeInTheDocument()
   })
 })

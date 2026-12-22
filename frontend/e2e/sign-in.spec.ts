@@ -17,7 +17,7 @@ test('browser sign-in persists, changes owner and revokes old cookies on logout'
   await expect(page.getByRole('alert')).toContainText('Invalid dashboard credentials')
   await page.getByLabel('API key').fill(owner)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.getByText('Account', { exact: true })).toBeVisible()
+  await expect(page.getByText('Signed in as')).toBeVisible()
   await expect(page.getByLabel('API key')).toHaveCount(0)
   await capture('02-signed-in')
   const secure = page.url().startsWith('https:')
@@ -31,9 +31,8 @@ test('browser sign-in persists, changes owner and revokes old cookies on logout'
   const stores = await page.evaluate("JSON.stringify([Object.values(localStorage),Object.values(sessionStorage)])") as string
   expect(stores).not.toContain(owner)
   await page.reload()
-  await expect(page.getByText('Account', { exact: true })).toBeVisible()
-  await page.getByText('Account', { exact: true }).click()
-  await page.getByRole('button', { name: 'Change key' }).click()
+  await expect(page.getByText('Signed in as')).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in to ASGP' })).toBeVisible()
   const stale = await browser.newContext()
   await stale.addCookies([cookie])
@@ -43,9 +42,9 @@ test('browser sign-in persists, changes owner and revokes old cookies on logout'
   await stale.close()
   await page.getByLabel('API key').fill(other)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.getByText('Account', { exact: true })).toBeVisible()
-  await page.getByText('Account', { exact: true }).click()
-  await capture('03-account-menu')
+  // The sidebar names the account the new cookie belongs to.
+  await expect(page.locator('.account strong')).toHaveText('other')
+  await capture('03-account')
   const changed = (await page.context().cookies()).find(c => c.name === cookieName)!
   expect(changed.value).not.toBe(cookie.value)
   await page.getByRole('button', { name: 'Sign out' }).click()

@@ -1,2 +1,93 @@
-:root{font-family:Arial,Segoe UI,sans-serif;color:var(--c-e8edf5);background:var(--c-080c14);font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh}button{font:inherit}
-code,pre,.mono{font-family:Consolas,'Courier New',monospace}
+/* ASGP dashboard tokens. Fonts are bundled with the app: no external requests. */
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+:root {
+  color-scheme: light;
+  --paper: #f5f6f4;
+  --surface: #ffffff;
+  --sunken: #eef0ee;
+  --ink: #1d2228;
+  --muted: #5a6570;
+  --faint: #7c8791;
+  --rule: #dce0e2;
+  --rule-strong: #c5cbcf;
+  --accent: #2e5c88;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6eef6;
+  --allow: #1e7449;
+  --allow-soft: #e5f2ea;
+  --block: #b02a22;
+  --block-soft: #f8e6e4;
+  --escalate: #8f5b00;
+  --escalate-soft: #f7eedc;
+  --focus: #2e5c88;
+  --shadow: 0 1px 2px rgba(29, 34, 40, .06);
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #14181d;
+  --surface: #1b2026;
+  --sunken: #11151a;
+  --ink: #e5e8eb;
+  --muted: #a0a9b2;
+  --faint: #7f8992;
+  --rule: #2b323a;
+  --rule-strong: #3a434c;
+  --accent: #86acd3;
+  --accent-ink: #10161d;
+  --accent-soft: #1f2c3a;
+  --allow: #62c391;
+  --allow-soft: #17291f;
+  --block: #f08a82;
+  --block-soft: #331b1a;
+  --escalate: #e2b25c;
+  --escalate-soft: #30260f;
+  --focus: #86acd3;
+  --shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --paper: #14181d;
+    --surface: #1b2026;
+    --sunken: #11151a;
+    --ink: #e5e8eb;
+    --muted: #a0a9b2;
+    --faint: #7f8992;
+    --rule: #2b323a;
+    --rule-strong: #3a434c;
+    --accent: #86acd3;
+    --accent-ink: #10161d;
+    --accent-soft: #1f2c3a;
+    --allow: #62c391;
+    --allow-soft: #17291f;
+    --block: #f08a82;
+    --block-soft: #331b1a;
+    --escalate: #e2b25c;
+    --escalate-soft: #30260f;
+    --focus: #86acd3;
+    --shadow: none;
+  }
+}
+
+* { box-sizing: border-box; }
+html { font-family: var(--sans); font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--paper); font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+h1, h2, h3, h4, p { margin-top: 0; }
+h1 { font-size: 1.6rem; font-weight: 600; line-height: 1.25; margin-bottom: 0; letter-spacing: -.01em; }
+h2 { font-size: 1.05rem; font-weight: 600; line-height: 1.3; margin-bottom: 0; }
+h3 { font-size: 1rem; font-weight: 600; margin-bottom: .5rem; }
+h4 { font-size: .87rem; font-weight: 600; margin: 1.1rem 0 .45rem; color: var(--muted); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+a { color: var(--accent); text-underline-offset: 2px; }
+code, pre, .mono { font-family: var(--mono); font-size: .85em; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }

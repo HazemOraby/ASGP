@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from './api'
 import type { Policy, PolicyInput, PolicyOperator, PolicyRule, RegisteredTool } from './types'
-import './governance.css'
 
 const operators: Record<PolicyOperator, string> = {
   equals: 'Equals', not_equals: 'Does not equal', contains: 'Contains',
@@ -46,9 +45,9 @@ export function PoliciesPage() {
       {!loading && !listError && !policies.length && <p>No policies or pre-approvals.</p>}
       <ul className="governance-list">{policies.map(policy => <li key={policy.policy_id}>
         <h3>{policy.name}</h3>
-        <p>{policy.owner === null ? 'Global' : 'Personal'} · {policy.effect === 'deny' ? 'Deny' : 'Pre-approval'} · {policy.tool_name ?? 'All tools'}</p>
+        <p>{policy.owner === null ? 'Global' : 'Personal'} {policy.effect === 'deny' ? 'deny rule' : 'pre-approval'} for {policy.tool_name ?? 'all tools'}</p>
         <p>{!policy.enabled ? 'Disabled' : policy.expires_at && +new Date(policy.expires_at) <= loadedAt ? 'Expired' : 'Enabled'}
-          {policy.expires_at && ` · Expires ${new Date(policy.expires_at).toLocaleString()}`}</p>
+          {policy.expires_at && `, expires ${new Date(policy.expires_at).toLocaleString()}`}</p>
         {policy.destination_pattern && <p>Destination pattern <code>{policy.destination_pattern}</code></p>}
         {policy.rules.length > 0 && <ul>{policy.rules.map((rule, index) =>
           <li key={index}><code>{rule.field}</code> {operators[rule.operator]} <code>{JSON.stringify(rule.value)}</code></li>,
