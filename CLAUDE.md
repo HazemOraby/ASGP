@@ -4,6 +4,7 @@ ASGP (Agent Security Governance Platform) is a graduation project: middleware th
 
 ## Read before working
 
+- `docs/context/PROJECT_HANDBOOK.md` — **start here**: the whole project in one file (what it is, rules, pipeline, components, AI work, evaluation, history, open decisions).
 - `docs/context/DESIGN.md` — final design, literature, known errors in older docs. **The design in §5–11 is settled.**
 - `docs/design/` — Analysis & Design document v4 (PDF), diagram sources, change log and gap report.
 - `docs/plan/IMPLEMENTATION_PLAN.md` — phases, acceptance criteria, current status. Pick the next unchecked item.
