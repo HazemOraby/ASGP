@@ -85,6 +85,8 @@ main { width: 100%; max-width: 1360px; padding: 1.75rem clamp(1rem, 3.5vw, 3rem)
 .event.outcome-allow { border-left-color: var(--allow); }
 .event.outcome-block { border-left-color: var(--block); }
 .event.outcome-escalate { border-left-color: var(--escalate); }
+.event.outcome-quarantine { border-left-color: var(--block); border-left-style: dashed; cursor: default; }
+.event.outcome-quarantine:hover { background: transparent; }
 .event-main { display: grid; min-width: 0; }
 .event-main strong { font-family: var(--mono); font-size: .88rem; font-weight: 500; }
 .event-main span { color: var(--muted); font-size: .87rem; }

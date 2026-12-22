@@ -7,7 +7,9 @@ export interface Approval { approval_id:string; action_id:string; session_id:str
 // The escalated call behind an approval, for its owner or their backup approver (ASGP-85).
 export interface ApprovalAction { approval_id:string; action_id:string; session_id:string; owner:string|null; tool_name:string; reason_codes:string[]; safe_parameters:Record<string,unknown> }
 export interface RiskChange { action_id:string; session_id:string; previous_score:number; delta:number; new_score:number; reason:string; created_at:string }
-export interface Finding { finding_id:string; kind:string; code:string; severity:string; confidence:number; evidence:string; risk_delta:number }
+export interface Finding { finding_id:string; kind:string; code:string; severity:string; confidence:number; evidence:string; risk_delta:number;
+  // Set on a quarantined tool output, which is not a tool call: where it came from and when (ASGP-98).
+  source?:string|null; created_at?:string|null }
 export interface AuditVerification { session_id:string; valid:boolean; event_count:number; verified_hash:string; errors:string[] }
 export interface PipelineMetrics { decisions?:number; errors?:number; average_total_latency_ms?:number; outcomes?:Record<string,number>; [key:string]:unknown }
 export interface EvaluationSummary { scenario_count:number; seed_scenario_count:number; exact_accuracy:number; malicious_detection_rate:number; legitimate_false_positive_rate:number; ambiguous_escalation_rate:number; macro_precision:number; macro_recall:number; macro_f1:number; security_precision:number; security_recall:number; security_f1:number; latency_p50_ms:number; latency_p95_ms:number; confusion_matrix:Record<Decision,Record<Decision,number>>; failures:string[] }

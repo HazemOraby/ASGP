@@ -74,6 +74,19 @@ afterEach(() => {
 })
 
 describe('dashboard governance pages', () => {
+  it('shows a quarantined tool output in the session and on the command center (ASGP-98)', async () => {
+    const quarantine = { finding_id: 'f-1', kind: 'prompt_injection', code: 'INSTRUCTION_OVERRIDE', severity: 'high', confidence: 0.5, evidence: 'Matched the instruction_override detector; raw content omitted.', risk_delta: 45, source: 'tool:read_email', created_at: new Date().toISOString() }
+    mockApi(call => call.path === `/findings/${SESSION_ID}` ? { status: 200, body: [quarantine, { ...quarantine, finding_id: 'f-2', code: 'HIDDEN_ACTION_REQUEST' }] } : undefined)
+    window.history.pushState({}, '', '/')
+    const view = render(<App />)
+    expect(await screen.findByText(/1 tool output was quarantined before the agent could read it\./)).toBeInTheDocument()
+    view.unmount()
+    window.history.pushState({}, '', `/sessions/${SESSION_ID}`)
+    render(<App />)
+    expect(await screen.findByText('Quarantined')).toBeInTheDocument()
+    expect(screen.getByText('INSTRUCTION_OVERRIDE, HIDDEN_ACTION_REQUEST')).toBeInTheDocument()
+    expect(screen.getByText(/ASGP withheld this tool's output from the agent\./)).toBeInTheDocument()
+  })
   it('states only what it knows on the command center (ASGP-95)', async () => {
     mockApi()
     window.history.pushState({}, '', '/')

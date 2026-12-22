@@ -236,7 +236,8 @@ class SecurityFindingRecord(Base):
     __tablename__ = "security_findings"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    action_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    # NULL for a quarantined tool output, which is not a tool call (ASGP-98, migration 0019).
+    action_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     session_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     kind: Mapped[str] = mapped_column(String(40), nullable=False)
     code: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -245,6 +246,8 @@ class SecurityFindingRecord(Base):
     evidence: Mapped[str] = mapped_column(String(500), nullable=False)
     risk_delta: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    # Where quarantined content came from, e.g. ``tool:read_email`` (ASGP-98).
+    source: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
 class RiskChangeRecord(Base):
