@@ -23,11 +23,17 @@ memory is nearly used up.
 
 It can be stopped and started again at any time: a job with a result file is not repeated. A job
 that fails is tried once more, then left out and shown by ``status``.
+
+On a rented GPU that only we use (Colab, see v5_colab.py) ``--alone`` drops the check for other
+people and fills the GPU's memory with as many jobs as fit, up to ``--workers``. ``--keep DIR``
+copies every finished job to DIR (Google Drive) and takes finished jobs back from it at the start,
+because Colab can end the session and delete its disk at any time.
 """
 
 import argparse
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -39,8 +45,29 @@ POLL_SECONDS = 5
 ATTEMPTS = 2
 FOREIGN_MB = 500  # memory on a GPU we are not using that means someone else is
 JOB_RAM_GB = 1.5
-# Rough training time next to DeBERTa-v3-small; only used to start the longest jobs first.
-COST = {"deberta-v3-base": 2.0, "ettin-encoder-150m": 2.0, "deberta-v3-xsmall": 1.3}
+# GPU memory per job, for packing a GPU that is ours alone: the peak measured for a full batch of
+# 512-token windows, plus the best epoch's copy, the CUDA library and about a quarter to spare.
+GPU_GB = {
+    "deberta-v3-base": 16,
+    "ettin-encoder-150m": 9,
+    "deberta-v3-small": 9,
+    "deberta-v3-xsmall": 8,
+    "ettin-encoder-68m": 6,
+    "horizon-labs-small-fine-tuned": 6,
+    "mmbert-small": 6,
+    "wolf-defender-small-fine-tuned": 6,
+}
+OTHER_GPU_GB = 16  # a model that was not measured
+KEEP_FREE_GB = 1
+# Training time next to DeBERTa-v3-small, timed on the server; the longest jobs start first.
+COST = {
+    "deberta-v3-base": 1.7,
+    "ettin-encoder-150m": 1.15,
+    "horizon-labs-small-fine-tuned": 0.95,
+    "wolf-defender-small-fine-tuned": 0.95,
+    "ettin-encoder-68m": 0.75,
+    "mmbert-small": 0.55,
+}
 FIRST_SEED = 1
 # The maths libraries start one thread per core of the whole machine. The server allows us 512
 # threads, so several jobs together would crash; one thread is also all a job needs.
@@ -132,7 +159,10 @@ def missing_weights(index: dict, models: Path) -> "set[str]":
 
 
 def order(job: dict) -> tuple:
-    return (job["kind"] != "tune", -COST.get(job["model"], 1.0), job["model"], job["name"])
+    # General models before the ready-made ones: the runs on v4's data wait for all of them, and the
+    # others then fill the GPU to the end.
+    tuned = "tuned" in job["model"]
+    return (job["kind"] != "tune", tuned, -COST.get(job["model"], 1.0), job["model"], job["name"])
 
 
 # --- what the machine allows ---
@@ -189,10 +219,63 @@ def ram_left_gb() -> float:
     return (int((group / "memory.high").read_text()) - used) / 2**30
 
 
+# --- a second copy of the results, for a machine that may disappear ---
+
+
+def copy_job(root: Path, keep: Path, model: str, name: str) -> "str | None":
+    """Copy one job to ``keep``: weights first, the result file last, so a result there is complete.
+
+    Returns a warning if the weights did not fit."""
+    source, warning = root / "runs" / model / name, None
+    weights, kept = source / "weights", keep / "weights" / model / name
+    if weights.is_dir() and not (kept / "complete").exists():
+        kept.mkdir(parents=True, exist_ok=True)
+        size = sum(f.stat().st_size for f in weights.iterdir())
+        if shutil.disk_usage(kept).free < size + KEEP_FREE_GB * 2**30:
+            warning = f"NO ROOM for the weights of {model}/{name}: only its scores are kept"
+        else:
+            for file in weights.iterdir():
+                shutil.copyfile(file, kept / file.name)
+            (kept / "complete").write_text("", encoding="utf-8")
+    target = keep / "results" / model / name
+    target.mkdir(parents=True, exist_ok=True)
+    last = ("result.json", "final.json")
+    files = [f for f in source.iterdir() if f.is_file() and f.suffix != ".part"]
+    for file in sorted(files, key=lambda f: f.name in last):
+        part = target / f"{file.name}.part"
+        shutil.copyfile(file, part)
+        part.replace(target / file.name)
+    return warning
+
+
+def restore(root: Path, keep: Path, weights: bool) -> int:
+    """Bring finished jobs back from ``keep``. Returns how many."""
+    runs, found = root / "runs", 0
+    for name in ("LOCKED_RUN.json", "progress.log"):
+        if (keep / "results" / name).exists() and not (runs / name).exists():
+            shutil.copyfile(keep / "results" / name, runs / name)
+    for done in sorted((keep / "results").glob("*/*/result.json")):
+        model, name = done.parts[-3:-1]
+        target = runs / model / name
+        for file in done.parent.iterdir():
+            if file.suffix != ".part" and not (target / file.name).exists():
+                target.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(file, target / file.name)
+        kept = keep / "weights" / model / name
+        if weights and (kept / "complete").exists() and not (target / "weights").exists():
+            shutil.copytree(kept, target / "weights", ignore=lambda *_: ["complete"])
+        found += 1
+    return found
+
+
 # --- running them ---
 
 
 class Runner:
+    alone = False  # nobody else uses this machine
+    memory: "dict | None" = None  # GB per GPU
+    keep: "Path | None" = None  # where finished jobs are copied
+
     def __init__(self, root: Path, models: Path, gpus: "list[int]", workers: int, final, only):
         self.root, self.models, self.gpus, self.workers = root, models, gpus, workers
         self.final, self.only = final, only
@@ -200,6 +283,7 @@ class Runner:
         self.per_gpu = -(-workers // len(gpus))
         self.running: dict = {}  # process -> (job, gpu, log handle, start time)
         self.attempts: dict = {}
+        self.unsaved: list = []
         self.stopping = False
 
     def done(self, job: dict) -> bool:
@@ -226,7 +310,7 @@ class Runner:
             g: [p.pid for p, (_, used, *_) in self.running.items() if used == g] for g in self.gpus
         }
         free = [g for g in self.gpus if len(ours[g]) < self.per_gpu]
-        busy = foreign_gpus(ours) if free else set()
+        busy = foreign_gpus(ours) if free and not self.alone else set()
         free = [g for g in free if g not in busy]
         return min(free, key=lambda g: (len(ours[g]), g)) if free else None
 
@@ -235,12 +319,16 @@ class Runner:
         self.attempts[key] = self.attempts.get(key, 0) + 1
         folder = self.root / "runs" / job["model"] / job["name"]
         folder.mkdir(parents=True, exist_ok=True)
+        limit = {}
+        if self.alone and self.attempts[key] == 1:  # a second attempt runs without the limit
+            limit = {"ASGP_GPU_GB": str(GPU_GB.get(job["model"], OTHER_GPU_GB))}
         log = (folder / ("final.log" if self.final else "job.log")).open("a", encoding="utf-8")
         process = subprocess.Popen(
             [sys.executable, str(WORKER), "--root", str(self.root), "--models", str(self.models)]
             + ["--job", json.dumps(job)],
             env=os.environ
             | ONE_THREAD
+            | limit
             | {"CUDA_VISIBLE_DEVICES": str(gpu), "CUDA_DEVICE_ORDER": "PCI_BUS_ID"},
             stdout=log,
             stderr=subprocess.STDOUT,
@@ -255,6 +343,25 @@ class Runner:
             minutes = (time.time() - started) / 60
             state = "done   " if process.returncode == 0 and self.done(job) else "FAILED "
             self.say(f"{state} GPU {gpu}  {job['model']}/{job['name']}  {minutes:.1f} min")
+            self.unsaved.append(job)
+            self.save()
+
+    def save(self) -> None:
+        """Copy ended jobs to the second place. What fails is tried again when the next one ends."""
+        if self.keep is None:
+            self.unsaved.clear()
+            return
+        try:
+            while self.unsaved:
+                job = self.unsaved[0]
+                if warning := copy_job(self.root, self.keep, job["model"], job["name"]):
+                    self.say(warning)
+                self.unsaved.pop(0)
+            for name in ("LOCKED_RUN.json", "progress.log"):
+                if (self.root / "runs" / name).exists():
+                    shutil.copyfile(self.root / "runs" / name, self.keep / "results" / name)
+        except OSError as error:
+            self.say(f"NOT COPIED yet, {len(self.unsaved)} jobs waiting: {error}")
 
     def say(self, text: str) -> None:
         line = time.strftime("%Y-%m-%d %H:%M:%S ") + text
@@ -277,8 +384,9 @@ class Runner:
                 break
             if waiting and len(self.running) < self.workers and self.room_for_one():
                 gpu = self.pick_gpu()
-                if gpu is not None:
-                    self.start(waiting[0], gpu)
+                job = self.first_that_fits(waiting, gpu) if gpu is not None else None
+                if job:
+                    self.start(job, gpu)
             time.sleep(POLL_SECONDS)
         for process in self.running:
             process.wait()
@@ -287,7 +395,21 @@ class Runner:
             k for k, n in self.attempts.items() if not self.done({"model": k[0], "name": k[1]})
         ]
         self.say(f"finished; {len(failed)} jobs without a result: {failed}")
-        return 1 if failed else 0
+        self.save()
+        return 1 if failed or self.unsaved else 0
+
+    def first_that_fits(self, waiting: "list[dict]", gpu: int) -> "dict | None":
+        """The next job; on a GPU of our own, the next one its memory still has room for."""
+        if not self.alone:
+            return waiting[0]
+        if self.memory is None:
+            self.memory = {int(i): float(mb) / 1024 for i, mb in smi("gpu=index,memory.total")}
+        taken = [
+            GPU_GB.get(j["model"], OTHER_GPU_GB) for j, g, *_ in self.running.values() if g == gpu
+        ]
+        left = self.memory[gpu] - sum(taken)
+        fits = (j for j in waiting if GPU_GB.get(j["model"], OTHER_GPU_GB) <= left)
+        return next(fits, None if taken else waiting[0])
 
     def room_for_one(self) -> bool:
         # A job that has just started has not taken its memory yet: count it in full.
@@ -350,6 +472,8 @@ def main() -> int:
     parser.add_argument("--gpus", help="comma-separated GPU numbers we may use, and no others")
     parser.add_argument("--workers", type=int, help="jobs at the same time (default: CPU quota)")
     parser.add_argument("--only", nargs="*", help="only these models (default: all)")
+    parser.add_argument("--alone", action="store_true", help="nobody else uses this machine")
+    parser.add_argument("--keep", type=Path, help="copy finished jobs here, and resume from here")
     args = parser.parse_args()
     root = args.root.resolve()
     (root / "runs").mkdir(parents=True, exist_ok=True)
@@ -358,6 +482,9 @@ def main() -> int:
     if not args.gpus:
         parser.error("--gpus is needed: name only the GPUs nobody else uses")
     lock = only_one_runner(root)
+    if args.keep:
+        (args.keep / "results").mkdir(parents=True, exist_ok=True)
+        print(f"{restore(root, args.keep, args.command == 'final')} finished jobs in {args.keep}")
     gpus = [int(g) for g in args.gpus.split(",")]
     models = (args.models or root / "models").resolve()
     index = json.loads((root / "tokens" / "index.json").read_text(encoding="utf-8"))
@@ -375,8 +502,16 @@ def main() -> int:
         args.command == "final",
         only,
     )
+    runner.alone, runner.keep = args.alone, args.keep
+    if args.keep:  # finished here, but the copy failed last time
+        for done in (root / "runs").glob("*/*/result.json"):
+            model, name = done.parts[-3:-1]
+            if not (args.keep / "results" / model / name / "result.json").exists():
+                runner.unsaved.append({"model": model, "name": name})
+        runner.save()
     if runner.final:
         lock_final(root, runner.index, runner.only)
+        runner.save()  # the record of what was scored has to survive the machine
     if missing and not args.only:
         runner.say(f"left out, no weights on this machine: {sorted(missing)}")
     code = runner.loop()

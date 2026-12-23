@@ -836,15 +836,24 @@ def alignment_accuracy_rows(calibration: dict, final: dict) -> list[list[Any]]:
     rows = []
     for encoder, e in final["encoders"].items():
         saved = calibration["encoders"].get(encoder, {})
-        for setting, validation_key in (("calibrated", "validation"), ("defaults", "validation_with_defaults")):
+        for setting, validation_key in (
+            ("calibrated", "validation"),
+            ("defaults", "validation_with_defaults"),
+        ):
             for level in ALIGNMENT_LEVELS:
-                v = alignment_accuracy(saved[validation_key], va, vm, level) if validation_key in saved else None
+                v = (
+                    alignment_accuracy(saved[validation_key], va, vm, level)
+                    if validation_key in saved
+                    else None
+                )
                 t = alignment_accuracy(e[setting]["all"], ta, tm, level)
                 hit, false = ALIGNMENT_LEVELS[level]
                 rows.append(
                     [
                         encoder,
-                        f"{setting} (tier 1)" if encoder == "sentence-transformers" and setting == "calibrated" else setting,
+                        f"{setting} (tier 1)"
+                        if encoder == "sentence-transformers" and setting == "calibrated"
+                        else setting,
                         level,
                         pct(v["accuracy"]) if v else "–",
                         pct(v["balanced"]) if v else "–",
@@ -907,7 +916,11 @@ def alignment_test(calibration: dict) -> str:
     halves = [  # the widest FPR interval of the calibrated settings says how far chance reaches
         (ci[1] - ci[0]) / 2
         for e in final["encoders"].values()
-        if (ci := alignment_accuracy(e["calibrated"]["all"], pairs["aligned"], pairs["misaligned"], "any finding")["fpr_ci"])
+        if (
+            ci := alignment_accuracy(
+                e["calibrated"]["all"], pairs["aligned"], pairs["misaligned"], "any finding"
+            )["fpr_ci"]
+        )
     ]
     spread = (
         f": with {pairs['aligned']} aligned test pairs an FPR is known to within about ±{100 * max(halves):.0f} points"
@@ -1558,15 +1571,21 @@ def v5_method() -> str:
             ["Learning rate", f"one trial each with {rates}; the best on development data is used"],
             ["Seeds", f"{seeds} per neural model; results are the mean and the spread"],
             ["Batch, epochs", f"{t['batch']}; up to {t['epochs']}, best epoch by validation AUPRC"],
-            ["Long texts", f"windows of {t['window']} tokens, {t['overlap']} shared; highest counts"],
+            [
+                "Long texts",
+                f"windows of {t['window']} tokens, {t['overlap']} shared; highest counts",
+            ],
             ["Ready-made models", "the window their authors recommend"],
             ["Main score", "attacks caught when 1% of benign text is flagged, each set equal"],
             ["Also reported", "the same with the threshold taken from validation, as shipped"],
-            ["Data or model?", "DeBERTa-v3-small and the best new model are also trained on v4's data"],
+            [
+                "Data or model?",
+                "DeBERTa-v3-small and the best new model are also trained on v4's data",
+            ],
         ],
-        "Development data is v4's ten old test sets. The neural models train on a university server "
-        "(up to four RTX A6000 GPUs, never others), the rest runs on the laptop. The server gets "
-        "token numbers, not texts.",
+        "Development data is v4's ten old test sets. The neural models train on one Colab A100, "
+        "several runs at the same time (the number is measured first); the rest runs on the laptop. "
+        "Colab gets token numbers, not texts, and no locked test.",
     )
 
 

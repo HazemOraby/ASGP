@@ -547,6 +547,8 @@ $AI ai/scripts/v5_copy.py fetch --host USER@HOST --key KEYFILE  # scores and log
 $AI ai/scripts/v5_compare.py                                    # ai/results/v5/comparison.json
 ```
 
+**On Colab** (used since 2026-12-23, when the server could not be reached): `$AI ai/scripts/v5_colab.py pack` writes `ai/data/v5/asgp-v5-tokens.tar.gz`. Upload it to `MyDrive/ASGP-v5/` (private: it holds the training data) and run [notebooks/train_v5_colab.ipynb](notebooks/train_v5_colab.ipynb) on an A100 with High-RAM. It measures how many runs at once are fastest, runs all 74 and copies each one to Drive; after a disconnect, Run all continues. Then `$AI ai/scripts/v5_colab.py bring results.zip` and `v5_compare.py`.
+
 - **It can be stopped at any time.** Started again, it skips finished jobs.
 - **The locked tests are separate:** `v5_run.py final`, `v5_simple.py --final`, then `v5_compare.py --final`. They run once, after the winner rule is chosen. Their tokens stay off the server until then (`v5_copy.py send --locked`).
 - **Shared server:** only the GPUs named in `--gpus` are used, even when others are free.

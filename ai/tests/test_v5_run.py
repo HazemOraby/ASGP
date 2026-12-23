@@ -360,3 +360,145 @@ def test_fetched_results_never_replace_our_own_log_or_locked_record(tmp_path) ->
     assert (runs / "LOCKED_RUN.json").read_text(encoding="utf-8") == "laptop"
     assert (runs / "server-LOCKED_RUN.json").read_text(encoding="utf-8") == "server"
     assert (runs / "m" / "seed-1" / "result.json").read_text(encoding="utf-8") == "server"
+
+
+# --- one rented GPU (Colab) ---
+
+
+def test_a_gpu_of_our_own_is_filled_by_memory_and_small_jobs_take_the_gaps(tmp_path) -> None:
+    made = runner(tmp_path, workers=20)
+    made.gpus, made.alone, made.memory = [0], True, {0: 40.0}
+    waiting = [
+        {"model": m, "name": f"seed-{s}", "kind": "seed"}
+        for m in ("deberta-v3-base", "mmbert-small")
+        for s in (1, 2, 3)
+    ]
+    started = []
+    while job := made.first_that_fits(waiting, 0):
+        waiting.remove(job)
+        started.append(job["model"])
+        made.running[Process(len(started))] = (job, 0, None, 0.0)
+    assert started == ["deberta-v3-base"] * 2 + ["mmbert-small"]  # 16 + 16 + 6 of 40 GB
+    made.running, made.memory = {}, {0: 4.0}
+    assert made.first_that_fits(waiting, 0) == waiting[0]  # an empty GPU always gets a job
+
+
+def test_finished_jobs_survive_the_machine_and_come_back(tmp_path) -> None:
+    old, new, keep = tmp_path / "old", tmp_path / "new", tmp_path / "drive"
+    finish(old, "m", "seed-1", "seed", 0.5)
+    (old / "runs" / "m" / "seed-1" / "weights").mkdir()
+    (old / "runs" / "m" / "seed-1" / "weights" / "model.safetensors").write_text("w")
+    assert v5_run.copy_job(old, keep, "m", "seed-1") is None
+    failed = old / "runs" / "m" / "seed-2"
+    failed.mkdir()
+    (failed / "job.log").write_text("error")
+    v5_run.copy_job(old, keep, "m", "seed-2")
+    (keep / "results" / "LOCKED_RUN.json").write_text("{}")
+    (new / "runs").mkdir(parents=True)
+    assert v5_run.restore(new, keep, weights=False) == 1  # the failed one starts over
+    assert v5_run.result(new, "m", "seed-1")["development"]["mean_tpr"] == 0.5
+    assert (new / "runs" / "LOCKED_RUN.json").exists()
+    assert not (new / "runs" / "m" / "seed-1" / "weights").exists()
+    v5_run.restore(new, keep, weights=True)
+    assert [f.name for f in (new / "runs" / "m" / "seed-1" / "weights").iterdir()] == [
+        "model.safetensors"
+    ]
+
+
+def test_a_full_or_missing_drive_never_loses_scores_or_stops_the_run(tmp_path, monkeypatch) -> None:
+    made = runner(tmp_path)
+    finish(tmp_path, "m", "seed-1", "seed", 0.5)
+    (tmp_path / "runs" / "m" / "seed-1" / "weights").mkdir()
+    made.keep, made.unsaved = tmp_path / "drive", [{"model": "m", "name": "seed-1"}]
+    full = type("Usage", (), {"free": 0})
+    real = v5_run.shutil.copyfile
+    monkeypatch.setattr(v5_run.shutil, "disk_usage", lambda path: full)
+
+    def broken(*args):
+        raise OSError("Transport endpoint is not connected")
+
+    monkeypatch.setattr(v5_run.shutil, "copyfile", broken)
+    made.save()
+    assert len(made.unsaved) == 1  # tried again when the next job ends
+    monkeypatch.setattr(v5_run.shutil, "copyfile", real)
+    made.save()
+    assert not made.unsaved
+    assert (made.keep / "results" / "m" / "seed-1" / "result.json").exists()
+    assert not (made.keep / "weights" / "m" / "seed-1" / "complete").exists()
+    log = (tmp_path / "runs" / "progress.log").read_text(encoding="utf-8")
+    assert "NOT COPIED yet, 1 jobs" in log and "NO ROOM for the weights of m/seed-1" in log
+
+
+def test_the_speed_counts_only_the_time_when_all_copies_run() -> None:
+    import v5_colab
+
+    steady = {"times": [[t, 10 * t] for t in range(0, 101, 5)]}  # 10 windows per second
+    late = {"times": [[t, 20 * (t - 40)] for t in range(40, 101, 5)]}
+    assert v5_colab.rate([steady, late], 50, 90) == pytest.approx(30)
+    assert v5_colab.rate([steady, {"times": [[60, 1]]}], 50, 90) == 0
+
+
+def test_more_copies_must_be_clearly_faster() -> None:
+    import v5_colab
+
+    tried = [{"speed": 100}, {"speed": 103}, {"speed": 130}, {"speed": 133}]
+    assert v5_colab.fastest(tried) == {"speed": 130}
+
+
+def test_the_time_estimate_scales_with_work_and_speed() -> None:
+    import v5_colab
+
+    names = [v5_colab.MODEL, v5_colab.BASELINE, "mmbert-small"]
+    index = {
+        "seeds": 5,
+        "training": {"learning_rates": [1, 2, 3], "epochs": 3},
+        "models": {n: {"group": "fine_tune"} for n in names},
+    }
+    work = 8 * (0.95 + 1 + 0.55) * 1000 + 5 * (1 + 0.55) * 100
+    expected = work * 3 * 1.1 / (10 * 0.95) / 3600
+    assert v5_colab.hours(index, {"v5": 1000, "v4": 100}, 10) == pytest.approx(expected)
+
+
+def test_results_from_colab_never_replace_ours_or_leave_the_folder(tmp_path) -> None:
+    import zipfile
+
+    import v5_colab
+
+    archive = tmp_path / "results.zip"
+    with zipfile.ZipFile(archive, "w") as made:
+        for name in ("LOCKED_RUN.json", "m/seed-1/result.json", "m/seed-2/result.json"):
+            made.writestr(name, "colab")
+    runs = tmp_path / "runs"
+    (runs / "m" / "seed-1").mkdir(parents=True)
+    (runs / "LOCKED_RUN.json").write_text("laptop")
+    (runs / "m" / "seed-1" / "result.json").write_text("laptop")
+    assert v5_colab.bring(archive, runs) == 1
+    assert (runs / "LOCKED_RUN.json").read_text() == "laptop"
+    assert (runs / "colab-LOCKED_RUN.json").read_text() == "colab"
+    assert (runs / "m" / "seed-1" / "result.json").read_text() == "laptop"
+    with zipfile.ZipFile(archive, "w") as made:
+        made.writestr("../../x", "bad")
+    with pytest.raises(SystemExit, match="unexpected path"):
+        v5_colab.bring(archive, runs)
+
+
+def test_every_starting_weight_is_pinned_and_checked() -> None:
+    import v5_colab
+
+    folder = v5_colab.AI
+    pinned = json.loads((folder / "data" / "MODELS_v5.json").read_text(encoding="utf-8"))
+    index = {"models": v5_prepare.neural(load_config("models_v5.yaml"))}
+    found = v5_colab.needed_weights(index, pinned)
+    assert len({f for f, *_ in found}) == 8 and not any("Prompt-Guard" in f for f, *_ in found)
+    assert all(len(digest) == 64 and "/resolve/main/" not in url for *_, url, digest in found)
+    assert not any(name.endswith(".py") for _, name, *_ in found)
+
+
+def test_the_notebook_is_valid_python() -> None:
+    import ast
+
+    path = v5_prepare.AI / "notebooks" / "train_v5_colab.ipynb"
+    for cell in json.loads(path.read_text(encoding="utf-8"))["cells"]:
+        assert not cell.get("outputs")
+        if cell["cell_type"] == "code":
+            ast.parse("".join(cell["source"]))

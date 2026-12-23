@@ -13,6 +13,7 @@ Kinds of job:
 - ``v4data``: the same, on v4's rows only, to separate the effect of the data from the model's.
 - ``score``: no training; a ready-made detector or v4 as it is.
 - ``final``: score the locked tests with weights an earlier job kept. v5_run.py decides when.
+- ``speed``: train until told to stop and note the time; keeps nothing (v5_colab.py).
 
 Training follows train.py: AdamW, linear schedule with 10% warmup, batch 16, up to 3 epochs, class
 weights in the loss, best epoch by validation AUPRC with patience 1, long attacks left out and long
@@ -21,6 +22,8 @@ cut there, so a run needs about one CPU core and little memory, and several fit 
 
 The score of a text is a margin: injection logit minus benign logit, from its highest window.
 Scoring is always float32; bf16 would round the margins that decide a 1% false-positive rate.
+Trained weights are rounded to 16 bits once, before any score that is reported, and kept that way:
+half the disk space, and the kept model is exactly the scored one.
 """
 
 import argparse
@@ -249,20 +252,17 @@ def score(model, data: Windows, pad: int, how: str, tokens_per_batch: int) -> np
 
 
 def tokens_per_batch(device: str) -> int:
-    """About 32,000 tokens on a 48 GB card shared by two jobs, 2,000 on a 4 GB laptop."""
+    """About 16,000 tokens on a large card shared by several jobs, 2,000 on a 4 GB laptop."""
     import torch
 
     total = torch.cuda.get_device_properties(device).total_memory / 2**30
-    return int(min(32768, max(2048, total * 680)))
+    return int(min(16384, max(2048, total * 680)))
 
 
-def train(model, data: Windows, valid: Windows, spec: dict, job: dict, settings: dict) -> dict:
+def trainer(model, data: Windows, prepared: dict, spec: dict, job: dict, settings: dict):
+    """A function that trains on one batch, and the class weights it uses."""
     import torch
 
-    torch.manual_seed(job["seed"])
-    rng = np.random.default_rng(job["seed"])
-    keep, prepared = training_windows(data, settings["max_benign_windows"], job["kind"] == "v4data")
-    valid_rows = slice(None) if job["kind"] != "v4data" else valid.rows["v4"]
     labels = torch.from_numpy(data.rows["label"][data.owner].astype(np.int64)).to(data.device)
     used, attacks = prepared["rows"], prepared["attacks"]
     weight = torch.tensor([used / (2 * (used - attacks)), used / (2 * attacks)], device=data.device)
@@ -276,6 +276,31 @@ def train(model, data: Windows, valid: Windows, spec: dict, job: dict, settings:
         weight_decay=0.0,
         fused=True,
     )
+
+    def step(part: np.ndarray, rate: float):
+        for group in optimizer.param_groups:
+            group["lr"] = job["lr"] * rate
+        ids, mask, where = data.batch(part, spec["pad"])
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            logits = model(input_ids=ids, attention_mask=mask).logits
+        loss = torch.nn.functional.cross_entropy(logits.float(), labels[where], weight=weight)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), settings["max_grad_norm"])
+        optimizer.step()
+        optimizer.zero_grad(set_to_none=True)
+        return loss.detach()
+
+    return step, weight
+
+
+def train(model, data: Windows, valid: Windows, spec: dict, job: dict, settings: dict) -> dict:
+    import torch
+
+    torch.manual_seed(job["seed"])
+    rng = np.random.default_rng(job["seed"])
+    keep, prepared = training_windows(data, settings["max_benign_windows"], job["kind"] == "v4data")
+    valid_rows = slice(None) if job["kind"] != "v4data" else valid.rows["v4"]
+    train_on, weight = trainer(model, data, prepared, spec, job, settings)
     steps = settings["epochs"] * math.ceil(len(keep) / settings["batch"])
     warmup = math.ceil(steps * settings["warmup"])
     budget = tokens_per_batch(data.device)
@@ -286,17 +311,7 @@ def train(model, data: Windows, valid: Windows, spec: dict, job: dict, settings:
         started = time.perf_counter()
         for part in epoch_batches(data.lengths[keep], settings["batch"], rng):
             rate = step / warmup if step < warmup else (steps - step) / max(1, steps - warmup)
-            for group in optimizer.param_groups:
-                group["lr"] = job["lr"] * rate
-            ids, mask, where = data.batch(keep[part], spec["pad"])
-            with torch.autocast("cuda", dtype=torch.bfloat16):
-                logits = model(input_ids=ids, attention_mask=mask).logits
-            loss = torch.nn.functional.cross_entropy(logits.float(), labels[where], weight=weight)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), settings["max_grad_norm"])
-            optimizer.step()
-            optimizer.zero_grad(set_to_none=True)
-            bad += ~torch.isfinite(loss.detach())
+            bad += ~torch.isfinite(train_on(keep[part], rate))
             step += 1
         if bad.item():  # read once per epoch: reading it every step would make the GPU wait
             raise FloatingPointError(f"{int(bad.item())} steps had a loss that is not a number")
@@ -311,14 +326,41 @@ def train(model, data: Windows, valid: Windows, spec: dict, job: dict, settings:
         elif epoch + 1 - max(history, key=lambda h: h["auprc"])["epoch"] >= settings["patience"]:
             break
     model.load_state_dict(best_state)
+    with torch.no_grad():
+        for p in model.parameters():  # what is scored from here on is what is kept
+            p.copy_(p.half())
     return {**prepared, "class_weights": weight.tolist(), "history": history, "best_auprc": best}
+
+
+def measure(model, data: Windows, spec: dict, job: dict, settings: dict) -> dict:
+    """Train on real batches until the file ``stop`` appears, and note when each part was done."""
+    import torch
+
+    benign = settings["max_benign_windows"]
+    keep, prepared = training_windows(data, benign, False)
+    old, _ = training_windows(data, benign, True)
+    train_on, _ = trainer(model, data, prepared, spec, job, settings)
+    folder, times, done = Path(job["folder"]), [], 0
+    model.train()
+    batches = epoch_batches(data.lengths[keep], settings["batch"], np.random.default_rng(1))
+    for number, part in enumerate(batches):
+        train_on(keep[part], 1e-3)
+        done += len(part)
+        if number % 5 == 4:
+            torch.cuda.synchronize()
+            times.append([time.time(), done])
+            if number == 9:  # the first steps are slower and are not counted
+                (folder / f"{job['name']}.ready").write_text("", encoding="utf-8")
+            if (folder / "stop").exists():
+                break
+    return {"times": times, "windows": {"v5": len(keep), "v4": len(old)}}
 
 
 # --- one job ---
 
 
 def save_weights(model, start: Path, folder: Path) -> None:
-    model.save_pretrained(folder)  # safetensors, float32
+    model.half().save_pretrained(folder)  # safetensors; train() already rounded to 16 bits
     for name in ("tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spm.model"):
         if (start / name).exists():
             (folder / name).write_bytes((start / name).read_bytes())
@@ -333,11 +375,14 @@ def run(root: Path, models: Path, job: dict) -> dict:
     torch.backends.cuda.matmul.allow_tf32 = True
     index = json.loads((root / "tokens" / "index.json").read_text(encoding="utf-8"))
     spec, settings = index["models"][job["model"]], index["training"] | job.get("settings", {})
-    out = root / "runs" / job["model"] / job["name"]
-    out.mkdir(parents=True, exist_ok=True)
     device, started = "cuda:0", time.perf_counter()
+    if limit := os.environ.get("ASGP_GPU_GB"):
+        # At its limit a job reuses its own spare memory instead of taking what the others need.
+        total = torch.cuda.get_device_properties(device).total_memory / 2**30
+        torch.cuda.set_per_process_memory_fraction(min(1.0, float(limit) / total), device)
     final = job["kind"] == "final"
     training = job["kind"] in ("tune", "seed", "v4data")
+    out = root / "runs" / job["model"] / job["name"]
     kept = job["kind"] == "final" and spec["group"] == "fine_tune"
     folder = out / "weights" if kept else models / spec["folder"]
     if training:
@@ -347,6 +392,10 @@ def run(root: Path, models: Path, job: dict) -> dict:
     def windows(split: str) -> Windows:
         return Windows(root / "tokens", spec["family"], split, device)
 
+    if job["kind"] == "speed":
+        record = measure(model, windows("train"), spec, job, settings)
+        return record | {"peak_gpu_gb": round(torch.cuda.max_memory_reserved() / 2**30, 2)}
+    out.mkdir(parents=True, exist_ok=True)
     record: dict = {"job": job, "family": spec["family"], "folder": spec["folder"]}
     if training:
         valid = windows("validation")
@@ -384,6 +433,10 @@ def main() -> int:
     args = parser.parse_args()
     job = json.loads(args.job)
     record = run(args.root, args.models or args.root / "models", job)
+    if job["kind"] == "speed":
+        path = Path(job["folder"]) / f"{job['name']}.json"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        return 0
     # The result file is written last and moved into place, so it exists only for finished jobs.
     name = "final.json" if job["kind"] == "final" else "result.json"
     path = args.root / "runs" / job["model"] / job["name"] / name
