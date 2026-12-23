@@ -526,3 +526,23 @@ def test_gpu_sharing_that_already_runs_is_used_and_not_started_again(tmp_path, m
     assert v5_colab.start_mps() and v5_colab.start_mps()
     assert len(started) == 1
     assert not v5_colab.mps_used()  # running, but no program is connected
+
+
+def test_the_models_we_may_ship_come_first_and_the_largest_last() -> None:
+    listed = [
+        {"model": model, "kind": kind, "name": kind}
+        for model in ("deberta-v3-base", "deberta-v3-small", "horizon-labs-small-fine-tuned")
+        for kind in ("tune", "seed", "v4data")
+        if (model, kind) != ("horizon-labs-small-fine-tuned", "v4data")
+    ]
+    found = [(j["model"].split("-")[0:3][-1], j["kind"]) for j in sorted(listed, key=v5_run.order)]
+    assert found == [
+        ("small", "tune"),
+        ("small", "tune"),
+        ("small", "seed"),
+        ("small", "seed"),
+        ("small", "v4data"),
+        ("base", "tune"),
+        ("base", "seed"),
+        ("base", "v4data"),
+    ]

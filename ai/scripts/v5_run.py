@@ -68,6 +68,7 @@ COST = {
     "ettin-encoder-68m": 0.75,
     "mmbert-small": 0.55,
 }
+LAST_MODEL = "deberta-v3-base"
 FIRST_SEED = 1
 # The maths libraries start one thread per core of the whole machine. The server allows us 512
 # threads, so several jobs together would crash; one thread is also all a job needs.
@@ -159,10 +160,10 @@ def missing_weights(index: dict, models: Path) -> "set[str]":
 
 
 def order(job: dict) -> tuple:
-    # General models before the ready-made ones: the runs on v4's data wait for all of them, and the
-    # others then fill the GPU to the end.
-    tuned = "tuned" in job["model"]
-    return (job["kind"] != "tune", tuned, -COST.get(job["model"], 1.0), job["model"], job["name"])
+    # What matters least for choosing a model comes last, in case the paid GPU time runs out: the
+    # largest model, too slow for our CPU, and before it the runs on v4's data.
+    last = (job["model"] == LAST_MODEL, job["kind"] == "v4data")
+    return (*last, job["kind"] != "tune", -COST.get(job["model"], 1.0), job["model"], job["name"])
 
 
 # --- what the machine allows ---
