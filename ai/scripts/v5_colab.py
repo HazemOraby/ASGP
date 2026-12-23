@@ -202,6 +202,8 @@ def start_mps() -> bool:
     """Start NVIDIA's sharing service. False if this machine does not have or allow it."""
     if not shutil.which("nvidia-cuda-mps-control"):
         return False
+    if ask_mps("get_server_list") is not None:
+        return True  # still running from before: a second start would fail
     for folder in MPS.values():
         Path(folder).mkdir(parents=True, exist_ok=True)
     try:
@@ -212,14 +214,19 @@ def start_mps() -> bool:
     return True
 
 
-def mps_used() -> bool:
-    """A program that can't reach the service runs without it and says nothing, so ask."""
+def ask_mps(question: str) -> "str | None":
+    """The answer of the sharing service, or None if it is not running."""
     try:
-        answer = subprocess.run(["nvidia-cuda-mps-control"], input="get_server_list\n", text=True,
+        answer = subprocess.run(["nvidia-cuda-mps-control"], input=question + "\n", text=True,
                                 env=os.environ | MPS, timeout=20, capture_output=True)  # fmt: skip
     except (OSError, subprocess.SubprocessError):
-        return False
-    return any(line.strip().isdigit() for line in answer.stdout.splitlines())
+        return None
+    return None if answer.returncode else answer.stdout
+
+
+def mps_used() -> bool:
+    """A program that can't reach the service runs without it and says nothing, so ask."""
+    return any(line.strip().isdigit() for line in (ask_mps("get_server_list") or "").splitlines())
 
 
 def stop_mps() -> None:

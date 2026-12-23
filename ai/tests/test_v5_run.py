@@ -502,3 +502,27 @@ def test_the_notebook_is_valid_python() -> None:
         assert not cell.get("outputs")
         if cell["cell_type"] == "code":
             ast.parse("".join(cell["source"]))
+
+
+def test_gpu_sharing_that_already_runs_is_used_and_not_started_again(tmp_path, monkeypatch) -> None:
+    import subprocess
+
+    import v5_colab
+
+    folders = {"CUDA_MPS_PIPE_DIRECTORY": str(tmp_path), "CUDA_MPS_LOG_DIRECTORY": str(tmp_path)}
+    monkeypatch.setattr(v5_colab, "MPS", folders)
+    monkeypatch.setattr(v5_colab.shutil, "which", lambda name: name)
+    running, started = [False], []
+
+    def control(command, **kwargs):
+        if "-d" in command:
+            if running[0]:
+                raise subprocess.CalledProcessError(1, command)
+            running[0] = True
+            started.append(command)
+        return subprocess.CompletedProcess(command, 0 if running[0] else 1, "", "")
+
+    monkeypatch.setattr(v5_colab.subprocess, "run", control)
+    assert v5_colab.start_mps() and v5_colab.start_mps()
+    assert len(started) == 1
+    assert not v5_colab.mps_used()  # running, but no program is connected
