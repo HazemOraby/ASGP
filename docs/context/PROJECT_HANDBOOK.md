@@ -202,7 +202,7 @@ Always give the false-positive rate next to accuracy, and the dataset's limits.
 | Classifier locked sets | see §7 | scored once |
 | Overhead (`demo.bench_overhead`) | SDK +8.4 ms median per decision; gateway +15.3 ms per call with scanning | one machine (`evaluation/latest/OVERHEAD.md`) |
 | Load (`demo.load_test`, Locust, PostgreSQL) | ~40 req/s with 1 worker, ~92–98 req/s with 4 workers, 0% errors, every chain valid | `evaluation/latest/LOAD.md` |
-| Tests | 925 Python tests passed, 7 skipped (backend, SDK, gateway) + 34 frontend unit tests + Playwright end-to-end | CI also runs PostgreSQL, Redis, packaging, Compose and production-stack jobs |
+| Tests | 922 Python tests passed, 7 skipped (backend, SDK, gateway) + 34 frontend unit tests + Playwright end-to-end | CI also runs PostgreSQL, Redis, packaging, Compose and production-stack jobs |
 
 Older material sometimes quotes "91.7% on 60 cases": that was the pre-branch evaluation (12 seeds, 25% FPR) and must never be presented as current (DESIGN.md §3, §15).
 
