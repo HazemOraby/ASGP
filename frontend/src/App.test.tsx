@@ -317,6 +317,22 @@ describe('session errors',()=>{
     act(()=>window.dispatchEvent(new Event('asgp-signed-out')))
     expect(await screen.findByRole('heading',{name:'Sign in to ASGP'})).toBeInTheDocument()
   })
+  it('shows an API-unreachable alert on reload when session check fails with 502 (ASGP-107)',async()=>{
+    let down=true
+    mockApi(c=>c.path==='/auth/session'&&c.method==='GET'&&down?{status:502,body:{detail:'Bad gateway'}}:undefined)
+    render(<App />)
+    const alert=await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("The dashboard can't reach the ASGP API.")
+    down=false
+    await userEvent.click(screen.getByRole('button',{name:'Try again'}))
+    expect(await screen.findByText('Signed in as')).toBeInTheDocument()
+  })
+  it('does not show an API-unreachable alert on normal 401 unauthenticated reload (ASGP-107)',async()=>{
+    mockApi()
+    openApprovals(null)
+    expect(await screen.findByRole('heading',{name:'Sign in to ASGP'})).toBeInTheDocument()
+    expect(screen.queryByText("The dashboard can't reach the ASGP API.")).not.toBeInTheDocument()
+  })
 })
 
 describe('Approvals page', () => {

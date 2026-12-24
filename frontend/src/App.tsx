@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronRight, Menu, RefreshCw, TriangleAlert, X } from 'lucide-react'
-import { api, clearLegacyKeys } from './api'
+import { ApiError, api, clearLegacyKeys } from './api'
 import type { Approval, ApprovalAction, AuditEvent, AuditVerification, EvaluationReport, Finding, PipelineMetrics, RiskChange, Session } from './types'
 import { ApprovalPage } from './ApprovalPage'
 import { IntentDraftsPage } from './IntentDraftsPage'
@@ -293,13 +293,34 @@ function SignInGate() {
   const [account, setAccount] = useState<string | null>(null)
   const [checking, setChecking] = useState(true)
   const [error, setError] = useState('')
+  const [apiError, setApiError] = useState('')
   const [busy, setBusy] = useState(false)
+  const checkSession = useCallback(async () => {
+    setChecking(true)
+    try {
+      const a = await api.account()
+      setAccount(a.name)
+      setApiError('')
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) setApiError('')
+      else setApiError(err instanceof Error ? err.message : 'The dashboard could not reach the ASGP API')
+    } finally {
+      setChecking(false)
+    }
+  }, [])
   useEffect(() => {
     clearLegacyKeys()
     let active = true
     const expired = () => setAccount(null)
     window.addEventListener('asgp-signed-out', expired)
-    void api.account().then(a => { if (active) setAccount(a.name) }).catch(() => {}).finally(() => { if (active) setChecking(false) })
+    void api.account()
+      .then(a => { if (active) { setAccount(a.name); setApiError('') } })
+      .catch(err => {
+        if (!active) return
+        if (err instanceof ApiError && err.status === 401) setApiError('')
+        else setApiError(err instanceof Error ? err.message : 'The dashboard could not reach the ASGP API')
+      })
+      .finally(() => { if (active) setChecking(false) })
     return () => { active = false; window.removeEventListener('asgp-signed-out', expired) }
   }, [])
   const signOut = async () => { try { await api.signOut(); setAccount(null); setError('') } catch { setError('Sign out failed. Try again to end the server session.') } }
@@ -308,10 +329,11 @@ function SignInGate() {
   return <main className="signin-page"><div className="signin-card">
     <div className="brand"><BrandMark /><span><strong>ASGP</strong><small>Agent security governance</small></span></div>
     <h1>Sign in to ASGP</h1><p>Use your own user or administrator key. You will see only your own sessions and approvals.</p>
+    {apiError && <div className="error-banner" role="alert"><TriangleAlert size={18} aria-hidden="true" /><div><strong>The dashboard can't reach the ASGP API.</strong><span>{apiError}. Check that the API is running and try again.</span></div><button type="button" onClick={() => void checkSession()}>Try again</button></div>}
     <form className="signin-form" onSubmit={async e => {
       e.preventDefault(); const input = e.currentTarget.elements.namedItem('apiKey') as HTMLInputElement
       const key = input.value; input.value = ''; setBusy(true); setError('')
-      try { const result = await api.signIn(key); setAccount(result.name) } catch (err) { setError(err instanceof Error ? err.message : 'Sign in failed') } finally { setBusy(false) }
+      try { const result = await api.signIn(key); setApiError(''); setAccount(result.name) } catch (err) { setError(err instanceof Error ? err.message : 'Sign in failed') } finally { setBusy(false) }
     }}><label htmlFor="apiKey">API key</label><input id="apiKey" name="apiKey" type="password" autoComplete="off" required disabled={busy} /><button className="primary" disabled={busy}>Sign in</button></form>
     {error && <p role="alert">{error}</p>}
   </div></main>
