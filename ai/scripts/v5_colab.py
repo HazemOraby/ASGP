@@ -5,7 +5,12 @@
     python ai/scripts/v5_colab.py speed --root DIR --keep DIR          # Colab
     python ai/scripts/v5_colab.py bring results.zip    # laptop: the results back
 
+    python ai/scripts/v5_colab.py pack-final           # laptop: the locked tests, for the final run
+    python ai/scripts/v5_colab.py setup-final --root DIR --pack FILE   # Colab
+    python ai/scripts/v5_colab.py wait --root DIR --keep DIR --weights DIR DIR     # Colab
+
 The notebook ``ai/notebooks/train_v5_colab.ipynb`` runs the two Colab steps and then v5_run.py.
+``ai/notebooks/final_v5_colab.ipynb`` waits for the training and then runs the locked tests once.
 
 - ``pack``: the token files of the trained models (numbers, no locked tests) in one archive.
 - ``setup``: unpacks it and downloads the starting weights from Hugging Face at their pinned
@@ -14,6 +19,10 @@ The notebook ``ai/notebooks/train_v5_colab.ipynb`` runs the two Colab steps and 
   without NVIDIA's MPS (lets programs use the GPU at the same moment instead of taking turns), and
   writes down the fastest setting and how long all runs will take with it.
 - ``bring``: puts the results next to the laptop's own and never overwrites a file.
+- ``pack-final`` and ``setup-final``: the same two steps for the locked tests, for the trained
+  models and the ready-made ones pinned in MODELS_v5.json (READY_MADE). v4, ProtectAI v2, Prompt
+  Guard 2 (its download needs an account) and the simple models are scored on the laptop.
+- ``wait``: collects the trained weights, and returns only when every training run is finished.
 
 The memory of the GPU does not limit how many runs fit side by side, its computing speed does: past
 some number they only slow each other down. That is why the number is measured.
@@ -42,6 +51,11 @@ MEASURE_SECONDS = 30
 START_SECONDS = 240
 MPS = {"CUDA_MPS_PIPE_DIRECTORY": "/tmp/asgp-mps", "CUDA_MPS_LOG_DIRECTORY": "/tmp/asgp-mps-log"}
 WORTH_IT = 1.05  # more copies or MPS must be at least this much faster to be chosen
+FINAL_PACK = AI / "data" / "v5" / "asgp-v5-final.tar.xz"
+READY_MADE = ("horizon-labs-small", "wolf-defender-small", "piguard")
+FINAL_WORKERS = 8  # with MPS, the fastest setting measured for training on the A100
+WAIT_SECONDS = 60
+WAIT_HOURS = 5
 
 
 def sha256(path: Path) -> str:
@@ -66,6 +80,34 @@ def pack(target: Path) -> None:
     print(f"{target}: {len(files)} files, {target.stat().st_size / 1e6:,.0f} MB")
 
 
+def final_models(index: dict) -> "list[str]":
+    """The models whose locked tests run on Colab."""
+    return [n for n, m in index["models"].items() if m["group"] == "fine_tune" or n in READY_MADE]
+
+
+def final_files(index: dict) -> "list[str]":
+    families = {index["models"][n]["family"] for n in final_models(index)} | {"rows"}
+    return [n for n in index["files"] if n.split("/")[0] in families and "/locked_" in n]
+
+
+def pack_final(target: Path) -> None:
+    data = AI / "data" / "v5"
+    index = json.loads((data / "tokens" / "index.json").read_text(encoding="utf-8"))
+    names = final_files(index)
+    part = target.with_suffix(".part")
+    with tarfile.open(part, "w:xz", preset=1) as archive:
+        archive.add(data / "tokens" / "index.json", "tokens/index.json")
+        for name in names:
+            if sha256(data / "tokens" / name) != index["files"][name]:
+                sys.exit(f"{name} changed since v5_prepare.py wrote it")
+            archive.add(data / "tokens" / name, f"tokens/{name}")
+        for model in READY_MADE:  # their development results, which the final run asks for
+            name = f"runs/{model}/as-is/result.json"
+            archive.add(data / name, name)
+    part.replace(target)
+    print(f"{target}: {len(names)} token files, {target.stat().st_size / 1e6:,.0f} MB")
+
+
 def bring(archive: Path, runs: Path) -> int:
     """Unpack results into ``runs``. Colab's log and locked-run record get another name."""
     count = 0
@@ -88,9 +130,13 @@ def bring(archive: Path, runs: Path) -> int:
 # --- Colab: files ---
 
 
-def needed_weights(index: dict, pinned: dict) -> "list[tuple[str, str, str, str]]":
-    """(folder, file name, address, sha256) of every starting weight the training needs."""
-    folders = {m["folder"] for m in index["models"].values() if m["group"] == "fine_tune"}
+def needed_weights(
+    index: dict, pinned: dict, models: "tuple[str, ...]" = ()
+) -> "list[tuple[str, str, str, str]]":
+    """(folder, file name, address, sha256) of the weights of these models, or of every starting
+    weight the training needs."""
+    chosen = {n: m for n, m in index["models"].items() if n in models} or index["models"]
+    folders = {m["folder"] for m in chosen.values() if models or m["group"] == "fine_tune"}
     found = []
     for entry in pinned.values():
         folder = entry["repo"].replace("/", "--")
@@ -121,8 +167,12 @@ def setup(root: Path, archive: Path) -> None:
     if absent:
         sys.exit(f"{len(absent)} token files are missing from the archive, for example {absent[0]}")
     print(f"{len(files)} token files unpacked and checked", flush=True)
+    download(root, index)
+
+
+def download(root: Path, index: dict, models: "tuple[str, ...]" = ()) -> None:
     pinned = json.loads((AI / "data" / "MODELS_v5.json").read_text(encoding="utf-8"))
-    for folder, name, address, digest in needed_weights(index, pinned):
+    for folder, name, address, digest in needed_weights(index, pinned, models):
         path = root / "models" / folder / name
         if path.exists() and sha256(path) == digest:
             continue
@@ -134,6 +184,100 @@ def setup(root: Path, archive: Path) -> None:
             sys.exit(f"{folder}/{name} is not the pinned file")
         part.replace(path)
         print(f"downloaded and checked {folder}/{name}", flush=True)
+
+
+# --- Colab: the final run ---
+
+
+def setup_final(root: Path, archive: Path) -> None:
+    import torch
+
+    root.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(archive) as opened:
+        opened.extractall(root, filter="data")
+    index = json.loads((root / "tokens" / "index.json").read_text(encoding="utf-8"))
+    names = final_files(index)
+    for name in names:
+        path = root / "tokens" / name
+        if not path.exists() or sha256(path) != index["files"][name]:
+            sys.exit(f"{name} is missing or damaged: upload the archive again")
+    print(f"{len(names)} token files of the locked tests unpacked and checked", flush=True)
+    download(root, index, READY_MADE)
+    models = final_models(index)
+    for name in models:  # a trained model brings its own weights; the runner looks for this folder
+        (root / "models" / index["models"][name]["folder"]).mkdir(parents=True, exist_ok=True)
+    memory = torch.cuda.get_device_properties(0).total_memory / 2**30
+    workers = max(1, min(FINAL_WORKERS, int(memory // 9)))
+    plan = {"models": models, "workers": workers, "mps": workers > 1 and start_mps()}
+    (root / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    print(f"{len(models)} models, {workers} at once, MPS {plan['mps']}", flush=True)
+
+
+def whole(path: Path) -> bool:
+    """A safetensors file says how long it is, so a copy that is not finished shows."""
+    if not path.exists() or path.stat().st_size < 8:
+        return False
+    with path.open("rb") as handle:
+        header = int.from_bytes(handle.read(8), "little")
+        if path.stat().st_size < 8 + header:
+            return False
+        tensors = json.loads(handle.read(header))
+    ends = [t["data_offsets"][1] for n, t in tensors.items() if n != "__metadata__"]
+    return path.stat().st_size == 8 + header + max(ends, default=0)
+
+
+def collect_weights(root: Path, places: "list[Path]") -> int:
+    """Copy every trained model that is complete in one of the places. Returns how many we have."""
+    for place in places:
+        for marker in sorted(place.glob("*/*/complete")):
+            model, name = marker.parts[-3:-1]
+            target = root / "runs" / model / name / "weights"
+            if target.exists() or not whole(marker.parent / "model.safetensors"):
+                continue
+            part = target.with_name("weights.part")
+            shutil.rmtree(part, ignore_errors=True)
+            shutil.copytree(marker.parent, part, ignore=lambda *_: ["complete"])
+            if whole(part / "model.safetensors") and (part / "config.json").exists():
+                part.replace(target)
+    return len(list((root / "runs").glob("*/*/weights")))
+
+
+def still_missing(root: Path, index: dict, models: "set[str]") -> "str | None":
+    """Why the final run can't start yet, or None."""
+    try:
+        listed = v5_run.final_jobs(root, index, models)
+    except SystemExit as reason:
+        return str(reason)
+    absent = [
+        f"{j['model']}/{j['name']}"
+        for j in listed
+        if index["models"][j["model"]]["group"] == "fine_tune"
+        and not (root / "runs" / j["model"] / j["name"] / "weights").is_dir()
+    ]
+    return f"no weights yet for {len(absent)} runs, for example {absent[0]}" if absent else None
+
+
+def wait(root: Path, keep: Path, places: "list[Path]") -> None:
+    """Return when every training run is finished and its weights are here."""
+    index = json.loads((root / "tokens" / "index.json").read_text(encoding="utf-8"))
+    models, said, limit = set(final_models(index)), None, time.time() + WAIT_HOURS * 3600
+    (root / "runs").mkdir(parents=True, exist_ok=True)
+    while True:
+        try:
+            v5_run.restore(root, keep, weights=False)
+            count = collect_weights(root, places)
+            reason = still_missing(root, index, models)
+        except (OSError, ValueError) as error:  # Drive hiccups, or a file that is still arriving
+            count, reason = 0, f"Drive: {error}"
+        if (count, reason) != said:
+            said = (count, reason)
+            state = f"Waiting: {reason}" if reason else "Everything is here."
+            print(f"{time.strftime('%H:%M:%S')} {count} trained models here. {state}", flush=True)
+        if reason is None:
+            return
+        if time.time() > limit:
+            sys.exit(f"The training did not finish within {WAIT_HOURS} hours. Nothing was scored.")
+        time.sleep(WAIT_SECONDS)
 
 
 # --- Colab: how many runs at once ---
@@ -311,17 +455,23 @@ def speed(root: Path, keep: Path, copies: "list[int]") -> None:
     print(f"chosen: {chosen}, about {record['hours']} hours for all runs")
 
 
+COMMANDS = ("pack", "setup", "speed", "bring", "pack-final", "setup-final", "wait")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("pack", "setup", "speed", "bring"))
+    parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("archive", nargs="?", type=Path, help="results.zip, for bring")
     parser.add_argument("--root", type=Path)
-    parser.add_argument("--pack", type=Path, default=PACK)
+    parser.add_argument("--pack", type=Path)
     parser.add_argument("--keep", type=Path)
+    parser.add_argument("--weights", type=Path, nargs="+", default=[], help="for wait")
     parser.add_argument("--copies", type=int, nargs="+", default=[4, 8, 12, 16])
     args = parser.parse_args()
     if args.command == "pack":
-        pack(args.pack)
+        pack(args.pack or PACK)
+    elif args.command == "pack-final":
+        pack_final(args.pack or FINAL_PACK)
     elif args.command == "bring":
         if not args.archive:
             parser.error("name the results.zip")
@@ -329,7 +479,11 @@ def main() -> int:
     elif not args.root:
         parser.error("--root is needed")
     elif args.command == "setup":
-        setup(args.root, args.pack)
+        setup(args.root, args.pack or PACK)
+    elif args.command == "setup-final":
+        setup_final(args.root, args.pack or FINAL_PACK)
+    elif args.command == "wait":
+        wait(args.root, args.keep, args.weights)
     else:
         speed(args.root, args.keep or args.root, args.copies)
     return 0

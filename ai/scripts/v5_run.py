@@ -146,10 +146,11 @@ def final_jobs(root: Path, index: dict, only: "set[str] | None") -> "list[dict]"
     """The locked tests for every finished run that kept its weights, and the untrained models."""
     found = []
     for job in jobs(root, index, only):
-        if job["kind"] == "tune":
-            continue
+        # A missing trial counts too: without it the model's seeds would not even be listed.
         if result(root, job["model"], job["name"]) is None:
             sys.exit(f"{job['model']}/{job['name']} is not finished: the final run comes last")
+        if job["kind"] == "tune":
+            continue
         found.append({"model": job["model"], "kind": "final", "name": job["name"]})
     return found
 
@@ -223,13 +224,13 @@ def ram_left_gb() -> float:
 # --- a second copy of the results, for a machine that may disappear ---
 
 
-def copy_job(root: Path, keep: Path, model: str, name: str) -> "str | None":
+def copy_job(root: Path, keep: Path, model: str, name: str, heavy: bool = True) -> "str | None":
     """Copy one job to ``keep``: weights first, the result file last, so a result there is complete.
 
-    Returns a warning if the weights did not fit."""
+    ``heavy=False`` leaves the weights out. Returns a warning if the weights did not fit."""
     source, warning = root / "runs" / model / name, None
     weights, kept = source / "weights", keep / "weights" / model / name
-    if weights.is_dir() and not (kept / "complete").exists():
+    if heavy and weights.is_dir() and not (kept / "complete").exists():
         kept.mkdir(parents=True, exist_ok=True)
         size = sum(f.stat().st_size for f in weights.iterdir())
         if shutil.disk_usage(kept).free < size + KEEP_FREE_GB * 2**30:
@@ -355,7 +356,9 @@ class Runner:
         try:
             while self.unsaved:
                 job = self.unsaved[0]
-                if warning := copy_job(self.root, self.keep, job["model"], job["name"]):
+                # The final run only reads the weights; they already have a safe place.
+                heavy = not self.final
+                if warning := copy_job(self.root, self.keep, job["model"], job["name"], heavy):
                     self.say(warning)
                 self.unsaved.pop(0)
             for name in ("LOCKED_RUN.json", "progress.log"):
@@ -505,9 +508,10 @@ def main() -> int:
     )
     runner.alone, runner.keep = args.alone, args.keep
     if args.keep:  # finished here, but the copy failed last time
-        for done in (root / "runs").glob("*/*/result.json"):
+        file = "final.json" if runner.final else "result.json"
+        for done in (root / "runs").glob(f"*/*/{file}"):
             model, name = done.parts[-3:-1]
-            if not (args.keep / "results" / model / name / "result.json").exists():
+            if not (args.keep / "results" / model / name / file).exists():
                 runner.unsaved.append({"model": model, "name": name})
         runner.save()
     if runner.final:

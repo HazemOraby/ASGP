@@ -159,6 +159,16 @@ def test_the_final_run_needs_everything_finished_and_cannot_change_its_list(tmp_
         v5_run.lock_final(tmp_path, INDEX, {"horizon-labs-small-fine-tuned"})
 
 
+def test_the_final_run_does_not_start_while_a_model_still_has_trials_to_do(tmp_path) -> None:
+    finish_all(tmp_path)
+    for seed in (1, 2):
+        finish(tmp_path, "deberta-v3-small", f"v4data-{seed}", "v4data", 0.5)
+    for name in ("tune-1e-05", "seed-1", "seed-2"):  # as if its training had not begun
+        (tmp_path / "runs" / "ettin-encoder-68m" / name / "result.json").unlink()
+    with pytest.raises(SystemExit, match="ettin-encoder-68m/tune-1e-05 is not finished"):
+        v5_run.final_jobs(tmp_path, INDEX, {"deberta-v3-small", "ettin-encoder-68m"})
+
+
 def test_a_machine_runs_only_the_models_it_has(tmp_path) -> None:
     index = {"models": {"a": {"folder": "org--a"}, "b": {"folder": "org--b"}}}
     (tmp_path / "org--a").mkdir()
@@ -492,12 +502,57 @@ def test_every_starting_weight_is_pinned_and_checked() -> None:
     assert len({f for f, *_ in found}) == 8 and not any("Prompt-Guard" in f for f, *_ in found)
     assert all(len(digest) == 64 and "/resolve/main/" not in url for *_, url, digest in found)
     assert not any(name.endswith(".py") for _, name, *_ in found)
+    ready_made = v5_colab.needed_weights(index, pinned, v5_colab.READY_MADE)
+    folders = {index["models"][n]["folder"] for n in v5_colab.READY_MADE}
+    assert {f for f, name, *_ in ready_made if name == "model.safetensors"} == folders
 
 
-def test_the_notebook_is_valid_python() -> None:
+def test_the_final_run_waits_for_whole_weights_and_leaves_them_where_they_are(tmp_path) -> None:
+    import v5_colab
+
+    root, drive, shared = tmp_path / "root", tmp_path / "drive", tmp_path / "shared"
+    models = {"ettin-encoder-68m", "horizon-labs-small-fine-tuned"}
+    finish_all(root)
+    for seed in (1, 2):
+        finish(root, "ettin-encoder-68m", f"v4data-{seed}", "v4data", 0.5)
+    header = json.dumps({"w": {"dtype": "F16", "shape": [2], "data_offsets": [0, 4]}}).encode()
+    good = len(header).to_bytes(8, "little") + header + b"1234"
+    trained = [f"{m}/seed-{s}" for m in sorted(models) for s in (1, 2)]
+    trained += ["ettin-encoder-68m/v4data-1", "ettin-encoder-68m/v4data-2"]
+    for number, name in enumerate(trained):  # half of them in another account's folder
+        folder = (shared if number % 2 else drive) / name
+        folder.mkdir(parents=True)
+        (folder / "model.safetensors").write_bytes(good if number else good[:-1])
+        (folder / "config.json").write_text("{}")
+        (folder / "complete").write_text("")
+    assert v5_colab.collect_weights(root, [drive, shared]) == 5  # the first is still arriving
+    assert trained[0] in v5_colab.still_missing(root, INDEX, models)
+    (drive / trained[0] / "model.safetensors").write_bytes(good)
+    assert v5_colab.collect_weights(root, [drive, shared]) == 6
+    assert v5_colab.still_missing(root, INDEX, models) is None
+    assert v5_run.copy_job(root, tmp_path / "keep", *trained[0].split("/"), heavy=False) is None
+    assert not (tmp_path / "keep" / "weights").exists()
+
+
+def test_the_final_archive_holds_the_locked_tests_of_the_models_that_run_there() -> None:
+    import v5_colab
+
+    models = v5_prepare.neural(load_config("models_v5.yaml"))
+    index = {"models": {n: m | {"family": n} for n, m in models.items()}, "files": {}}
+    for family in (*models, "rows"):
+        index["files"] |= {f"{family}/train.npz": "", f"{family}/locked_x.npz": ""}
+    chosen = v5_colab.final_models(index)
+    assert len(chosen) == 11 and not {"asgp-v4", "llama-prompt-guard-2-86m"} & set(chosen)
+    assert sorted(v5_colab.final_files(index)) == sorted(
+        f"{family}/locked_x.npz" for family in (*chosen, "rows")
+    )
+
+
+@pytest.mark.parametrize("name", ["train_v5_colab.ipynb", "final_v5_colab.ipynb"])
+def test_the_notebook_is_valid_python(name) -> None:
     import ast
 
-    path = v5_prepare.AI / "notebooks" / "train_v5_colab.ipynb"
+    path = v5_prepare.AI / "notebooks" / name
     for cell in json.loads(path.read_text(encoding="utf-8"))["cells"]:
         assert not cell.get("outputs")
         if cell["cell_type"] == "code":
