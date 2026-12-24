@@ -34,6 +34,8 @@ demo/lab_data/output/
 /ai/data/labeling/
 /ai/data/splits/*
 !/ai/data/splits/LOCKED.json
+/ai/data/v5/*
+!/ai/data/v5/LOCKED.json
 /ai/models/
 # ASGP-7: per-call judge answers restate dataset intents; only summary.json is committed
 /ai/results/judge/*.jsonl

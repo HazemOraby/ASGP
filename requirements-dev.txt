@@ -14,3 +14,4 @@ packaging>=26.4
 build>=1.6.1,<2
 twine>=7.0.0,<8
 locust>=2.48,<3  # load test (python -m demo.load_test); brings psutil
+pyyaml>=6.0.2,<7  # demo/report_pdf.py reads ai/config

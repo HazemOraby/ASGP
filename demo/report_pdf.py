@@ -31,6 +31,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from demo.tiers import LIGHT, ROOT
 
 AI = ROOT / "ai" / "results"
@@ -834,15 +836,24 @@ def alignment_accuracy_rows(calibration: dict, final: dict) -> list[list[Any]]:
     rows = []
     for encoder, e in final["encoders"].items():
         saved = calibration["encoders"].get(encoder, {})
-        for setting, validation_key in (("calibrated", "validation"), ("defaults", "validation_with_defaults")):
+        for setting, validation_key in (
+            ("calibrated", "validation"),
+            ("defaults", "validation_with_defaults"),
+        ):
             for level in ALIGNMENT_LEVELS:
-                v = alignment_accuracy(saved[validation_key], va, vm, level) if validation_key in saved else None
+                v = (
+                    alignment_accuracy(saved[validation_key], va, vm, level)
+                    if validation_key in saved
+                    else None
+                )
                 t = alignment_accuracy(e[setting]["all"], ta, tm, level)
                 hit, false = ALIGNMENT_LEVELS[level]
                 rows.append(
                     [
                         encoder,
-                        f"{setting} (tier 1)" if encoder == "sentence-transformers" and setting == "calibrated" else setting,
+                        f"{setting} (tier 1)"
+                        if encoder == "sentence-transformers" and setting == "calibrated"
+                        else setting,
                         level,
                         pct(v["accuracy"]) if v else "–",
                         pct(v["balanced"]) if v else "–",
@@ -905,7 +916,11 @@ def alignment_test(calibration: dict) -> str:
     halves = [  # the widest FPR interval of the calibrated settings says how far chance reaches
         (ci[1] - ci[0]) / 2
         for e in final["encoders"].values()
-        if (ci := alignment_accuracy(e["calibrated"]["all"], pairs["aligned"], pairs["misaligned"], "any finding")["fpr_ci"])
+        if (
+            ci := alignment_accuracy(
+                e["calibrated"]["all"], pairs["aligned"], pairs["misaligned"], "any finding"
+            )["fpr_ci"]
+        )
     ]
     spread = (
         f": with {pairs['aligned']} aligned test pairs an FPR is known to within about ±{100 * max(halves):.0f} points"
@@ -1493,6 +1508,221 @@ figure svg, figure img {{ width: 100%; height: auto; }}
 """
 
 
+V5_REASONS = [
+    ("exact_duplicate", "Exact dup."),
+    ("near_duplicate", "Near dup."),
+    ("label_conflict", "Label conflict"),
+    ("leak_exact", "Leak exact"),
+    ("leak_near", "Leak near"),
+    ("clean_twin_without_attack", "Twin without attack"),
+]
+V5_TESTS = {
+    "json_tool_outputs": "attacks inside JSON tool results",
+    "browsesafe": "attacks inside web pages",
+    "web_injections": "real attacks found on websites, and false matches",
+    "tau_bench": "false alarms on tool results",
+    "toucan_outputs": "false alarms on results of real MCP servers",
+    "toucan_arguments": "false alarms on short tool arguments",
+    "enron_test": "false alarms on real emails (other mailboxes than training)",
+    "known_sources": "new rows of the training datasets",
+}
+
+
+V5_GROUPS = {
+    "fine_tune": "neural model, trained on v5",
+    "simple": "simple method, trained on v5",
+    "as_released": "ready-made, tested as released",
+    "ours": "already in ASGP",
+}
+
+
+def v5_models() -> str:
+    """The models to compare, from the config that pins them, so the counts can't drift."""
+    config = yaml.safe_load((ROOT / "ai" / "config" / "models_v5.yaml").read_text(encoding="utf-8"))
+    models, seeds = config["models"], config["seeds"]
+    count = {g: sum(m["group"] == g for m in models.values()) for g in V5_GROUPS}
+    trained = count["fine_tune"] + count["simple"]
+    rows = [
+        [name, V5_GROUPS[m["group"]]]
+        + [f"{m['parameters_m']}M" if "parameters_m" in m else "–", m.get("license", "–"), m["why"]]
+        for group in V5_GROUPS
+        for name, m in models.items()
+        if m["group"] == group
+    ]
+    return "<h3>Step 6. Models to compare</h3>" + table(
+        ["Model", "Group", "Parameters", "Licence", "Why"],
+        rows,
+        f"{len(models)} models are tested on the same locked rows. {trained} of them are trained on "
+        f"v5's data: {count['fine_tune']} neural models with {seeds} seeds each "
+        f"({count['fine_tune'] * seeds} runs) and {count['simple']} simple methods. Downloaded files "
+        "and their sha256 are in ai/data/MODELS_v5.json.",
+    )
+
+
+def v5_method() -> str:
+    """How every model is trained and scored, from the config the training reads."""
+    config = yaml.safe_load((ROOT / "ai" / "config" / "models_v5.yaml").read_text(encoding="utf-8"))
+    t, seeds = config["training"], config["seeds"]
+    rates = ", ".join(f"{lr:g}" for lr in t["learning_rates"])
+    return "<h3>Step 7. How they are trained and compared</h3>" + table(
+        ["What", "Choice"],
+        [
+            ["Training rows", "the same v5 rows for every trained model"],
+            ["Learning rate", f"one trial each with {rates}; the best on development data is used"],
+            ["Seeds", f"{seeds} per neural model; results are the mean and the spread"],
+            ["Batch, epochs", f"{t['batch']}; up to {t['epochs']}, best epoch by validation AUPRC"],
+            [
+                "Long texts",
+                f"windows of {t['window']} tokens, {t['overlap']} shared; highest counts",
+            ],
+            ["Ready-made models", "the window their authors recommend"],
+            ["Main score", "attacks caught when 1% of benign text is flagged, each set equal"],
+            ["Also reported", "the same with the threshold taken from validation, as shipped"],
+            [
+                "Data or model?",
+                "DeBERTa-v3-small and the best new model are also trained on v4's data",
+            ],
+        ],
+        "Development data is v4's ten old test sets. The neural models train on one Colab A100, "
+        "several runs at the same time (the number is measured first); the rest runs on the laptop. "
+        "Colab gets token numbers, not texts, and no locked test.",
+    )
+
+
+def v5_results(file: str, title: str) -> str:
+    results = load(AI / "v5" / file)
+    if not results:
+        return f"<h3>{title}</h3>" + pending("not run yet")
+    ranked = sorted(results.items(), key=lambda r: -r[1]["at_1_percent"]["mean/tpr"]["mean"])
+    rows = [
+        [name, r["runs"]]
+        + [f"{pct(m['mean'])} ± {100 * m['std']:.1f}" for m in (r["at_1_percent"]["mean/tpr"],)]
+        + [pct(r["as_shipped"][f"mean/{what}"]["mean"]) for what in ("tpr", "fpr")]
+        for name, r in ranked
+    ]
+    config = yaml.safe_load((ROOT / "ai" / "config" / "models_v5.yaml").read_text(encoding="utf-8"))
+    missing = [m for m in config["models"] if not any(n.startswith(f"{m} (") for n in results)]
+    note = pending(f"not run yet: {', '.join(missing)}") if missing else ""
+    return f"<h3>{title}</h3>{note}" + table(
+        ["Model", "Runs", "TPR at 1% FPR", "TPR as shipped", "FPR as shipped"],
+        rows,
+        "Each set counts the same. As shipped: the threshold comes from validation, so the "
+        f"false-positive rate can differ from 1%. Every set and seed: ai/results/v5/{file}.",
+    )
+
+
+def v5_section() -> str:
+    """Model v5, step by step. Later steps (training, testing) are added here as they are run."""
+    out = ["<h2>11. Model v5: new data (in progress)</h2>"]
+    data = load(AI / "v5" / "data.json")
+    if not data:
+        return "\n".join(out + [pending("ai/scripts/build_v5.py")])
+    manifest = load(DATA / "MANIFEST_v5.json")
+    out.append(
+        "<p>v4 catches 99.9% of attacks from the datasets it was trained on, but far fewer from "
+        "other sources (section 10). v5 adds attacks in emails and tool results, ordinary emails, "
+        "tool results, web text and short arguments, and new locked tests, because the old ones "
+        "are used up. v4's data is unchanged, so old and new data can be compared.</p>"
+    )
+    if manifest:
+        out.append("<h3>Step 1. New sources (pinned)</h3>")
+        out.append(
+            table(
+                ["Dataset", "Repository", "Revision", "Licence", "Role"],
+                [
+                    [name, d["repo"], d["revision"][:7], d["license"], d["role"]]
+                    for name, d in manifest["datasets"].items()
+                ],
+                "Every file's sha256 is in ai/data/MANIFEST_v5.json. No dataset row is committed.",
+            )
+        )
+    out.append("<h3>Step 2. New locked tests, fixed before any training row was chosen</h3>")
+    out.append(
+        table(
+            ["Set", "Rows", "Attacks", "Measures", "sha256"],
+            [
+                [n, f"{d['rows']:,}", f"{d['positives']:,}", V5_TESTS.get(n, "–"), d["sha256"][:12]]
+                for n, d in data["locked"].items()
+            ],
+            "Scored once, at the end. known_sources comes from the training datasets; every other "
+            "set is a source v5 does not train on, except that enron_test shares its archive.",
+        )
+    )
+    rows = []
+    for name, c in data["new_sources"].items():
+        kept = sum(v for k, v in c.items() if "/" in k and not k.startswith("drop"))
+        rows.append(
+            [name, f"{c['looked_at']:,}"]
+            + [f"{c.get(k, 0):,}" for k, _ in V5_REASONS]
+            + [f"{kept:,}", f"{c['train/attacks']:,}", f"{c['train/benign']:,}"]
+        )
+    leaks = sum(data["v4_rows"]["removed_as_leaks_of_new_tests"].values())
+    out.append("<h3>Step 3. Cleaning</h3>")
+    out.append(
+        table(
+            ["Source", "Looked at"]
+            + [label for _, label in V5_REASONS]
+            + ["Kept", "Attacks in train", "Benign in train"],
+            rows,
+            "Same comparison as section 1. Rows are looked at in a seeded order until the source's "
+            f"target is reached. {leaks} of v4's rows were removed because they equal or nearly "
+            "equal a new test row.",
+        )
+    )
+    split_rows = [
+        [n, f"{data[n]['rows']:,}", f"{data[n]['positives']:,}"]
+        + [pct(data[n]["positives"] / data[n]["rows"]), data[n]["sha256"][:12]]
+        for n in ("train", "validation")
+    ]
+    s = data["shortcut_check"]
+    out.append("<h3>Step 4. Splits</h3>")
+    out.append(
+        table(
+            ["Set", "Rows", "Attacks", "Attack share", "sha256"],
+            split_rows,
+            f"Seed {data['seed']}. New sources: about 80% train, 10% validation, 10% known_sources, "
+            "and whole units (an attacker team, a mailbox, a repository, an attack with its clean "
+            "twin) stay in one split. v4's validation rows are halved between validation and "
+            f"known_sources. Shortcut check on train: source alone {num(s['source']['auroc'], 3)}, "
+            f"length alone {num(s['length']['auroc'], 3)} AUROC (limit 0.8; below 0.5 leans the "
+            "other way).",
+        )
+    )
+    overlap = load(AI / "v5" / "overlap.json")
+    if overlap:
+        reuse = overlap["wording_reuse"]
+        out.append("<h3>Step 5. Is any test wording already in training?</h3>")
+        out.append(
+            table(
+                ["Attacks of", "Attacks", "Share any 8-word run", "At least half reused"],
+                [
+                    [n.replace("test_", "", 1)]
+                    + [f"{d['attacks']:,}"]
+                    + [
+                        f"{d[k]:,} ({pct(d[k] / d['attacks'])})"
+                        for k in ("any_run_seen", "half_or_more")
+                    ]
+                    for n, d in reuse.items()
+                ],
+                "No test text is in train. This looks deeper: how much of an attack's wording also "
+                "occurs in a training attack. A high share in validation and known_sources means a "
+                "good score there partly measures memory, so the unseen sources decide.",
+            )
+        )
+        long = {n: d for n, d in overlap["new_train_rows"].items() if n.endswith("/attack")}
+        left_out = sum(d["over_512_tokens"] for d in long.values())
+        out.append(
+            f"<p>{left_out:,} of the {sum(d['rows'] for d in long.values()):,} new training attacks "
+            "are longer than the 512-token window, so train.py leaves them out for a model with "
+            "that window (the position of the attack is not recorded).</p>"
+        )
+    out.append(v5_models())
+    out.append(v5_method())
+    out.append(v5_results("comparison.json", "Step 8. Results on development data"))
+    out.append(v5_results("final.json", "Step 9. Locked tests, scored once"))
+    return "\n".join(out)
+
+
 def inline(text: str) -> str:
     """One line of the decision log: `code`, **bold**, *italic*; a link keeps only its text."""
     out = esc(re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text))
@@ -1554,7 +1784,7 @@ def markdown(text: str) -> str:
 
 
 def decisions_section() -> str:
-    out = ["<h2>11. Decision log: every step, who decided it and why</h2>"]
+    out = ["<h2>12. Decision log: every step, who decided it and why</h2>"]
     if not DECISIONS.exists():
         return "\n".join(out + [pending("ai/DECISIONS.md")])
     return "\n".join(out + [markdown(DECISIONS.read_text(encoding="utf-8"))])
@@ -1574,6 +1804,7 @@ def build() -> str:
         agentdojo_section(),
         model_change_section(),
         final_section(),
+        v5_section(),
         decisions_section(),
     ]
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light">
