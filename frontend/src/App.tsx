@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronRight, Menu, RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { ApiError, api, clearLegacyKeys } from './api'
@@ -289,51 +289,61 @@ function RiskPanel({ sessions }: { sessions: Session[] }) {
 function Info({ label: name, value, mono = false }: { label: string; value: string; mono?: boolean }) { return <div className="info"><small>{name}</small><strong className={mono ? 'mono' : ''}>{value}</strong></div> }
 function Empty({ title, text }: { title: string; text: string }) { return <div className="empty-state"><strong>{title}</strong><p>{text}</p></div> }
 
+type SessionBanner = { kind: 'unreachable' | 'error'; message: string }
+const isUnreachable = (err: unknown): boolean =>
+  !(err instanceof ApiError) || err.status === undefined || err.status >= 500
+
 function SignInGate() {
   const [account, setAccount] = useState<string | null>(null)
   const [checking, setChecking] = useState(true)
+  const [retrying, setRetrying] = useState(false)
   const [error, setError] = useState('')
-  const [apiError, setApiError] = useState('')
+  const [banner, setBanner] = useState<SessionBanner | null>(null)
   const [busy, setBusy] = useState(false)
-  const checkSession = useCallback(async () => {
-    setChecking(true)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+  const checkSession = useCallback(async (initial = false) => {
+    if (!initial) setRetrying(true)
     try {
       const a = await api.account()
-      setAccount(a.name)
-      setApiError('')
+      if (mountedRef.current) { setAccount(a.name); setBanner(null) }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) setApiError('')
-      else setApiError(err instanceof Error ? err.message : 'The dashboard could not reach the ASGP API')
+      if (!mountedRef.current) return
+      if (err instanceof ApiError && err.status === 401) setBanner(null)
+      else if (isUnreachable(err)) setBanner({ kind: 'unreachable', message: err instanceof Error ? err.message : 'The dashboard could not reach the ASGP API' })
+      else setBanner({ kind: 'error', message: err instanceof Error ? err.message : 'Could not verify sign-in' })
     } finally {
-      setChecking(false)
+      if (mountedRef.current) {
+        if (initial) setChecking(false)
+        else setRetrying(false)
+      }
     }
   }, [])
   useEffect(() => {
     clearLegacyKeys()
-    let active = true
     const expired = () => setAccount(null)
     window.addEventListener('asgp-signed-out', expired)
-    void api.account()
-      .then(a => { if (active) { setAccount(a.name); setApiError('') } })
-      .catch(err => {
-        if (!active) return
-        if (err instanceof ApiError && err.status === 401) setApiError('')
-        else setApiError(err instanceof Error ? err.message : 'The dashboard could not reach the ASGP API')
-      })
-      .finally(() => { if (active) setChecking(false) })
-    return () => { active = false; window.removeEventListener('asgp-signed-out', expired) }
-  }, [])
-  const signOut = async () => { try { await api.signOut(); setAccount(null); setError('') } catch { setError('Sign out failed. Try again to end the server session.') } }
+    // oxlint-disable-next-line react/set-state-in-effect -- initial session check synchronizes external API state
+    void checkSession(true)
+    return () => { window.removeEventListener('asgp-signed-out', expired) }
+  }, [checkSession])
+  const signOut = async () => { try { await api.signOut(); setAccount(null); setError(''); setBanner(null) } catch { setError('Sign out failed. Try again to end the server session.') } }
   if (checking) return <main className="signin-page"><p role="status">Checking sign-in…</p></main>
   if (account) return <>{error && <p role="alert" className="error-banner">{error}</p>}<AccountContext.Provider value={{ name: account, signOut }}><App key={account} /></AccountContext.Provider></>
   return <main className="signin-page"><div className="signin-card">
     <div className="brand"><BrandMark /><span><strong>ASGP</strong><small>Agent security governance</small></span></div>
     <h1>Sign in to ASGP</h1><p>Use your own user or administrator key. You will see only your own sessions and approvals.</p>
-    {apiError && <div className="error-banner" role="alert"><TriangleAlert size={18} aria-hidden="true" /><div><strong>The dashboard can't reach the ASGP API.</strong><span>{apiError}. Check that the API is running and try again.</span></div><button type="button" onClick={() => void checkSession()}>Try again</button></div>}
+    {banner && <div className="error-banner" role="alert"><TriangleAlert size={18} aria-hidden="true" /><div>{banner.kind === 'unreachable' ? <><strong>The dashboard can't reach the ASGP API.</strong><span>{banner.message}. Check that the API is running and try again.</span></> : <strong>{banner.message}</strong>}</div><button type="button" disabled={retrying} onClick={() => void checkSession()}>{retrying ? 'Checking…' : 'Try again'}</button></div>}
     <form className="signin-form" onSubmit={async e => {
       e.preventDefault(); const input = e.currentTarget.elements.namedItem('apiKey') as HTMLInputElement
-      const key = input.value; input.value = ''; setBusy(true); setError('')
-      try { const result = await api.signIn(key); setApiError(''); setAccount(result.name) } catch (err) { setError(err instanceof Error ? err.message : 'Sign in failed') } finally { setBusy(false) }
+      const key = input.value; input.value = ''; setBusy(true); setError(''); setBanner(null)
+      try { const result = await api.signIn(key); setBanner(null); setError(''); setAccount(result.name) } catch (err) {
+        if (isUnreachable(err)) setBanner({ kind: 'unreachable', message: err instanceof Error ? err.message : 'The dashboard could not reach the ASGP API' })
+        else setError(err instanceof Error ? err.message : 'Sign in failed')
+      } finally { setBusy(false) }
     }}><label htmlFor="apiKey">API key</label><input id="apiKey" name="apiKey" type="password" autoComplete="off" required disabled={busy} /><button className="primary" disabled={busy}>Sign in</button></form>
     {error && <p role="alert">{error}</p>}
   </div></main>

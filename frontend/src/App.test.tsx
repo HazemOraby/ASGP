@@ -327,11 +327,54 @@ describe('session errors',()=>{
     await userEvent.click(screen.getByRole('button',{name:'Try again'}))
     expect(await screen.findByText('Signed in as')).toBeInTheDocument()
   })
+  it('clears the unreachable banner when submitting a wrong key after the API recovers (ASGP-107)',async()=>{
+    let down=true
+    mockApi(c=>{
+      if(c.path==='/auth/session'&&c.method==='GET'&&down) return {status:502,body:{detail:'Bad gateway'}}
+      if(c.path==='/auth/session'&&c.method==='POST') return {status:401,body:{detail:'Invalid dashboard credentials'}}
+    })
+    render(<App />)
+    expect(await screen.findByRole('alert')).toHaveTextContent("The dashboard can't reach the ASGP API.")
+    down=false
+    await userEvent.type(screen.getByLabelText('API key'),'wrong-key-123456')
+    await userEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    await waitFor(()=>expect(screen.getAllByRole('alert')).toHaveLength(1))
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid dashboard credentials')
+    expect(screen.queryByText("The dashboard can't reach the ASGP API.")).not.toBeInTheDocument()
+  })
+  it('shows a single alert when submitting a key while the API is down (ASGP-107)',async()=>{
+    mockApi(c=>c.path==='/auth/session'?{status:502,body:{detail:'Bad gateway'}}:undefined)
+    render(<App />)
+    expect(await screen.findByRole('alert')).toHaveTextContent("The dashboard can't reach the ASGP API.")
+    await userEvent.type(screen.getByLabelText('API key'),KEY)
+    await userEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    await waitFor(()=>expect(screen.getAllByRole('alert')).toHaveLength(1))
+    expect(screen.getByRole('alert')).toHaveTextContent("The dashboard can't reach the ASGP API.")
+  })
+  it.each([
+    [403,'Forbidden'],
+    [429,'Too many requests'],
+  ])('shows the API message for HTTP %i instead of unreachable (ASGP-107)',async(status,detail)=>{
+    mockApi(c=>c.path==='/auth/session'&&c.method==='GET'?{status,body:{detail}}:undefined)
+    render(<App />)
+    const alert=await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(detail)
+    expect(alert).not.toHaveTextContent("The dashboard can't reach the ASGP API.")
+  })
   it('does not show an API-unreachable alert on normal 401 unauthenticated reload (ASGP-107)',async()=>{
     mockApi()
     openApprovals(null)
     expect(await screen.findByRole('heading',{name:'Sign in to ASGP'})).toBeInTheDocument()
     expect(screen.queryByText("The dashboard can't reach the ASGP API.")).not.toBeInTheDocument()
+  })
+  it('preserves a typed API key when clicking Try again (ASGP-107)',async()=>{
+    mockApi(c=>c.path==='/auth/session'&&c.method==='GET'?{status:502,body:{detail:'Bad gateway'}}:undefined)
+    render(<App />)
+    const input=await screen.findByLabelText('API key')
+    await userEvent.type(input,'typed-before-retry')
+    await userEvent.click(screen.getByRole('button',{name:'Try again'}))
+    await waitFor(()=>expect(screen.getByRole('button',{name:'Try again'})).toBeEnabled())
+    expect(screen.getByLabelText('API key')).toHaveValue('typed-before-retry')
   })
 })
 
