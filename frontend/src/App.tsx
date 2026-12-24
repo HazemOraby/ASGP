@@ -154,7 +154,7 @@ function App() {
           <button className="live-pill" onClick={() => void load()} disabled={loading}><RefreshCw size={14} aria-hidden="true" />{loading ? 'Refreshing…' : 'Refresh'}</button>
         </div>
       </header>
-      {error && <div className="error-banner" role="alert"><TriangleAlert size={18} aria-hidden="true" /><div><strong>The dashboard can't reach the ASGP API.</strong><span>{error}. {updated ? `Showing data from ${updated.toLocaleTimeString()}.` : 'No data has loaded yet.'} Agent calls are still checked by the API itself.</span></div><button onClick={() => void load()}>Try again</button></div>}
+      {error && <div className="error-banner" role="alert"><TriangleAlert size={18} aria-hidden="true" /><div><strong>The dashboard can't reach the ASGP API.</strong><span>{error}. {updated ? `Showing data from ${updated.toLocaleTimeString()}.` : 'No data has loaded yet.'} Protected agents fail closed if the API is unavailable.</span></div><button onClick={() => void load()}>Try again</button></div>}
       {loading && !updated && <p role="status" className="loading">Loading dashboard data…</p>}
       {view === 'overview' && <Overview data={data} pending={pending} loading={loading && !updated} offline={Boolean(error)} onEvent={chooseEvent} onNavigate={nav} />}
       {view === 'sessions' && <Sessions data={data} selected={selectedSession} onSelect={chooseSession} onEvent={chooseEvent} />}
