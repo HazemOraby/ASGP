@@ -28,6 +28,10 @@ On a rented GPU that only we use (Colab, see v5_colab.py) ``--alone`` drops the 
 people and fills the GPU's memory with as many jobs as fit, up to ``--workers``. ``--keep DIR``
 copies every finished job to DIR (Google Drive) and takes finished jobs back from it at the start,
 because Colab can end the session and delete its disk at any time.
+
+``status`` is also the last thing the training notebook runs before it gives the GPU back. If
+``v5_colab.py final-after`` left a command in DIR/after.json, ``status`` runs it once, when no
+runner is working in DIR any more.
 """
 
 import argparse
@@ -465,7 +469,26 @@ def status(root: Path) -> int:
     log = root / "runs" / "progress.log"
     if log.exists():
         print("\n" + "\n".join(log.read_text(encoding="utf-8").splitlines()[-8:]))
+    follow(root)
     return 0
+
+
+def follow(root: Path) -> None:
+    """Run the command left for after the training, once. Its failure is shown, never raised: the
+    notebook still has to save the training's results and free the GPU."""
+    waiting = root / "after.json"
+    if not waiting.exists():
+        return
+    try:
+        lock = only_one_runner(root)
+    except SystemExit:
+        return  # the training is still running, and someone only looks at the status
+    command = json.loads(waiting.read_text(encoding="utf-8"))
+    waiting.unlink()
+    lock.close()
+    print("\nThe training is over. Next: " + " ".join(command), flush=True)
+    code = subprocess.run(command).returncode
+    print(f"That ended with exit code {code}", flush=True)
 
 
 def main() -> int:

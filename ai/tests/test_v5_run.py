@@ -534,6 +534,26 @@ def test_the_final_run_waits_for_whole_weights_and_leaves_them_where_they_are(tm
     assert not (tmp_path / "keep" / "weights").exists()
 
 
+def test_what_follows_the_training_runs_once_and_never_stops_the_notebook(tmp_path) -> None:
+    (tmp_path / "runs").mkdir()
+    note = tmp_path / "ran.txt"
+    code = f"open({str(note)!r}, 'a').write('x'); raise SystemExit(3)"
+    (tmp_path / "after.json").write_text(json.dumps([sys.executable, "-c", code]))
+    v5_run.follow(tmp_path)  # the command fails, and that is only shown
+    v5_run.follow(tmp_path)
+    assert note.read_text() == "x"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the lock exists on Linux only")
+def test_nothing_follows_while_the_training_runs(tmp_path) -> None:
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "after.json").write_text(json.dumps([sys.executable, "-c", ""]))
+    lock = v5_run.only_one_runner(tmp_path)
+    v5_run.follow(tmp_path)
+    assert (tmp_path / "after.json").exists()
+    lock.close()
+
+
 def test_the_final_archive_holds_the_locked_tests_of_the_models_that_run_there() -> None:
     import v5_colab
 

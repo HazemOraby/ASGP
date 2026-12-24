@@ -8,6 +8,7 @@
     python ai/scripts/v5_colab.py pack-final           # laptop: the locked tests, for the final run
     python ai/scripts/v5_colab.py setup-final --root DIR --pack FILE   # Colab
     python ai/scripts/v5_colab.py wait --root DIR --keep DIR --weights DIR DIR     # Colab
+    python ai/scripts/v5_colab.py final-after --root DIR --keep DIR --weights DIR DIR   # Colab
 
 The notebook ``ai/notebooks/train_v5_colab.ipynb`` runs the two Colab steps and then v5_run.py.
 ``ai/notebooks/final_v5_colab.ipynb`` waits for the training and then runs the locked tests once.
@@ -23,6 +24,9 @@ The notebook ``ai/notebooks/train_v5_colab.ipynb`` runs the two Colab steps and 
   models and the ready-made ones pinned in MODELS_v5.json (READY_MADE). v4, ProtectAI v2, Prompt
   Guard 2 (its download needs an account) and the simple models are scored on the laptop.
 - ``wait``: collects the trained weights, and returns only when every training run is finished.
+- ``final-after``: for one GPU session instead of two. Run in the training session's terminal, it
+  prepares the final run next to the training and leaves the command ``final-now`` for the training
+  notebook's last step (see ``status`` in v5_run.py).
 
 The memory of the GPU does not limit how many runs fit side by side, its computing speed does: past
 some number they only slow each other down. That is why the number is measured.
@@ -190,8 +194,6 @@ def download(root: Path, index: dict, models: "tuple[str, ...]" = ()) -> None:
 
 
 def setup_final(root: Path, archive: Path) -> None:
-    import torch
-
     root.mkdir(parents=True, exist_ok=True)
     with tarfile.open(archive) as opened:
         opened.extractall(root, filter="data")
@@ -206,7 +208,7 @@ def setup_final(root: Path, archive: Path) -> None:
     models = final_models(index)
     for name in models:  # a trained model brings its own weights; the runner looks for this folder
         (root / "models" / index["models"][name]["folder"]).mkdir(parents=True, exist_ok=True)
-    memory = torch.cuda.get_device_properties(0).total_memory / 2**30
+    memory = float(v5_run.smi("gpu=memory.total")[0][0]) / 1024
     workers = max(1, min(FINAL_WORKERS, int(memory // 9)))
     plan = {"models": models, "workers": workers, "mps": workers > 1 and start_mps()}
     (root / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
@@ -257,10 +259,42 @@ def still_missing(root: Path, index: dict, models: "set[str]") -> "str | None":
     return f"no weights yet for {len(absent)} runs, for example {absent[0]}" if absent else None
 
 
-def wait(root: Path, keep: Path, places: "list[Path]") -> None:
+def final_after(root: Path, keep: Path, places: "list[Path]") -> None:
+    """Prepare the final run beside a training that is still running in ``root``."""
+    final = root.with_name(f"{root.name}-final")
+    setup_final(final, keep / FINAL_PACK.name)
+    index = json.loads((final / "tokens" / "index.json").read_text(encoding="utf-8"))
+    print("copying the trained models that are ready, a few minutes", flush=True)
+    v5_run.restore(final, keep, weights=False)
+    count = collect_weights(final, places)
+    command = [sys.executable, str(Path(__file__).resolve()), "final-now", "--root", str(final)]
+    command += ["--keep", str(keep), "--weights", *map(str, places)]
+    (root / "after.json").write_text(json.dumps(command), encoding="utf-8")
+    print(f"{count} trained models here. Still to come: "
+          f"{still_missing(final, index, set(final_models(index)))}")  # fmt: skip
+    print("READY: the final test starts by itself when the training ends.", flush=True)
+
+
+def final_now(root: Path, keep: Path, places: "list[Path]") -> None:
+    """The final run and its archive in ``keep``. The training is over, so nothing is waited for
+    except Drive."""
+    wait(root, keep, places, hours=0.2)
+    plan = json.loads((root / "plan.json").read_text(encoding="utf-8"))
+    command = [sys.executable, str(Path(v5_run.__file__).resolve()), "final", "--root", str(root)]
+    command += ["--gpus", "0", "--alone", "--workers", str(plan["workers"])]
+    command += ["--keep", str(keep / "final"), "--only", *plan["models"]]
+    code = subprocess.run(command, env=os.environ | (MPS if plan["mps"] else {})).returncode
+    if (keep / "final" / "results").is_dir():
+        made = shutil.make_archive(str(root / "final_results"), "zip", keep / "final" / "results")
+        shutil.copyfile(made, keep / "final_results.zip")
+        print(f"Saved to {keep / 'final_results.zip'}", flush=True)
+    sys.exit(code)
+
+
+def wait(root: Path, keep: Path, places: "list[Path]", hours: float = WAIT_HOURS) -> None:
     """Return when every training run is finished and its weights are here."""
     index = json.loads((root / "tokens" / "index.json").read_text(encoding="utf-8"))
-    models, said, limit = set(final_models(index)), None, time.time() + WAIT_HOURS * 3600
+    models, said, limit = set(final_models(index)), None, time.time() + hours * 3600
     (root / "runs").mkdir(parents=True, exist_ok=True)
     while True:
         try:
@@ -276,7 +310,7 @@ def wait(root: Path, keep: Path, places: "list[Path]") -> None:
         if reason is None:
             return
         if time.time() > limit:
-            sys.exit(f"The training did not finish within {WAIT_HOURS} hours. Nothing was scored.")
+            sys.exit(f"The training did not finish within {hours} hours. Nothing was scored.")
         time.sleep(WAIT_SECONDS)
 
 
@@ -455,7 +489,8 @@ def speed(root: Path, keep: Path, copies: "list[int]") -> None:
     print(f"chosen: {chosen}, about {record['hours']} hours for all runs")
 
 
-COMMANDS = ("pack", "setup", "speed", "bring", "pack-final", "setup-final", "wait")
+COMMANDS = ("pack", "setup", "speed", "bring")
+COMMANDS += ("pack-final", "setup-final", "wait", "final-after", "final-now")
 
 
 def main() -> int:
@@ -482,8 +517,9 @@ def main() -> int:
         setup(args.root, args.pack or PACK)
     elif args.command == "setup-final":
         setup_final(args.root, args.pack or FINAL_PACK)
-    elif args.command == "wait":
-        wait(args.root, args.keep, args.weights)
+    elif args.command in ("wait", "final-after", "final-now"):
+        run = {"wait": wait, "final-after": final_after, "final-now": final_now}[args.command]
+        run(args.root, args.keep, args.weights)
     else:
         speed(args.root, args.keep or args.root, args.copies)
     return 0
