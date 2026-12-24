@@ -376,6 +376,31 @@ describe('session errors',()=>{
     await waitFor(()=>expect(screen.getByRole('button',{name:'Try again'})).toBeEnabled())
     expect(screen.getByLabelText('API key')).toHaveValue('typed-before-retry')
   })
+  it('disables Sign in while Try again is in flight to avoid a late 401 race (ASGP-107)',async()=>{
+    let releaseRetry: (()=>void)|undefined
+    let attempt=0
+    const fetchMock=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+      const url=String(input)
+      if(!url.startsWith(API)) return new Response('not found',{status:404})
+      if(url.endsWith('/auth/session')&&(init?.method??'GET')==='GET'){
+        attempt+=1
+        if(attempt===2) await new Promise<void>(resolve=>{releaseRetry=resolve})
+        return new Response(JSON.stringify({detail:'Bad gateway'}),{status:502,headers:{'Content-Type':'application/json'}})
+      }
+      return new Response(JSON.stringify({name:'alice'}),{status:200,headers:{'Content-Type':'application/json'}})
+    })
+    vi.stubGlobal('fetch',fetchMock)
+    render(<App />)
+    await screen.findByRole('alert')
+    const user=userEvent.setup()
+    await user.type(screen.getByLabelText('API key'),KEY)
+    await user.click(screen.getByRole('button',{name:'Try again'}))
+    expect(screen.getByRole('button',{name:'Sign in'})).toBeDisabled()
+    expect(screen.getByRole('button',{name:'Checking…'})).toBeDisabled()
+    expect(fetchMock.mock.calls.some(([,init])=>init?.method==='POST')).toBe(false)
+    await act(async()=>{releaseRetry?.()})
+    await waitFor(()=>expect(screen.getByRole('button',{name:'Sign in'})).toBeEnabled())
+  })
 })
 
 describe('Approvals page', () => {

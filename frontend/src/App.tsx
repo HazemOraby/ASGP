@@ -338,13 +338,13 @@ function SignInGate() {
     <h1>Sign in to ASGP</h1><p>Use your own user or administrator key. You will see only your own sessions and approvals.</p>
     {banner && <div className="error-banner" role="alert"><TriangleAlert size={18} aria-hidden="true" /><div>{banner.kind === 'unreachable' ? <><strong>The dashboard can't reach the ASGP API.</strong><span>{banner.message}. Check that the API is running and try again.</span></> : <strong>{banner.message}</strong>}</div><button type="button" disabled={retrying} onClick={() => void checkSession()}>{retrying ? 'Checking…' : 'Try again'}</button></div>}
     <form className="signin-form" onSubmit={async e => {
-      e.preventDefault(); const input = e.currentTarget.elements.namedItem('apiKey') as HTMLInputElement
+      e.preventDefault(); if (busy || retrying) return; const input = e.currentTarget.elements.namedItem('apiKey') as HTMLInputElement
       const key = input.value; input.value = ''; setBusy(true); setError(''); setBanner(null)
       try { const result = await api.signIn(key); setBanner(null); setError(''); setAccount(result.name) } catch (err) {
         if (isUnreachable(err)) setBanner({ kind: 'unreachable', message: err instanceof Error ? err.message : 'The dashboard could not reach the ASGP API' })
         else setError(err instanceof Error ? err.message : 'Sign in failed')
       } finally { setBusy(false) }
-    }}><label htmlFor="apiKey">API key</label><input id="apiKey" name="apiKey" type="password" autoComplete="off" required disabled={busy} /><button className="primary" disabled={busy}>Sign in</button></form>
+    }}><label htmlFor="apiKey">API key</label><input id="apiKey" name="apiKey" type="password" autoComplete="off" required disabled={busy} /><button className="primary" disabled={busy || retrying}>Sign in</button></form>
     {error && <p role="alert">{error}</p>}
   </div></main>
 }
