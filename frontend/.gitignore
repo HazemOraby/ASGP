@@ -26,3 +26,6 @@ dist-ssr
 # Playwright (ASGP-69)
 /e2e-results/
 /playwright-report/
+
+# Use pnpm-lock.yaml as the single frontend lockfile (ASGP-108)
+package-lock.json
