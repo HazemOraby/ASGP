@@ -282,7 +282,11 @@ pre { margin: 0; padding: .8rem .9rem; overflow: auto; border: 1px solid var(--r
   .sessions-layout, .approval-compare, .trace { grid-template-columns: 1fr; }
   .policy-grid { grid-template-columns: 1fr; }
   .detail-head, .approval-top, .waiting-strip { flex-direction: column; align-items: flex-start; }
+  .approval-card, .approval-top > div { min-width: 0; max-width: 100%; }
+  .approval-top h3, .reasons code { overflow-wrap: anywhere; }
   .approval-meta { justify-items: start; }
   .event { grid-template-columns: 5.8rem minmax(0, 1fr); }
   .event-meta { grid-column: 2; flex-wrap: wrap; row-gap: .25rem; column-gap: .75rem; min-width: 0; max-width: 100%; }
+  .event-meta small { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .event-main strong { overflow-wrap: anywhere; }
 }
