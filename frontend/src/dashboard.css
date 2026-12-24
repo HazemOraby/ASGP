@@ -284,5 +284,5 @@ pre { margin: 0; padding: .8rem .9rem; overflow: auto; border: 1px solid var(--r
   .detail-head, .approval-top, .waiting-strip { flex-direction: column; align-items: flex-start; }
   .approval-meta { justify-items: start; }
   .event { grid-template-columns: 5.8rem minmax(0, 1fr); }
-  .event-meta { grid-column: 2; }
+  .event-meta { grid-column: 2; flex-wrap: wrap; row-gap: .25rem; column-gap: .75rem; min-width: 0; max-width: 100%; }
 }
