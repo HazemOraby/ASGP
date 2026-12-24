@@ -115,6 +115,8 @@ describe('dashboard governance pages', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     expect(await screen.findByText('API unreachable')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent("The dashboard can't reach the ASGP API.")
+    expect(screen.getByRole('alert')).toHaveTextContent('Protected agents fail closed if the API is unavailable.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('still checked by the API itself')
     expect(screen.getByText(/^Last data/)).toBeInTheDocument()
   })
   it('persists the selected dashboard theme per browser', async () => {
