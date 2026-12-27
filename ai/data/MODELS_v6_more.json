@@ -1,0 +1,228 @@
+{
+  "bastion-70m": {
+    "files": {
+      "README.md": {
+        "bytes": 10388,
+        "sha256": "539a4f80247563c78753ffaad158c91310a27cb5136bea226263c386d6f3c30c"
+      },
+      "added_tokens.json": {
+        "bytes": 23,
+        "sha256": "dc046d04c9b0ada7ae6f1dc89c465801799acdf0c9a6aab8c15a1b2d5ca4e91f"
+      },
+      "config.json": {
+        "bytes": 951,
+        "sha256": "dd292776127a73248170c943ac4f47847ab3089d117c7395bcc1cac543958528"
+      },
+      "model.safetensors": {
+        "bytes": 283347432,
+        "sha256": "8714f892ff1872ec1cf1ef29d0cc45765058f4f460f7e5ff3d8606d2b0cdc688"
+      },
+      "special_tokens_map.json": {
+        "bytes": 286,
+        "sha256": "9463f61e1b109a8eb4688b829260d7c6b1e6dff04c98ff7269bb89e2b92369b9"
+      },
+      "spm.model": {
+        "bytes": 2464616,
+        "sha256": "c679fbf93643d19aab7ee10c0b99e460bdbc02fedf34b92b05af343b4af586fd"
+      },
+      "tokenizer.json": {
+        "bytes": 8656722,
+        "sha256": "b10b7a38aab2e62572ac50a805095f1fb9d7096d9a9384f5ca2d9b4457c84b33"
+      },
+      "tokenizer_config.json": {
+        "bytes": 1315,
+        "sha256": "e6c4c771911c211618a2d46488dc7e9e499f051773cd4ff4faeca6fe55fdf569"
+      }
+    },
+    "license": "AGPL-3.0 (hard to ship)",
+    "repo": "bastionsoft/binary-bastion-prompt-protection-deberta-v3-xsmall-v1",
+    "revision": "3a5bbe0e8eadf86213378e4806da42a1a3177df8"
+  },
+  "drumshadow-modernbert": {
+    "files": {
+      "README.md": {
+        "bytes": 17839,
+        "sha256": "000e9adeca66d875a67b05c87b4ad5508bd4e07d394d44139dec8577d0c324ea"
+      },
+      "config.json": {
+        "bytes": 2107,
+        "sha256": "8d0ffcef179b030eec43cd803c56763108f2926c446c9d5e802260ee11026fa1"
+      },
+      "model.safetensors": {
+        "bytes": 598439784,
+        "sha256": "6f17839cda10d882ff55530428c4c2c60ec2511bab2f08fbead02cc0bdd8e441"
+      },
+      "tokenizer.json": {
+        "bytes": 3583328,
+        "sha256": "b58f9f4c530a4d12e9cf40fb6b799041e61e7f3870b537f63247349c4c9208d0"
+      },
+      "tokenizer_config.json": {
+        "bytes": 380,
+        "sha256": "fb54f027372062b2ca52282efb04d178a8b57167a00cd8f4e816515823a2c016"
+      }
+    },
+    "license": "Apache-2.0",
+    "repo": "drumshadow/modernbert-indirect-injection-detector",
+    "revision": "3cf03cda83a55dceb1abb8a2c2f15591c54b51dc"
+  },
+  "horizon-labs-base": {
+    "files": {
+      "LICENSE": {
+        "bytes": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+        "bytes": 1562,
+        "sha256": "40d6319291557f6ad5ddce4dc598d0fd21761c509461757c28962520ee5e3502"
+      },
+      "README.md": {
+        "bytes": 40820,
+        "sha256": "6f7a8549d5dd399d26efd19879a1f34ed14c2dd36286f94cdb7556fc8f04d3a4"
+      },
+      "config.json": {
+        "bytes": 2032,
+        "sha256": "34fbf08b5c26d800bb55d6f1de0d3a39c35eb8b5d4208c681361a20f93923f54"
+      },
+      "model.safetensors": {
+        "bytes": 1230141424,
+        "sha256": "b791d59374579eae3072190824cab1b2cf0d834d1c0ccbe1bbc335ee418b6f39"
+      },
+      "special_tokens_map.json": {
+        "bytes": 636,
+        "sha256": "baec30ea10906f16adb8c18af7a34023002c1746542612b8b41c9f09e1351351"
+      },
+      "tokenizer.json": {
+        "bytes": 34388095,
+        "sha256": "d7b0f29200689f4cfd05500ca27aefde6b640efed487b8d9f8f7005beeac61b1"
+      },
+      "tokenizer_config.json": {
+        "bytes": 46440,
+        "sha256": "1d2f82c1341a79748e00efe82e67690f99d00b3c2a894f2b23128fd9d3519da3"
+      }
+    },
+    "license": "Apache-2.0",
+    "repo": "Horizon-Labs/prompt-injection-guard-base",
+    "revision": "ada120c45cc8b32ef3e692b84f9cb3810bb3ed89"
+  },
+  "proventra": {
+    "files": {
+      "README.md": {
+        "bytes": 1170,
+        "sha256": "2c2f691d32b9686b1591a635182bc2a334e397c6a9efb34dc183f26f1352f844"
+      },
+      "added_tokens.json": {
+        "bytes": 23,
+        "sha256": "fb697283833d25e2c711f1bc37730ecd8b20f4bd5f015db1d84aefe0adc9155a"
+      },
+      "config.json": {
+        "bytes": 1056,
+        "sha256": "7ff4ba0217437b9153030306aa5d51329edcb586280b40b523b3a2f4c5e82c28"
+      },
+      "model.safetensors": {
+        "bytes": 1115268200,
+        "sha256": "a7af106f9cf758f8d1421862143439e2b8f7b28fc88209a831cd65fe01a8753d"
+      },
+      "special_tokens_map.json": {
+        "bytes": 286,
+        "sha256": "9463f61e1b109a8eb4688b829260d7c6b1e6dff04c98ff7269bb89e2b92369b9"
+      },
+      "spm.model": {
+        "bytes": 4305025,
+        "sha256": "13c8d666d62a7bc4ac8f040aab68e942c861f93303156cc28f5c7e885d86d6e3"
+      },
+      "tokenizer.json": {
+        "bytes": 16351029,
+        "sha256": "2e12ea7ef3c1bfd4b1fb977636226680b9fcf10ede02f869dec0a324a5b86dfb"
+      },
+      "tokenizer_config.json": {
+        "bytes": 19705,
+        "sha256": "55fbc7b86c6bf6c9c4cd96b77845bf19e5d2370c652744bd9e5e087738c9a76b"
+      }
+    },
+    "license": "MIT",
+    "repo": "proventra/mdeberta-v3-base-prompt-injection",
+    "revision": "b8a89d3096cf11a71d57b283c854f5ae2ed3df83"
+  },
+  "wolf-defender-base": {
+    "files": {
+      "LICENSE": {
+        "bytes": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "POOLING.json": {
+        "bytes": 183,
+        "sha256": "75da30216a0911d06b2270306cbbeb71ae6bf85f7a531c3fbaec95095e85d043"
+      },
+      "README.md": {
+        "bytes": 43093,
+        "sha256": "e024f819e353b5a53454c512fbeefb86cc827f9a3fb47a06698bef52857b6a79"
+      },
+      "config.json": {
+        "bytes": 2085,
+        "sha256": "68dc71fe2d289cd9246cc05b0185129f93ab8b5c20a6d16e7c1c9de5d6d704f3"
+      },
+      "inference.py": {
+        "bytes": 2711,
+        "sha256": "babe6cfb71789c99e166e20d1923330d33ea791e26906b1874e9e5213fac8cff"
+      },
+      "model.safetensors": {
+        "bytes": 1230141424,
+        "sha256": "eddf329923a902a80d4778446f300c8a59842c35c42392dd91b778b033c50f8e"
+      },
+      "special_tokens_map.json": {
+        "bytes": 173,
+        "sha256": "7cf83385f6801f5a3af8cd6361a898b3d91975d12b5fd1a5230b0d39eeb42589"
+      },
+      "tokenizer.json": {
+        "bytes": 34363188,
+        "sha256": "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f"
+      },
+      "tokenizer_config.json": {
+        "bytes": 573,
+        "sha256": "8543003966f82acd7df22e0c90739b2fe399c7c87931b008a99c920419697588"
+      }
+    },
+    "license": "Apache-2.0",
+    "repo": "patronus-studio/wolf-defender-prompt-injection",
+    "revision": "5b63e45c79e11f54abb9bb2bcff1b0e2b45338f6"
+  },
+  "wolf-defender-edge": {
+    "files": {
+      "LICENSE": {
+        "bytes": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "POOLING.json": {
+        "bytes": 182,
+        "sha256": "a762066cb20722974dd5b28efa9a77b9466fd39647a57ed302e494881bfba2a2"
+      },
+      "README.md": {
+        "bytes": 41867,
+        "sha256": "8f54b484301537c271e5353d1d599a413b855c4dddd82c2e30fcf2b274034318"
+      },
+      "config.json": {
+        "bytes": 2039,
+        "sha256": "b54f62c233e0215343ad67e8b676e65bc3c5ec4ec603b094555ee532a5792fc7"
+      },
+      "inference.py": {
+        "bytes": 2711,
+        "sha256": "babe6cfb71789c99e166e20d1923330d33ea791e26906b1874e9e5213fac8cff"
+      },
+      "model.safetensors": {
+        "bytes": 319946960,
+        "sha256": "6d0370a07621c48fd775e95ca3a5e727b533714b81f8f937a2b060a683b257ac"
+      },
+      "tokenizer.json": {
+        "bytes": 15265650,
+        "sha256": "b3f42c219f2199c2c79649d4a8dee96a1868db65f15ab83fc47978a485e1ade3"
+      },
+      "tokenizer_config.json": {
+        "bytes": 572,
+        "sha256": "a610934a0c3e4f0287078cfaf77b6931fd13598445d27f860cc436b8bf2c4454"
+      }
+    },
+    "license": "Apache-2.0",
+    "repo": "patronus-studio/wolf-defender-prompt-injection-edge",
+    "revision": "5ad6f87229f61dc293d0c7dee2e8ce09396adf81"
+  }
+}

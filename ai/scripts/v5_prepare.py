@@ -1,21 +1,25 @@
-"""Turn the v5 splits into token files, so the training server needs no text (ASGP-6).
+"""Turn the v5 or v6 splits into token files, so the training server needs no text (ASGP-6).
 
-    python ai/scripts/v5_prepare.py [--limit N --out DIR]
+    python ai/scripts/v5_prepare.py [--data v6] [--more] [--only NAME ...]
+    python ai/scripts/v5_prepare.py --limit N --out DIR      # a smoke test
 
 Every text goes through the backend's ``normalize()`` and each model's own tokenizer, cut into
 windows, here on the laptop. The server gets numbers only: it needs no tokenizer, spends no CPU on
 text, and no raw email is copied to a shared machine. (Token ids can be turned back into text by
 someone who has the tokenizer, so the files are still private and git-ignored.)
 
-Writes ai/data/v5/tokens/:
+Writes ai/data/<v5 or v6>/tokens/:
 
 - ``rows/<split>.npz``: label, source and whether the row comes from v4, in file order.
 - ``<family>/<split>.{ids,offsets,owner}.npy``: all windows of all rows, flat. A family is one
   tokenizer with one window size; models that share both share the files.
 - ``index.json``: each model's family and pad id, the split groups, and every file's sha256.
 
-Splits: ``train``, ``validation``, ``dev_*`` (v4's ten spent test sets: development data only) and
-``locked_*`` (the new tests, read only by the final run).
+Splits: ``train``, ``validation``, ``dev_*`` (v4's ten spent test sets, and for v6 also v5's:
+development data only) and ``locked_*`` (the new tests, read only by the final run).
+
+``--more`` writes to ai/data/<v5 or v6>/more/tokens/ and, for v6, takes the models of
+models_v6_more.yaml, on the same texts. ``--only`` adds these models to the files already there.
 """
 
 import argparse
@@ -26,24 +30,26 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.services.normalization import normalize  # noqa: E402
-from build_v5 import OUT  # noqa: E402
-from common import AI, SPLITS, load_config, read_jsonl  # noqa: E402
+from common import AI, SPLITS, data_folder, load_models, load_tokenizer, read_jsonl  # noqa: E402
 from split import file_sha256  # noqa: E402
 
-TOKENS = OUT / "tokens"
 CHUNK = 256
 
 
-def split_files() -> dict[str, Path]:
-    files = {"train": OUT / "train.jsonl", "validation": OUT / "validation.jsonl"}
+def split_files(version: str) -> dict[str, Path]:
+    data = data_folder(version)
+    files = {"train": data / "train.jsonl", "validation": data / "validation.jsonl"}
     files |= {f"dev_{p.stem[5:]}": p for p in sorted(SPLITS.glob("test_*.jsonl"))}
-    return files | {f"locked_{p.stem[5:]}": p for p in sorted(OUT.glob("test_*.jsonl"))}
+    for older, names in load_models(version).get("development", {}).items():
+        files |= {f"dev_{older}_{n}": data_folder(older) / f"test_{n}.jsonl" for n in names}
+    return files | {f"locked_{p.stem[5:]}": p for p in sorted(data.glob("test_*.jsonl"))}
 
 
-def check_locked() -> None:
-    locked = json.loads((OUT / "LOCKED.json").read_text(encoding="utf-8"))["locked"]
+def check_locked(version: str) -> None:
+    data = data_folder(version)
+    locked = json.loads((data / "LOCKED.json").read_text(encoding="utf-8"))["locked"]
     for name, entry in locked.items():
-        if file_sha256(OUT / f"test_{name}.jsonl") != entry["sha256"]:
+        if file_sha256(data / f"test_{name}.jsonl") != entry["sha256"]:
             sys.exit(f"test_{name}.jsonl is not the locked file")
 
 
@@ -94,32 +100,43 @@ def tokenize(tokenizer, texts: list[str], window: int, overlap: int):
 
 def main() -> int:
     import numpy as np
-    from transformers import AutoTokenizer
     from transformers.utils import logging
 
     logging.set_verbosity_error()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--limit", type=int, help="smoke test: about N rows of each split")
     parser.add_argument("--splits", nargs="*", help="smoke test: only these splits")
-    parser.add_argument("--out", type=Path, default=TOKENS)
+    parser.add_argument("--data", choices=("v5", "v6"), default="v5")
+    parser.add_argument("--more", action="store_true", help="later or repeated models")
+    parser.add_argument("--only", nargs="+", metavar="NAME", help="add only these models")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    if (args.limit or args.splits) and args.out == TOKENS:
+    if (args.limit or args.splits) and not args.out:
         parser.error("a smoke test needs its own --out")
-    check_locked()
-    config = load_config("models_v5.yaml")
+    if args.more and args.data != "v6" and not args.only:
+        parser.error("--more needs --data v6 or --only")
+    args.out = args.out or data_folder(args.data) / ("more/tokens" if args.more else "tokens")
+    check_locked(args.data)
+    config = load_models("v6_more" if args.more and args.data == "v6" else args.data)
     models = neural(config)
+    if unknown := set(args.only or ()) - set(models):
+        parser.error(f"unknown: {sorted(unknown)}")
     families: dict[str, tuple] = {}
     index: dict = {"training": config["training"], "seeds": config["seeds"], "models": {}}
+    index |= {"data": args.data, "old_data_runs": config.get("old_data_runs", True), "splits": {}}
+    if args.only and (args.out / "index.json").exists():
+        index = json.loads((args.out / "index.json").read_text(encoding="utf-8"))
     for name, spec in models.items():
-        tokenizer = AutoTokenizer.from_pretrained(AI / "models" / spec["folder"])
+        if args.only and name not in args.only:
+            continue
+        tokenizer = load_tokenizer(AI / "models" / spec["folder"])
         tokenizer.backend_tokenizer.no_truncation()
         tokenizer.backend_tokenizer.no_padding()
         described = tokenizer.backend_tokenizer.to_str() + f"{spec['window']}/{spec['overlap']}"
         family = hashlib.sha256(described.encode()).hexdigest()[:12]
         families.setdefault(family, (tokenizer, spec["window"], spec["overlap"]))
         index["models"][name] = spec | {"family": family, "pad": tokenizer.pad_token_id}
-    index["splits"] = {}
-    for split, path in split_files().items():
+    for split, path in split_files(args.data).items():
         if args.splits and split not in args.splits:
             continue
         rows = read_jsonl(path)
@@ -133,7 +150,7 @@ def main() -> int:
             source=np.asarray([r["source"] for r in rows]),
             v4=np.asarray([r.get("unit", "").startswith("v4:") for r in rows]),
         )
-        index["splits"][split] = {"rows": len(rows), "windows": {}}
+        index["splits"].setdefault(split, {"rows": len(rows), "windows": {}})
         for family, (tokenizer, window, overlap) in families.items():
             ids, offsets, owner = tokenize(tokenizer, texts, window, overlap)
             folder = args.out / family

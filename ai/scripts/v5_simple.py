@@ -1,14 +1,15 @@
-"""The simple models of the v5 comparison, and the regex, on the laptop's CPU (ASGP-6).
+"""The simple models of the v5 and v6 comparison, and the regex, on the laptop's CPU (ASGP-6).
 
-    python ai/scripts/v5_simple.py [--final]
+    python ai/scripts/v5_simple.py [--data v6] [--final]
 
 - ``tfidf-logistic-regression``: word (1-2) and character (3-5) TF-IDF, then logistic regression.
 - ``xgboost``: gradient-boosted trees on the 20,000 most useful of the same features, five seeds.
 - ``regex``: the rules ASGP had before the classifier, on the raw text.
 
-Trained on v5's training rows with the same class weights as the neural models. Settings are picked
-like their learning rate: the best ``mean_tpr`` on development data. Whole texts are read, so long
-attacks are not left out here. Results have the format of v5_worker.py, in ai/data/v5/runs/.
+Trained on that version's training rows with the same class weights as the neural models. Settings
+are picked like their learning rate: the best ``mean_tpr`` on development data. Whole texts are
+read, so long attacks are not left out here. Results have the format of v5_worker.py, in
+ai/data/<v5 or v6>/runs/.
 ``--final`` scores the locked tests with the kept models, once.
 """
 
@@ -22,12 +23,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.services.injection import InjectionDetector  # noqa: E402
 from app.services.normalization import normalize  # noqa: E402
-from build_v5 import OUT  # noqa: E402
-from common import load_config, read_jsonl  # noqa: E402
+from common import data_folder, load_models, read_jsonl  # noqa: E402
 from v5_prepare import check_locked, split_files  # noqa: E402
 from v5_worker import average_precision, development  # noqa: E402
 
-RUNS = OUT / "runs"
 THREADS = max(1, (os.cpu_count() or 2) - 2)  # leaves the laptop usable
 REGULARIZATION = (0.3, 1.0, 3.0, 10.0)
 TREES = ({"max_depth": 6, "learning_rate": 0.3}, {"max_depth": 8, "learning_rate": 0.1})
@@ -37,11 +36,11 @@ TREE_FEATURES = 20_000
 FEATURES = 100_000
 
 
-def load(prefixes: tuple[str, ...]):
+def load(version: str, prefixes: tuple[str, ...]):
     import numpy as np
 
     texts, rows = {}, {}
-    for split, path in split_files().items():
+    for split, path in split_files(version).items():
         if split.startswith(prefixes):
             found = read_jsonl(path)
             texts[split] = [r["text"] for r in found]
@@ -60,10 +59,12 @@ def vectorizer():
     )
 
 
-def save(model: str, name: str, scores: dict, rows: dict, started: float, **extra) -> dict:
+def save(
+    runs: Path, model: str, name: str, scores: dict, rows: dict, started: float, **extra
+) -> dict:
     import numpy as np
 
-    folder = RUNS / model / name
+    folder = runs / model / name
     folder.mkdir(parents=True, exist_ok=True)
     np.savez(folder / "scores.npz", **scores)
     record = {
@@ -96,22 +97,22 @@ def margins(model, features: dict) -> dict:
     return {s: model.predict(x, output_margin=True).astype(float) for s, x in features.items()}
 
 
-def train(seeds: int) -> None:
+def train(version: str, runs: Path, seeds: int) -> None:
     import joblib
     from sklearn.feature_selection import SelectKBest, chi2
     from sklearn.linear_model import LogisticRegression
     from xgboost import XGBClassifier
 
-    texts, rows = load(("train", "validation", "dev_"))
+    texts, rows = load(version, ("train", "validation", "dev_"))
     started = time.perf_counter()
     raw = {s: t for s, t in texts.items() if s != "train"}
-    save("regex", "as-is", regex_scores(raw), rows, started, kind="score")
+    save(runs, "regex", "as-is", regex_scores(raw), rows, started, kind="score")
     encoder = vectorizer()
     train_x = encoder.fit_transform([normalize(t) for t in texts["train"]]).tocsr()
     features = {
         s: encoder.transform([normalize(t) for t in part]).tocsr() for s, part in raw.items()
     }
-    joblib.dump(encoder, RUNS / "tfidf.joblib")
+    joblib.dump(encoder, runs / "tfidf.joblib")
     y = rows["train"]["label"]
     chosen = SelectKBest(chi2, k=min(TREE_FEATURES, train_x.shape[1])).fit(train_x, y)
     columns = chosen.get_support(indices=True)
@@ -122,10 +123,10 @@ def train(seeds: int) -> None:
     def linear(c: float, name: str, kind: str) -> dict:
         begun = time.perf_counter()
         model = LogisticRegression(C=c, class_weight="balanced", max_iter=2000).fit(train_x, y)
-        kept = save("tfidf-logistic-regression", name, margins(model, features), rows, begun,
-                    kind=kind, C=c)  # fmt: skip
+        kept = save(runs, "tfidf-logistic-regression", name, margins(model, features), rows,
+                    begun, kind=kind, C=c)  # fmt: skip
         if kind == "seed":
-            joblib.dump((model, None), RUNS / "tfidf-logistic-regression" / name / "model.joblib")
+            joblib.dump((model, None), runs / "tfidf-logistic-regression" / name / "model.joblib")
         return kept
 
     def trees(setting: dict, seed: int, name: str, kind: str) -> dict:
@@ -141,10 +142,10 @@ def train(seeds: int) -> None:
             random_state=seed,
             **setting,
         ).fit(tree_x, y)
-        kept = save("xgboost", name, margins(model, tree_features), rows, begun,
+        kept = save(runs, "xgboost", name, margins(model, tree_features), rows, begun,
                     kind=kind, seed=seed, **setting)  # fmt: skip
         if kind == "seed":
-            joblib.dump((model, columns), RUNS / "xgboost" / name / "model.joblib")
+            joblib.dump((model, columns), runs / "xgboost" / name / "model.joblib")
         return kept
 
     def dev(record: dict) -> float:
@@ -159,32 +160,45 @@ def train(seeds: int) -> None:
         trees(best, seed, f"seed-{seed}", "seed")
 
 
-def final() -> None:
+def final(version: str, runs: Path, trained: str) -> None:
+    """The locked tests of ``version``. Models trained on an older version get their own folder."""
     import joblib
     import numpy as np
 
-    check_locked()
-    done = [p for p in RUNS.glob("*/*/final.npz") if p.parts[-3] in ("regex", "xgboost")]
+    check_locked(version)
+    own = trained == version
+    target = runs if own else data_folder(version) / f"{trained}_runs"
+    runs = data_folder(trained) / "runs"
+    done = [p for p in target.glob("*/*/final.npz") if p.parts[-3] in ("regex", "xgboost")]
     if done:
         sys.exit("The simple models were already scored on the locked tests.")
-    texts, _ = load(("locked_",))
-    np.savez(RUNS / "regex" / "as-is" / "final.npz", **regex_scores(texts))
-    encoder = joblib.load(RUNS / "tfidf.joblib")
+    texts, _ = load(version, ("locked_",))
+    if own:
+        np.savez(target / "regex" / "as-is" / "final.npz", **regex_scores(texts))
+    encoder = joblib.load(runs / "tfidf.joblib")
     features = {
         s: encoder.transform([normalize(t) for t in part]).tocsr() for s, part in texts.items()
     }
-    for path in sorted(RUNS.glob("*/seed-*/model.joblib")):
+    for path in sorted(runs.glob("*/seed-*/model.joblib")):
         model, columns = joblib.load(path)
         used = features if columns is None else {s: x[:, columns] for s, x in features.items()}
-        np.savez(path.parent / "final.npz", **margins(model, used))
+        folder = target / path.parent.relative_to(runs)
+        folder.mkdir(parents=True, exist_ok=True)
+        np.savez(folder / "final.npz", **margins(model, used))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--final", action="store_true", help="score the locked tests, once")
+    parser.add_argument("--data", choices=("v5", "v6"), default="v5")
+    parser.add_argument("--trained", choices=("v5", "v6"), help="for --final: other models")
     args = parser.parse_args()
-    RUNS.mkdir(parents=True, exist_ok=True)
-    final() if args.final else train(load_config("models_v5.yaml")["seeds"])
+    runs = data_folder(args.data) / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    if args.final:
+        final(args.data, runs, args.trained or args.data)
+    else:
+        train(args.data, runs, load_models(args.data)["seeds"])
     return 0
 
 

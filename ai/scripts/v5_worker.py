@@ -27,6 +27,7 @@ half the disk space, and the kept model is exactly the scored one.
 """
 
 import argparse
+import inspect
 import json
 import math
 import os
@@ -44,7 +45,7 @@ os.environ["USE_HUB_KERNELS"] = "NO"
 
 import numpy as np
 
-INJECTION = {"INJECTION", "injection", "LABEL_1"}
+INJECTION = {"INJECTION", "injection", "LABEL_1", "attack"}
 MAX_FPR = 0.01
 
 
@@ -156,6 +157,97 @@ def epoch_batches(lengths: np.ndarray, size: int, rng: np.random.Generator) -> "
 # --- model ---
 
 
+def read_positions(settings, config: dict) -> None:
+    """Give ModernBERT the position settings of its file, whatever the transformers version.
+
+    Version 5 writes them as ``rope_parameters``. Version 4 reads two older names, says nothing
+    and uses its defaults instead, which are wrong for every model built on mmBERT."""
+    wanted = config.get("rope_parameters") or {}
+    if config["model_type"] != "modernbert" or "sliding_attention" not in wanted:
+        return
+    settings.global_rope_theta = wanted["full_attention"]["rope_theta"]
+    settings.local_rope_theta = wanted["sliding_attention"]["rope_theta"]
+
+
+# Names in a config.json that transformers does not know and that change no score. Read one by one
+# for every model we use; anything else that is unknown stops the run (check_settings).
+NO_EFFECT = {
+    # about the file, or only for training or text generation
+    *("_name_or_path", "architectures", "auto_map", "class_weights", "dtype", "torch_dtype"),
+    *("gradient_checkpointing", "is_causal", "causal_mask", "mask_token_id", "model_type"),
+    *("original_layer_ids", "reference_compile", "transformers_version", "use_cache"),
+    # ModernBERT: it has norm_eps instead, and always uses rotary positions
+    *("layer_norm_eps", "position_embedding_type"),
+    # DeBERTa: its code reads these four although its settings class does not list them
+    *("norm_rel_ebd", "pooler_hidden_size", "position_buckets", "share_att_key"),
+    # checked by check_positions and check_settings
+    *("rope_parameters", "global_rope_theta", "local_rope_theta"),
+    *("layer_types", "global_attn_every_n_layers"),
+}
+
+
+def check_settings(settings, config: dict, name: str) -> None:
+    """Stop when this version of transformers would ignore or change a setting of the file."""
+    known = set()
+    for part in type(settings).__mro__:
+        known |= set(getattr(part, "__annotations__", {})) | set(
+            getattr(part, "attribute_map", {}) or {}
+        )
+        if "__init__" in vars(part):
+            known |= set(inspect.signature(part.__init__).parameters)
+    if ignored := set(config) - known - NO_EFFECT:
+        raise ValueError(f"{name}: transformers ignores these settings: {sorted(ignored)}")
+    ours = {"id2label", "label2id", "pos_att_type"} | NO_EFFECT  # changed or rewritten on purpose
+    changed = {k for k in set(config) - ours if getattr(settings, k, None) != config[k]}
+    if changed:
+        raise ValueError(f"{name}: these settings are not what the file says: {sorted(changed)}")
+    if "layer_types" in config:
+        every = config.get("global_attn_every_n_layers", 3)
+        rule = ["sliding" if i % every else "full" for i in range(len(config["layer_types"]))]
+        if [f"{kind}_attention" for kind in rule] != config["layer_types"]:
+            raise ValueError(f"{name}: version 4 would give its layers another kind of attention")
+
+
+def check_positions(model, config: dict, name: str) -> None:
+    """Read the positions back from the finished ModernBERT, layer by layer."""
+    if config["model_type"] != "modernbert":
+        return
+    rope = config.get("rope_parameters") or {
+        "full_attention": {"rope_theta": config["global_rope_theta"]},
+        "sliding_attention": {"rope_theta": config["local_rope_theta"]},
+    }
+    wanted = {kind: float(rope[kind]["rope_theta"]) for kind in rope if kind.endswith("attention")}
+    seen = set()
+    for place, values in model.named_buffers():
+        if not place.endswith("inv_freq") or "original" in place:
+            continue
+        kind = next((k for k in wanted if k in place), None)  # version 5: one per kind
+        if kind is None:  # version 4: one per layer
+            layer = int(place.split("layers.")[1].split(".")[0])
+            full = layer % config.get("global_attn_every_n_layers", 3) == 0
+            kind = "full_attention" if full else "sliding_attention"
+        found = float(values[1]) ** -len(values)  # inv_freq[i] = theta ** (-i / len)
+        if abs(found / wanted[kind] - 1) > 0.01:
+            raise ValueError(f"{name}: {place} uses {found:.0f} instead of {wanted[kind]:.0f}")
+        seen.add(kind)
+    if seen != set(wanted):
+        raise ValueError(f"{name}: could not read its positions back")
+
+
+def check_weights(info: dict, config: dict, name: str) -> None:
+    """Every weight of a detector must be used; only a base model gets a new last layer."""
+    missing, unused = set(info["missing_keys"]), set(info["unexpected_keys"])
+    if info["mismatched_keys"]:
+        raise ValueError(f"{name}: weights of another shape: {info['mismatched_keys']}")
+    if not config.get("architectures", [""])[0].endswith("ForSequenceClassification"):
+        missing = {k for k in missing if not k.startswith(("classifier.", "pooler.", "head."))}
+        unused = {
+            k for k in unused if not k.startswith(("decoder.", "head.", "lm_pred", "mask_pred"))
+        }
+    if missing or unused:
+        raise ValueError(f"{name}: missing {sorted(missing)[:5]}, not used {sorted(unused)[:5]}")
+
+
 def load(folder: Path, trained: bool):
     """The model in float32 with two outputs: 0 benign, 1 injection."""
     import torch
@@ -167,6 +259,8 @@ def load(folder: Path, trained: bool):
     settings = AutoConfig.from_pretrained(folder)
     if hasattr(settings, "reference_compile"):
         settings.reference_compile = False  # it would compile again for every batch width
+    read_positions(settings, config)
+    check_settings(settings, config, folder.name)
     if trained:
         settings.num_labels = 2
         settings.id2label, settings.label2id = (
@@ -178,9 +272,12 @@ def load(folder: Path, trained: bool):
         )
     elif {str(v) for k, v in settings.id2label.items() if int(k) == 1} - INJECTION:
         raise ValueError(f"{folder.name}: output 1 is not 'injection': {settings.id2label}")
-    return AutoModelForSequenceClassification.from_pretrained(
-        folder, config=settings, dtype=torch.float32
+    model, info = AutoModelForSequenceClassification.from_pretrained(
+        folder, config=settings, dtype=torch.float32, output_loading_info=True
     )
+    check_weights(info, config, folder.name)
+    check_positions(model, config, folder.name)
+    return model
 
 
 def load_piguard(folder: Path, config: dict):

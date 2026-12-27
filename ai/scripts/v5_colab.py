@@ -1,4 +1,4 @@
-"""Run the v5 training on one Colab GPU instead of the university server (ASGP-6).
+"""Run the v5 or v6 training on one Colab GPU instead of the university server (ASGP-6).
 
     python ai/scripts/v5_colab.py pack                 # laptop: the one file to upload
     python ai/scripts/v5_colab.py setup --root DIR --pack FILE         # Colab
@@ -13,7 +13,10 @@
 The notebook ``ai/notebooks/train_v5_colab.ipynb`` runs the two Colab steps and then v5_run.py.
 ``ai/notebooks/final_v5_colab.ipynb`` waits for the training and then runs the locked tests once.
 
-- ``pack``: the token files of the trained models (numbers, no locked tests) in one archive.
+The laptop commands take ``--data v6``; ``train_v6_colab.ipynb`` is its notebook.
+
+- ``pack``: the token files of the trained models (numbers, no locked tests) in one archive, with
+  the programs that read them, so the training needs nothing from GitHub.
 - ``setup``: unpacks it and downloads the starting weights from Hugging Face at their pinned
   revisions. Every file's sha256 is checked.
 - ``speed``: trains one of the models for half a minute with 4 to 16 copies at once, with and
@@ -34,6 +37,7 @@ some number they only slow each other down. That is why the number is measured.
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -48,14 +52,15 @@ from pathlib import Path
 import v5_run
 
 AI = Path(__file__).resolve().parents[1]
-PACK = AI / "data" / "v5" / "asgp-v5-tokens.tar.gz"
+CODE = ("scripts/v5_run.py", "scripts/v5_worker.py", "scripts/v5_colab.py", "data/MODELS_v5.json")
 MODEL = "wolf-defender-small-fine-tuned"  # average cost, and 16 copies fit in 80 GB
 BASELINE = "deberta-v3-small"
 MEASURE_SECONDS = 30
 START_SECONDS = 240
 MPS = {"CUDA_MPS_PIPE_DIRECTORY": "/tmp/asgp-mps", "CUDA_MPS_LOG_DIRECTORY": "/tmp/asgp-mps-log"}
 WORTH_IT = 1.05  # more copies or MPS must be at least this much faster to be chosen
-FINAL_PACK = AI / "data" / "v5" / "asgp-v5-final.tar.xz"
+FINAL_PACK = "asgp-v5-final.tar.xz"
+OLDER_PACK = "asgp-v5-models-v6-tests.tar.xz"
 READY_MADE = ("horizon-labs-small", "wolf-defender-small", "piguard")
 FINAL_WORKERS = 8  # with MPS, the fastest setting measured for training on the A100
 WAIT_SECONDS = 60
@@ -70,12 +75,14 @@ def sha256(path: Path) -> str:
 # --- laptop: pack and bring ---
 
 
-def pack(target: Path) -> None:
+def pack(data: Path, target: Path) -> None:
     from v5_copy import files_to_send
 
-    files = {n: f for n, f in files_to_send().items() if n.startswith("tokens/")}
+    files = {n: f for n, f in files_to_send(data / "tokens").items() if n.startswith("tokens/")}
     part = target.with_suffix(".part")
     with tarfile.open(part, "w:gz", compresslevel=6) as archive:
+        for name in CODE:
+            archive.add(AI / name, f"code/ai/{name}")
         for name, (local, digest) in files.items():
             if sha256(local) != digest:
                 sys.exit(f"{name} changed since v5_prepare.py wrote it")
@@ -94,8 +101,7 @@ def final_files(index: dict) -> "list[str]":
     return [n for n in index["files"] if n.split("/")[0] in families and "/locked_" in n]
 
 
-def pack_final(target: Path) -> None:
-    data = AI / "data" / "v5"
+def pack_final(data: Path, target: Path) -> None:
     index = json.loads((data / "tokens" / "index.json").read_text(encoding="utf-8"))
     names = final_files(index)
     part = target.with_suffix(".part")
@@ -110,6 +116,37 @@ def pack_final(target: Path) -> None:
             archive.add(data / name, name)
     part.replace(target)
     print(f"{target}: {len(names)} token files, {target.stat().st_size / 1e6:,.0f} MB")
+
+
+def pack_older(old: Path, new: Path, target: Path) -> None:
+    """The v5-trained models on v6's locked tests: those tests, v5's results and the programs.
+
+    The trained weights are not in it: they are in Drive since v5's training."""
+    index = json.loads((new / "tokens" / "index.json").read_text(encoding="utf-8"))
+    before = json.loads((old / "tokens" / "index.json").read_text(encoding="utf-8"))
+    trained = {n: m for n, m in before["models"].items() if m["group"] == "fine_tune"}
+    index = index | {"models": trained, "old_data_runs": False}
+    names = final_files(index)
+    index["files"] = {n: index["files"][n] for n in names}
+    results = [p for n in trained for kind in ("tune", "seed")
+               for p in sorted((old / "runs" / n).glob(f"{kind}-*/result.json"))]  # fmt: skip
+    part = target.with_suffix(".part")
+    with tarfile.open(part, "w:xz", preset=1) as archive:
+        for name in CODE:
+            archive.add(AI / name, f"code/ai/{name}")
+        text = json.dumps(index).encode()
+        entry = tarfile.TarInfo("tokens/index.json")
+        entry.size = len(text)
+        archive.addfile(entry, io.BytesIO(text))
+        for name in names:
+            if sha256(new / "tokens" / name) != index["files"][name]:
+                sys.exit(f"{name} changed since v5_prepare.py wrote it")
+            archive.add(new / "tokens" / name, f"tokens/{name}")
+        for path in results:
+            archive.add(path, path.relative_to(old).as_posix())
+    part.replace(target)
+    print(f"{target}: {len(trained)} models, {len(names)} token files, {len(results)} results, "
+          f"{target.stat().st_size / 1e6:,.0f} MB")  # fmt: skip
 
 
 def bring(archive: Path, runs: Path) -> int:
@@ -204,7 +241,8 @@ def setup_final(root: Path, archive: Path) -> None:
         if not path.exists() or sha256(path) != index["files"][name]:
             sys.exit(f"{name} is missing or damaged: upload the archive again")
     print(f"{len(names)} token files of the locked tests unpacked and checked", flush=True)
-    download(root, index, READY_MADE)
+    if ready := tuple(n for n in READY_MADE if n in index["models"]):
+        download(root, index, ready)
     models = final_models(index)
     for name in models:  # a trained model brings its own weights; the runner looks for this folder
         (root / "models" / index["models"][name]["folder"]).mkdir(parents=True, exist_ok=True)
@@ -262,7 +300,7 @@ def still_missing(root: Path, index: dict, models: "set[str]") -> "str | None":
 def final_after(root: Path, keep: Path, places: "list[Path]") -> None:
     """Prepare the final run beside a training that is still running in ``root``."""
     final = root.with_name(f"{root.name}-final")
-    setup_final(final, keep / FINAL_PACK.name)
+    setup_final(final, keep / FINAL_PACK)
     index = json.loads((final / "tokens" / "index.json").read_text(encoding="utf-8"))
     print("copying the trained models that are ready, a few minutes", flush=True)
     v5_run.restore(final, keep, weights=False)
@@ -416,13 +454,14 @@ def stop_mps() -> None:
 
 
 def hours(index: dict, windows: dict, speed: float) -> float:
-    """All 74 runs at this speed. An upper estimate: a run may stop after two of three epochs."""
+    """All runs at this speed. An upper estimate: a run may stop after two of three epochs."""
     trained = [n for n, m in index["models"].items() if m["group"] == "fine_tune"]
     cost = {n: v5_run.COST.get(n, 1.0) for n in trained}
     runs = len(index["training"]["learning_rates"]) + index["seeds"]
     general = [c for n, c in cost.items() if "tuned" not in n and n != BASELINE]
     work = runs * sum(cost.values()) * windows["v5"]
-    work += index["seeds"] * (cost[BASELINE] + max(general)) * windows["v4"]
+    if index.get("old_data_runs", True):
+        work += index["seeds"] * (cost[BASELINE] + max(general)) * windows["v4"]
     work *= index["training"]["epochs"] * 1.1  # scoring and loading
     return work / (speed * cost[MODEL]) / 3600
 
@@ -490,33 +529,38 @@ def speed(root: Path, keep: Path, copies: "list[int]") -> None:
 
 
 COMMANDS = ("pack", "setup", "speed", "bring")
-COMMANDS += ("pack-final", "setup-final", "wait", "final-after", "final-now")
+COMMANDS += ("pack-older", "pack-final", "setup-final", "wait", "final-after", "final-now")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("archive", nargs="?", type=Path, help="results.zip, for bring")
+    parser.add_argument("--data", choices=("v5", "v6"), default="v5", help="laptop commands")
     parser.add_argument("--root", type=Path)
     parser.add_argument("--pack", type=Path)
     parser.add_argument("--keep", type=Path)
     parser.add_argument("--weights", type=Path, nargs="+", default=[], help="for wait")
     parser.add_argument("--copies", type=int, nargs="+", default=[4, 8, 12, 16])
     args = parser.parse_args()
+    data = AI / "data" / args.data
     if args.command == "pack":
-        pack(args.pack or PACK)
+        pack(data, args.pack or data / f"asgp-{args.data}-tokens.tar.gz")
     elif args.command == "pack-final":
-        pack_final(args.pack or FINAL_PACK)
+        pack_final(data, args.pack or data / FINAL_PACK.replace("v5", args.data))
+    elif args.command == "pack-older":
+        pack_older(AI / "data" / "v5", AI / "data" / "v6",
+                   args.pack or AI / "data" / "v6" / OLDER_PACK)  # fmt: skip
     elif args.command == "bring":
         if not args.archive:
             parser.error("name the results.zip")
-        print(f"{bring(args.archive, AI / 'data' / 'v5' / 'runs')} new results")
+        print(f"{bring(args.archive, args.root or data / 'runs')} new results")
     elif not args.root:
         parser.error("--root is needed")
-    elif args.command == "setup":
-        setup(args.root, args.pack or PACK)
-    elif args.command == "setup-final":
-        setup_final(args.root, args.pack or FINAL_PACK)
+    elif args.command in ("setup", "setup-final"):
+        if not args.pack:
+            parser.error("--pack is needed")
+        (setup if args.command == "setup" else setup_final)(args.root, args.pack)
     elif args.command in ("wait", "final-after", "final-now"):
         run = {"wait": wait, "final-after": final_after, "final-now": final_now}[args.command]
         run(args.root, args.keep, args.weights)

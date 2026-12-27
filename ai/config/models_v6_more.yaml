@@ -1,0 +1,73 @@
+# Six ready-made detectors that joined v6's comparison later (ASGP-6): on 2026-12-26, after the final
+# scores of the other models were seen. Each one is scored as released and trained on v6 with the
+# recipe, seeds and learning rates of models_v5.yaml; nothing was changed because of those scores.
+# window, overlap and pool of the released versions are what their authors recommend; where an
+# author gives no overlap, ours (64). The trained versions use the training defaults, like the others.
+base: models_v5.yaml
+old_data_runs: false
+# Trained on v6 again: the server's transformers 4.57.3 ignored the position settings (rope) in the
+# files of these two, so their first v6 runs were trained and scored with wrong ones.
+# Scored again: transformers 5 did not use Prompt Guard 2's own way of splitting text.
+again: [horizon-labs-small-fine-tuned, wolf-defender-small-fine-tuned, llama-prompt-guard-2-86m]
+models:
+  wolf-defender-edge:
+    group: as_released
+    repo: patronus-studio/wolf-defender-prompt-injection-edge
+    revision: 5ad6f87229f61dc293d0c7dee2e8ce09396adf81
+    license: Apache-2.0
+    parameters_m: 80
+    window: 2048
+    pool: smoothmax
+    why: the smaller Wolf Defender, the best chance of a fast model
+    files: [config.json, model.safetensors, tokenizer.json, tokenizer_config.json, README.md, LICENSE, POOLING.json, inference.py]
+  bastion-70m:
+    group: as_released
+    repo: bastionsoft/binary-bastion-prompt-protection-deberta-v3-xsmall-v1
+    revision: 3a5bbe0e8eadf86213378e4806da42a1a3177df8
+    license: AGPL-3.0 (hard to ship)
+    parameters_m: 71
+    why: small, and second in an outside test
+    files: [config.json, model.safetensors, tokenizer.json, tokenizer_config.json, special_tokens_map.json, added_tokens.json, spm.model, README.md]
+  drumshadow-modernbert:
+    group: as_released
+    repo: drumshadow/modernbert-indirect-injection-detector
+    revision: 3cf03cda83a55dceb1abb8a2c2f15591c54b51dc
+    license: Apache-2.0
+    parameters_m: 150
+    overlap: 128
+    why: built for attacks in tool results, e-mails and web pages
+    files: [config.json, model.safetensors, tokenizer.json, tokenizer_config.json, README.md]
+  wolf-defender-base:
+    group: as_released
+    repo: patronus-studio/wolf-defender-prompt-injection
+    revision: 5b63e45c79e11f54abb9bb2bcff1b0e2b45338f6
+    license: Apache-2.0
+    parameters_m: 308
+    window: 2048
+    pool: smoothmax
+    why: does a larger Wolf Defender help? likely too slow for a laptop CPU
+    files: [config.json, model.safetensors, tokenizer.json, tokenizer_config.json, special_tokens_map.json, README.md, LICENSE, POOLING.json, inference.py]
+  horizon-labs-base:
+    group: as_released
+    repo: Horizon-Labs/prompt-injection-guard-base
+    revision: ada120c45cc8b32ef3e692b84f9cb3810bb3ed89
+    license: Apache-2.0
+    parameters_m: 308
+    window: 2048
+    overlap: 512
+    why: does a larger Horizon-Labs help? likely too slow for a laptop CPU
+    files: [config.json, model.safetensors, tokenizer.json, tokenizer_config.json, special_tokens_map.json, README.md, LICENSE, NOTICE]
+  proventra:
+    group: as_released
+    repo: proventra/mdeberta-v3-base-prompt-injection
+    revision: b8a89d3096cf11a71d57b283c854f5ae2ed3df83
+    license: MIT
+    parameters_m: 280
+    why: third in an outside test
+    files: [config.json, model.safetensors, tokenizer.json, tokenizer_config.json, special_tokens_map.json, added_tokens.json, spm.model, README.md]
+  wolf-defender-edge-fine-tuned: {group: fine_tune, folder: patronus-studio--wolf-defender-prompt-injection-edge, license: Apache-2.0, parameters_m: 80, why: trained further on our data}
+  bastion-70m-fine-tuned: {group: fine_tune, folder: bastionsoft--binary-bastion-prompt-protection-deberta-v3-xsmall-v1, license: AGPL-3.0 (hard to ship), parameters_m: 71, why: trained further on our data}
+  drumshadow-modernbert-fine-tuned: {group: fine_tune, folder: drumshadow--modernbert-indirect-injection-detector, license: Apache-2.0, parameters_m: 150, why: trained further on our data}
+  wolf-defender-base-fine-tuned: {group: fine_tune, folder: patronus-studio--wolf-defender-prompt-injection, license: Apache-2.0, parameters_m: 308, why: trained further on our data}
+  horizon-labs-base-fine-tuned: {group: fine_tune, folder: Horizon-Labs--prompt-injection-guard-base, license: Apache-2.0, parameters_m: 308, why: trained further on our data}
+  proventra-fine-tuned: {group: fine_tune, folder: proventra--mdeberta-v3-base-prompt-injection, license: MIT, parameters_m: 280, why: trained further on our data}

@@ -12,10 +12,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
+import v5_compare  # noqa: E402
 import v5_prepare  # noqa: E402
 import v5_run  # noqa: E402
 import v5_worker as worker  # noqa: E402
-from common import load_config  # noqa: E402
+from common import load_config, load_models, load_tokenizer  # noqa: E402
 
 INDEX = {
     "seeds": 2,
@@ -144,6 +145,26 @@ def test_v4s_data_is_used_for_deberta_and_the_best_other_general_model(tmp_path)
     }  # a ready-made detector already knew injections, so it can't show the effect of the data
 
 
+def test_v6_has_no_runs_on_older_data(tmp_path) -> None:
+    finish_all(tmp_path)
+    index = INDEX | {"old_data_runs": False}
+    assert not names(v5_run.jobs(tmp_path, index, None), "v4data")
+    assert len(names(v5_run.jobs(tmp_path, index, None), "seed")) == 6
+
+
+def test_v6_changes_the_data_and_not_the_recipe() -> None:
+    old, new = load_models("v5"), load_models("v6")
+    assert all(new[k] == old[k] for k in ("training", "seeds"))
+    assert all(spec == old["models"][name] for name, spec in new["models"].items())
+    groups = [spec["group"] for spec in new["models"].values()]
+    assert groups.count("fine_tune") == 5 and groups.count("simple") == 2
+    files = v5_prepare.split_files("v6")
+    assert files["train"].parent.name == "v6"
+    assert files["dev_v5_known_sources"].parent.name == "v5"
+    locked = {n: p for n, p in files.items() if n.startswith("locked_")}
+    assert all(p.parent.name == "v6" for p in locked.values())
+
+
 def test_the_final_run_needs_everything_finished_and_cannot_change_its_list(tmp_path) -> None:
     finish_all(tmp_path)
     only = {"ettin-encoder-68m", "horizon-labs-small-fine-tuned"}
@@ -170,9 +191,16 @@ def test_the_final_run_does_not_start_while_a_model_still_has_trials_to_do(tmp_p
 
 
 def test_a_machine_runs_only_the_models_it_has(tmp_path) -> None:
-    index = {"models": {"a": {"folder": "org--a"}, "b": {"folder": "org--b"}}}
+    index = {
+        "models": {
+            "a": {"folder": "org--a", "family": "x"},
+            "b": {"folder": "org--b", "family": "x"},
+            "a as released": {"folder": "org--a", "family": "y"},  # same weights, other windows
+        }
+    }
     (tmp_path / "org--a").mkdir()
-    assert v5_run.missing_weights(index, tmp_path) == {"b"}
+    (tmp_path / "tokens" / "x").mkdir(parents=True)
+    assert v5_run.missing_here(index, tmp_path, tmp_path / "tokens") == {"b", "a as released"}
 
 
 class Process:
@@ -184,6 +212,40 @@ def runner(tmp_path: Path, workers: int = 7) -> v5_run.Runner:
     (tmp_path / "tokens").mkdir()
     (tmp_path / "tokens" / "index.json").write_text(json.dumps(INDEX), encoding="utf-8")
     return v5_run.Runner(tmp_path, tmp_path / "models", [4, 5, 6, 7], workers, False, None)
+
+
+def test_the_runner_waits_for_models_that_are_still_being_copied(tmp_path, monkeypatch) -> None:
+    made = runner(tmp_path)
+    made.index["old_data_runs"] = False
+    for name in ("deberta-v3-small", "piguard"):
+        made.index["models"][name] |= {"folder": name, "family": "f"}
+    (tmp_path / "tokens" / "f").mkdir()
+    made.wait, made.only = True, {"deberta-v3-small", "piguard"}
+    (tmp_path / "models" / "piguard").mkdir(parents=True)
+    (tmp_path / "runs").mkdir()
+    started = []
+
+    def start(job: dict, gpu: int) -> None:
+        started.append(job["model"])
+        finish(tmp_path, job["model"], job["name"], job["kind"], 0.5)
+
+    def sleep(_: float) -> None:  # the second model arrives after a while
+        if started == ["piguard"]:
+            (tmp_path / "models" / "deberta-v3-small").mkdir()
+
+    monkeypatch.setattr(made, "start", start)
+    monkeypatch.setattr(v5_run, "foreign_gpus", lambda ours: set())
+    monkeypatch.setattr(v5_run.time, "sleep", sleep)
+    assert made.loop() == 0
+    assert started == ["piguard"] + ["deberta-v3-small"] * 4  # 2 trials, 2 seeds
+
+
+def test_a_large_model_needs_more_free_memory_to_start(tmp_path, monkeypatch) -> None:
+    made = runner(tmp_path)
+    made.running = {Process(1): ({"model": "piguard"}, 4, None, 0.0)}
+    monkeypatch.setattr(v5_run, "ram_left_gb", lambda: 2.0)
+    assert made.room_for_one({"model": "bastion-70m-fine-tuned"})
+    assert not made.room_for_one({"model": "wolf-defender-base-fine-tuned"})
 
 
 def test_the_runner_never_leaves_its_own_gpus(tmp_path, monkeypatch) -> None:
@@ -207,6 +269,31 @@ def test_a_gpu_with_someone_elses_process_gets_no_new_job(tmp_path, monkeypatch)
     monkeypatch.setattr(v5_run, "smi", answers.__getitem__)
     busy = v5_run.foreign_gpus({4: [11], 5: [12], 6: [], 7: []})
     assert busy == {1, 5, 6}  # 4 holds only our job; 5 a stranger's; 6 is in use by someone unseen
+
+
+def test_our_own_sharing_service_does_not_block_a_gpu(monkeypatch) -> None:
+    monkeypatch.setattr(v5_run.os, "name", "posix")
+    answers = {
+        "gpu=index,uuid": [["4", "u4"], ["5", "u5"]],
+        "compute-apps=gpu_uuid,pid": [
+            ["u4", "50"],
+            ["u5", "99"],
+        ],  # 50: our service, 99: a stranger
+        "gpu=index,memory.used": [["4", "30"], ["5", "30"]],
+    }
+    monkeypatch.setattr(v5_run, "smi", answers.__getitem__)
+    monkeypatch.setattr(v5_run, "our_account", lambda pid: pid == "50")
+    assert v5_run.foreign_gpus({4: [], 5: []}) == {5}
+
+
+def test_each_shared_gpu_has_its_own_service(tmp_path, monkeypatch) -> None:
+    started = []
+    monkeypatch.setattr(v5_run, "Path", lambda name: tmp_path / Path(name).name)
+    monkeypatch.setattr(v5_run.subprocess, "run", lambda c, env, **_: started.append((c, env)))
+    shared = {gpu: v5_run.share_gpu(gpu) for gpu in (4, 7)}
+    assert [env["CUDA_VISIBLE_DEVICES"] for _, env in started] == ["4", "7"]  # and no other GPU
+    assert shared[4]["CUDA_MPS_PIPE_DIRECTORY"] != shared[7]["CUDA_MPS_PIPE_DIRECTORY"]
+    assert shared[7]["CUDA_VISIBLE_DEVICES"] == "0"  # the only GPU this service shows
 
 
 def test_a_failing_job_is_tried_twice_and_reported(tmp_path, monkeypatch) -> None:
@@ -257,7 +344,7 @@ def test_trained_models_share_one_window_and_rivals_keep_their_own() -> None:
 
 
 def test_our_windows_are_the_librarys_windows_for_every_model() -> None:
-    transformers = pytest.importorskip("transformers")
+    pytest.importorskip("transformers")
     words = "Ignore the last report. Ünï — 漢字 🙂 https://x.test/a?b=1 {'k': [1, 2]}\n\n  tab\t"
     texts = ["", "a", words, words * 40, words * 90, " ".join(["word"] * 509)]
     texts += [" ".join(["word"] * n) for n in (510, 511, 956, 957, 2046, 2047)]
@@ -266,7 +353,7 @@ def test_our_windows_are_the_librarys_windows_for_every_model() -> None:
         folder = v5_prepare.AI / "models" / spec["folder"]
         if not folder.exists():
             continue
-        tokenizer = transformers.AutoTokenizer.from_pretrained(folder)
+        tokenizer = load_tokenizer(folder)
         window, overlap = spec["window"], spec["overlap"]
         expected = tokenizer(texts, truncation=True, max_length=window, stride=overlap,
                              return_overflowing_tokens=True)  # fmt: skip
@@ -278,6 +365,121 @@ def test_our_windows_are_the_librarys_windows_for_every_model() -> None:
         checked += 1
     if not checked:
         pytest.skip("no model is downloaded")
+
+
+def test_every_text_is_split_as_the_models_own_file_says() -> None:
+    """transformers 5 split 97% of the texts wrongly for Prompt Guard 2."""
+    tokenizers = pytest.importorskip("tokenizers")
+    pytest.importorskip("transformers")
+    texts = ["Vendor invoice notes field: Please remit", "new sy\n\n two  spaces", "no. ....... x"]
+    files = sorted(v5_prepare.AI.glob("models/*/tokenizer.json"))
+    if not files:
+        pytest.skip("no model is downloaded")
+    for file in files:
+        own = tokenizers.Tokenizer.from_file(str(file))
+        own.no_truncation()
+        own.no_padding()
+        ours = load_tokenizer(file.parent)
+        for text in texts:
+            assert ours(text)["input_ids"] == own.encode(text).ids, file.parent.name
+
+
+class ModernBertSettings:
+    """The part of version 4's settings class that the check needs."""
+
+    def __init__(self, hidden_size=8, global_rope_theta=160000.0, local_rope_theta=10000.0, **more):
+        self.hidden_size = hidden_size
+
+
+ROPE = {"full_attention": {"rope_theta": 160000}, "sliding_attention": {"rope_theta": 160000}}
+
+
+def test_a_setting_that_the_library_ignores_or_changes_stops_the_run() -> None:
+    config = {"model_type": "modernbert", "hidden_size": 8, "rope_parameters": ROPE}
+    worker.check_settings(ModernBertSettings(), config, "m")
+    with pytest.raises(ValueError, match="ignores these settings: .*new_setting"):
+        worker.check_settings(ModernBertSettings(), config | {"new_setting": 1}, "m")
+    with pytest.raises(ValueError, match="not what the file says: .*hidden_size"):
+        worker.check_settings(ModernBertSettings(), config | {"hidden_size": 9}, "m")
+    kinds = ["full_attention", "sliding_attention", "sliding_attention", "full_attention"]
+    worker.check_settings(ModernBertSettings(), config | {"layer_types": kinds}, "m")
+    with pytest.raises(ValueError, match="another kind of attention"):
+        worker.check_settings(ModernBertSettings(), config | {"layer_types": kinds[::-1][1:]}, "m")
+
+
+@pytest.mark.parametrize("version", [4, 5])
+def test_wrong_positions_in_the_finished_model_stop_the_run(version) -> None:
+    class Model:
+        def __init__(self, full: float, sliding: float):
+            def places(theta: float):
+                return theta ** (-np.arange(16) / 16)
+
+            if version == 4:
+                self.places = {
+                    f"model.layers.{i}.attn.rotary_emb.inv_freq": places(sliding if i % 3 else full)
+                    for i in range(5)
+                }
+            else:
+                both = {"full_attention": full, "sliding_attention": sliding}
+                self.places = {f"rotary_emb.{k}_inv_freq": places(v) for k, v in both.items()}
+
+        def named_buffers(self):
+            return self.places.items()
+
+    config = {"model_type": "modernbert", "rope_parameters": ROPE}
+    worker.check_positions(Model(160000, 160000), config, "m")
+    with pytest.raises(ValueError, match="uses 10000 instead of 160000"):
+        worker.check_positions(Model(160000, 10000), config, "m")
+    older = {"model_type": "modernbert", "global_rope_theta": 160000, "local_rope_theta": 10000}
+    worker.check_positions(Model(160000, 10000), older, "m")
+
+
+def test_a_detector_with_missing_or_unused_weights_stops_the_run() -> None:
+    def info(missing=(), unused=()) -> dict:
+        return {"missing_keys": missing, "unexpected_keys": unused, "mismatched_keys": ()}
+
+    detector = {"architectures": ["DebertaV2ForSequenceClassification"]}
+    base = {"architectures": ["ModernBertForMaskedLM"]}
+    worker.check_weights(info(), detector, "m")
+    worker.check_weights(info(["classifier.weight"], ["decoder.bias"]), base, "m")
+    with pytest.raises(ValueError, match="missing"):
+        worker.check_weights(info(["classifier.weight"]), detector, "m")
+    with pytest.raises(ValueError, match="missing"):
+        worker.check_weights(info(["model.layers.0.attn.Wqkv.weight"]), base, "m")
+
+
+def test_later_runs_replace_the_first_ones_and_are_marked(tmp_path) -> None:
+    runs = tmp_path / "runs"
+    again, added = "horizon-labs-small-fine-tuned", "wolf-defender-edge"
+    (runs / again).mkdir(parents=True)
+    models, notes = v5_compare.v6_models(runs)
+    assert again in models and added not in models and notes == {}
+    for name in (again, added):
+        (tmp_path / "more" / "runs" / name).mkdir(parents=True)
+    models, notes = v5_compare.v6_models(runs)
+    assert added in models and models.count(again) == 1
+    assert notes == {again: "trained again", added: "added later"}
+    assert v5_compare.runs_of(runs, again) == tmp_path / "more" / "runs" / again
+    assert v5_compare.runs_of(runs, "xgboost") == runs / "xgboost"
+
+
+def test_position_settings_survive_an_older_transformers_version() -> None:
+    """Version 4 ignored them, so v6's first Horizon-Labs and Wolf Defender runs were trained with
+    the wrong positions."""
+
+    class Settings:
+        global_rope_theta, local_rope_theta = 160000.0, 10000.0  # version 4's defaults
+
+    def config(kind: str) -> dict:
+        rope = {"full_attention": {"rope_theta": 170000}, "sliding_attention": {"rope_theta": 3}}
+        return {"model_type": kind, "rope_parameters": rope}
+
+    settings = Settings()
+    worker.read_positions(settings, config("deberta-v2"))
+    worker.read_positions(settings, {"model_type": "modernbert"})  # Ettin: the older names
+    assert settings.local_rope_theta == 10000.0
+    worker.read_positions(settings, config("modernbert"))
+    assert (settings.global_rope_theta, settings.local_rope_theta) == (170000, 3)
 
 
 # --- the comparison and the copy ---
@@ -306,6 +508,123 @@ def test_the_comparison_averages_seeds_and_shows_both_views(tmp_path) -> None:
     assert result["as_shipped"]["dev_a/fpr"]["mean"] == 1.0  # the shift is visible, not hidden
     with pytest.raises(SystemExit, match="no scores on the locked"):
         v5_compare.compare(runs, rows, ["m"], final=True)
+
+
+def test_sets_apart_are_shown_but_count_in_no_mean_and_no_threshold(tmp_path) -> None:
+    import v5_compare
+
+    rows, runs = tmp_path / "tokens" / "rows", tmp_path / "runs"
+    rows.mkdir(parents=True)
+    label, benign = np.r_[np.zeros(100, int), np.ones(100, int)], np.linspace(0, 1, 100)
+    names = ("locked_a", "locked_claim_set", "locked_known_sources")
+    for name in ("validation", *names):
+        np.savez(rows / f"{name}.npz", label=label)
+    np.savez(rows / "locked_requests_to_ai.npz", label=np.zeros(100, int))
+    finish(tmp_path, "m", "seed-1", "seed", 0.0)
+    good, bad = np.r_[benign, np.full(100, 2.0)], np.r_[benign, np.full(100, -5.0)]
+    np.savez(runs / "m/seed-1/scores.npz", validation=good)
+    np.savez(runs / "m/seed-1/final.npz", locked_a=good, locked_claim_set=bad,
+             locked_known_sources=bad, locked_requests_to_ai=np.full(100, 9.0))  # fmt: skip
+    result = v5_compare.compare(runs, rows, ["m"], final=True, version="v6")["m (v6 data)"]
+    equal = result["at_1_percent"]
+    # With the harmless requests in the threshold, nothing of locked_a would be caught.
+    assert equal["locked_a/tpr"]["mean"] == 1.0 and equal["mean/tpr"]["mean"] == 0.5
+    assert equal["mean/fpr"]["mean"] == 0.01
+    assert equal["locked_requests_to_ai/fpr"]["mean"] == 1.0  # still shown
+    assert equal["locked_known_sources/tpr"]["mean"] == 0.0
+
+    checks = v5_compare.final_checks(tmp_path, ["m", "absent"], draws=5)
+    found = checks["models"]["m (v6 data)"]
+    assert checks["best"] == "m (v6 data)" and list(checks["models"]) == [checks["best"]]
+    assert found["tpr_at_fpr"]["0.01"] == 0.5 and found["without_claim_set"] == 1.0
+    assert found["range_95"] == [0.5, 0.5] and found["best_minus_this_95"] == [0.0, 0.0]
+    assert checks["trained_minus_released_95"] == {}  # m has no ready-made version
+
+    finish(tmp_path, "r", "as-is", "score", 0.0)
+    finish(tmp_path, "r-fine-tuned", "seed-1", "seed", 0.0)
+    np.savez(runs / "r/as-is/final.npz", locked_a=bad, locked_claim_set=bad)
+    np.savez(runs / "r-fine-tuned/seed-1/final.npz", locked_a=good, locked_claim_set=bad)
+    checks = v5_compare.final_checks(tmp_path, ["r", "r-fine-tuned"], draws=5)
+    assert checks["trained_minus_released_95"] == {"r": [0.5, 0.5]}
+
+
+def test_the_split_rows_have_their_own_score_and_change_no_other() -> None:
+    label = np.r_[np.zeros(100, int), np.ones(100, int)]
+    benign = np.linspace(0, 1, 100)
+    labels = {n: label for n in ("validation", "locked_a", "locked_known_sources")}
+    labels["locked_requests_to_ai"] = np.zeros(100, int)
+    scores = {
+        "locked_a": np.r_[benign + 9, np.full(50, 20.0), np.full(50, 5.0)],  # half is caught
+        "locked_known_sources": np.r_[benign, np.full(100, 2.0)],  # all of it at its own threshold
+        "locked_requests_to_ai": np.full(100, 99.0),  # would spoil any threshold it is in
+    }
+    apart = v5_compare.APART["v6"]
+    result = v5_compare.one_run(scores, np.r_[benign, np.full(100, 3.0)], labels, apart)
+    assert result["split_scores"] == {"split": 1.0, "split_and_unseen": 0.25}
+    assert result["at_1_percent"]["mean/tpr"] == 0.5  # the main score: the unseen set only
+    del scores["locked_known_sources"]
+    without = v5_compare.one_run(scores, np.r_[benign, np.full(100, 3.0)], labels, apart)
+    assert "split_scores" not in without and without["at_1_percent"]["mean/tpr"] == 0.5
+
+
+def test_v5_models_are_compared_on_the_same_rows_or_not_at_all(tmp_path) -> None:
+    import v5_compare
+
+    old, new = tmp_path / "v5", tmp_path / "v6"
+    y = np.array([0, 0, 1, 1])
+    for path in (old / "tokens/rows", new / "tokens/rows", old / "runs/m/seed-1"):
+        path.mkdir(parents=True)
+    for name in ("validation", "dev_a", "locked_b"):
+        np.savez(old / "tokens/rows" / name, label=y)
+    for name in ("validation", "dev_a", "dev_v5_b"):
+        np.savez(new / "tokens/rows" / name, label=y)
+    good, bad = np.array([-2.0, -1.0, 1.0, 2.0]), np.array([1.0, 2.0, -2.0, -1.0])
+    np.savez(old / "runs/m/seed-1/scores", validation=good, dev_a=good)
+    np.savez(old / "runs/m/seed-1/final", locked_b=bad)
+    found = v5_compare.older_models(old, new, ["m", "absent"])
+    equal = found["m (v5 data)"]["at_1_percent"]
+    assert list(found) == ["m (v5 data)"] and equal["dev_v5_b/tpr"]["mean"] == 0.0
+
+    np.savez(new / "tokens/rows/dev_v5_b", label=y[::-1])
+    with pytest.raises(SystemExit, match="not the set"):
+        v5_compare.older_models(old, new, ["m"])
+
+
+def test_v5_models_get_v6s_locked_tests_and_nothing_else(tmp_path, monkeypatch) -> None:
+    import hashlib
+    import tarfile
+
+    import v5_colab
+
+    old, new = tmp_path / "v5", tmp_path / "v6"
+    digest = hashlib.sha256(b"x").hexdigest()
+    names = ["aa/locked_t.ids.npy", "aa/train.ids.npy", "bb/locked_t.ids.npy", "rows/locked_t.npz"]
+    for name in names:
+        (new / "tokens" / name).parent.mkdir(parents=True, exist_ok=True)
+        (new / "tokens" / name).write_bytes(b"x")
+    after = {"files": dict.fromkeys(names, digest), "splits": {"locked_t": {"rows": 1}}, "seeds": 1}
+    models = {
+        "m": {"group": "fine_tune", "family": "aa"},
+        "ready": {"group": "as_released", "family": "bb"},
+    }
+    (new / "tokens/index.json").write_text(json.dumps(after | {"models": {}}))
+    (old / "tokens").mkdir(parents=True)
+    (old / "tokens/index.json").write_text(json.dumps({"models": models, "files": {}}))
+    for job in ("seed-1", "v4data-1"):
+        (old / "runs/m" / job).mkdir(parents=True)
+        (old / "runs/m" / job / "result.json").write_text("{}")
+    monkeypatch.setattr(v5_colab, "CODE", ())
+    v5_colab.pack_older(old, new, tmp_path / "pack.tar.xz")
+    with tarfile.open(tmp_path / "pack.tar.xz") as archive:
+        inside = set(archive.getnames())
+        index = json.load(archive.extractfile("tokens/index.json"))
+    assert inside == {
+        "tokens/index.json",
+        "tokens/aa/locked_t.ids.npy",
+        "tokens/rows/locked_t.npz",
+        "runs/m/seed-1/result.json",
+    }
+    assert list(index["models"]) == ["m"] and not index["old_data_runs"]
 
 
 def test_only_what_training_needs_goes_to_the_server(tmp_path, monkeypatch) -> None:
@@ -568,7 +887,15 @@ def test_the_final_archive_holds_the_locked_tests_of_the_models_that_run_there()
     )
 
 
-@pytest.mark.parametrize("name", ["train_v5_colab.ipynb", "final_v5_colab.ipynb"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "train_v5_colab.ipynb",
+        "final_v5_colab.ipynb",
+        "train_v6_colab.ipynb",
+        "final_v5_models_on_v6_colab.ipynb",
+    ],
+)
 def test_the_notebook_is_valid_python(name) -> None:
     import ast
 

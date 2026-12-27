@@ -10,11 +10,13 @@ the rest still download; unify.py then leaves it out and says so.
 """
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import os
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -38,21 +40,42 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def fetch_huggingface(name: str, spec: dict, target: Path) -> list[Path]:
-    from huggingface_hub import hf_hub_download
+def matching(patterns: list[str], names: list[str]) -> list[str]:
+    """The names to download; a pattern (``*``) that matches nothing is an error."""
+    found: list[str] = []
+    for pattern in patterns:
+        hits = sorted(n for n in names if fnmatch.fnmatchcase(n, pattern))
+        if not hits:
+            raise ValueError(f"no file matches {pattern}")
+        found += [n for n in hits if n not in found]
+    return found
 
-    paths = []
-    for filename in spec["files"]:
-        local = hf_hub_download(
-            spec["repo"],
-            filename,
-            repo_type="dataset",
-            revision=spec["revision"],
-            local_dir=target,
-            token=os.environ.get("HF_TOKEN") or None,
+
+def fetch_huggingface(name: str, spec: dict, target: Path) -> list[Path]:
+    from huggingface_hub import HfApi, hf_hub_download
+
+    token = os.environ.get("HF_TOKEN") or None
+    files = spec["files"]
+    if any("*" in f for f in files):
+        names = HfApi().list_repo_files(
+            spec["repo"], repo_type="dataset", revision=spec["revision"], token=token
         )
-        paths.append(Path(local))
-    return paths
+        files = matching(files, names)
+
+    def fetch(filename: str) -> Path:
+        return Path(
+            hf_hub_download(
+                spec["repo"],
+                filename,
+                repo_type="dataset",
+                revision=spec["revision"],
+                local_dir=target,
+                token=token,
+            )
+        )
+
+    with ThreadPoolExecutor(8) as pool:
+        return list(pool.map(fetch, files))
 
 
 def fetch_github(name: str, spec: dict, target: Path) -> list[Path]:

@@ -494,19 +494,19 @@ def lock_tests(seed: int) -> dict[str, list[dict]]:
     return locked
 
 
-def write_split(name: str, rows: list[dict], split: str) -> list[dict]:
+def write_split(name: str, rows: list[dict], split: str, out: Path = OUT) -> list[dict]:
     rows = sorted(rows, key=lambda r: r["id"])
     for r in rows:
         r["split"] = split
-    write_jsonl(OUT / f"{name}.jsonl", rows)
+    write_jsonl(out / f"{name}.jsonl", rows)
     return rows
 
 
-def described(name: str, rows: list[dict]) -> dict:
+def described(name: str, rows: list[dict], out: Path = OUT) -> dict:
     return {
         "rows": len(rows),
         "positives": sum(r["label"] for r in rows),
-        "sha256": file_sha256(OUT / f"{name}.jsonl"),
+        "sha256": file_sha256(out / f"{name}.jsonl"),
     }
 
 

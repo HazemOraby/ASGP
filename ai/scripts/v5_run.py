@@ -1,4 +1,4 @@
-"""Run every job of the v5 comparison on all the GPUs we may use (ASGP-6).
+"""Run every job of the v5 or v6 comparison on all the GPUs we may use (ASGP-6).
 
     python3 v5_run.py run    --root DIR --gpus 4,5,6,7      # everything except the locked tests
     python3 v5_run.py status --root DIR
@@ -12,6 +12,7 @@ allowed GPU busy until nothing is left:
 3. ``seed``: as soon as a model's trials are done, five seeds with its best learning rate (highest
    ``mean_tpr`` on development data).
 4. ``v4data``: DeBERTa-v3-small and the best other general model, on v4's rows, five seeds.
+   Not for v6 (``old_data_runs`` in models_v6.yaml).
 
 There is no waiting between the stages: a model moves on when its own jobs allow it. Trials go
 first, then the longest jobs, so no GPU ends up waiting for one last long run.
@@ -48,7 +49,11 @@ WORKER = Path(__file__).resolve().parent / "v5_worker.py"
 POLL_SECONDS = 5
 ATTEMPTS = 2
 FOREIGN_MB = 500  # memory on a GPU we are not using that means someone else is
-JOB_RAM_GB = 1.5
+JOB_RAM_GB = 1.1  # measured on the server: 1.04
+# While it starts, a job also holds its weights in memory: a guess for the models of 300M.
+START_RAM_GB = dict.fromkeys(
+    ("wolf-defender-base", "horizon-labs-base", "proventra"), JOB_RAM_GB + 1.2
+)
 # GPU memory per job, for packing a GPU that is ours alone: the peak measured for a full batch of
 # 512-token windows, plus the best epoch's copy, the CUDA library and about a quarter to spare.
 GPU_GB = {
@@ -71,6 +76,11 @@ COST = {
     "wolf-defender-small-fine-tuned": 0.95,
     "ettin-encoder-68m": 0.75,
     "mmbert-small": 0.55,
+    # Not timed: the first three have the layers of Ettin-150M, and Proventra those of DeBERTa-base.
+    "wolf-defender-base-fine-tuned": 1.3,
+    "horizon-labs-base-fine-tuned": 1.3,
+    "drumshadow-modernbert-fine-tuned": 1.15,
+    "proventra-fine-tuned": 1.7,
 }
 LAST_MODEL = "deberta-v3-base"
 FIRST_SEED = 1
@@ -135,6 +145,8 @@ def jobs(root: Path, index: dict, only: "set[str] | None") -> "list[dict]":
 
 def v4data_models(root: Path, index: dict, seeds: "list[int]") -> "list[str]":
     """DeBERTa-v3-small, and the best of the other general models once all of them are done."""
+    if not index.get("old_data_runs", True):
+        return []
     general = [
         n for n, m in index["models"].items() if m["group"] == "fine_tune" and "tuned" not in n
     ]
@@ -159,9 +171,13 @@ def final_jobs(root: Path, index: dict, only: "set[str] | None") -> "list[dict]"
     return found
 
 
-def missing_weights(index: dict, models: Path) -> "set[str]":
-    """Models whose starting weights are not on this machine: another machine runs those."""
-    return {n for n, m in index["models"].items() if not (models / m["folder"]).is_dir()}
+def missing_here(index: dict, models: Path, tokens: Path) -> "set[str]":
+    """Models without starting weights or token files here: another machine runs those."""
+    return {
+        n
+        for n, m in index["models"].items()
+        if not ((models / m["folder"]).is_dir() and (tokens / m["family"]).is_dir())
+    }
 
 
 def order(job: dict) -> tuple:
@@ -180,6 +196,27 @@ def smi(query: str) -> "list[list[str]]":
     return [[c.strip() for c in line.split(",")] for line in text.splitlines() if line.strip()]
 
 
+def our_account(pid: str) -> bool:
+    """NVIDIA's sharing service runs under our own account and is not another person."""
+    try:
+        return os.stat(f"/proc/{pid}").st_uid == os.getuid()
+    except (OSError, AttributeError):
+        return False
+
+
+def share_gpu(gpu: int) -> "dict[str, str]":
+    """Start NVIDIA's sharing service (MPS) for one GPU; the settings its programs need."""
+    pipe = {
+        "CUDA_MPS_PIPE_DIRECTORY": f"/tmp/asgp-mps-{gpu}",
+        "CUDA_MPS_LOG_DIRECTORY": f"/tmp/asgp-mps-log-{gpu}",
+    }
+    for folder in pipe.values():
+        Path(folder).mkdir(mode=0o700, exist_ok=True)
+    env = os.environ | pipe | {"CUDA_VISIBLE_DEVICES": str(gpu), "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
+    subprocess.run(["nvidia-cuda-mps-control", "-d"], env=env, timeout=20, capture_output=True)
+    return pipe | {"CUDA_VISIBLE_DEVICES": "0"}  # the service shows its programs only this GPU
+
+
 def foreign_gpus(ours: "dict[int, list[int]]") -> "set[int]":
     """GPUs with someone else's process. ``ours``: our process ids per GPU."""
     if os.name == "nt":
@@ -190,7 +227,7 @@ def foreign_gpus(ours: "dict[int, list[int]]") -> "set[int]":
         if not pid.isdigit():
             continue
         gpu = uuid_of.get(uuid)
-        if gpu is not None and int(pid) not in ours.get(gpu, []):
+        if gpu is not None and int(pid) not in ours.get(gpu, []) and not our_account(pid):
             busy.add(gpu)
     for i, used in smi("gpu=index,memory.used"):
         if not ours.get(int(i)) and float(used) > FOREIGN_MB:
@@ -279,7 +316,9 @@ def restore(root: Path, keep: Path, weights: bool) -> int:
 
 class Runner:
     alone = False  # nobody else uses this machine
+    wait = False  # models may still arrive
     memory: "dict | None" = None  # GB per GPU
+    shared: "dict[int, dict]" = {}  # GPU -> settings of its sharing service
     keep: "Path | None" = None  # where finished jobs are copied
 
     def __init__(self, root: Path, models: Path, gpus: "list[int]", workers: int, final, only):
@@ -310,6 +349,14 @@ class Runner:
             key=order,
         )
 
+    def arrived(self, job: dict) -> bool:
+        """With --wait: a folder gets its real name only when all its files are there."""
+        if not self.wait:
+            return True
+        spec = self.index["models"][job["model"]]
+        places = (self.models / spec["folder"], self.root / "tokens" / spec["family"])
+        return all(place.is_dir() for place in places)
+
     def pick_gpu(self) -> "int | None":
         """The allowed GPU with the fewest of our jobs, if nobody else is on it."""
         ours = {
@@ -335,7 +382,8 @@ class Runner:
             env=os.environ
             | ONE_THREAD
             | limit
-            | {"CUDA_VISIBLE_DEVICES": str(gpu), "CUDA_DEVICE_ORDER": "PCI_BUS_ID"},
+            | {"CUDA_VISIBLE_DEVICES": str(gpu), "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
+            | self.shared.get(gpu, {}),
             stdout=log,
             stderr=subprocess.STDOUT,
         )
@@ -390,9 +438,10 @@ class Runner:
             waiting = self.waiting()
             if not waiting and not self.running:
                 break
-            if waiting and len(self.running) < self.workers and self.room_for_one():
+            here = [j for j in waiting if self.arrived(j)]
+            if here and len(self.running) < self.workers and self.room_for_one(here[0]):
                 gpu = self.pick_gpu()
-                job = self.first_that_fits(waiting, gpu) if gpu is not None else None
+                job = self.first_that_fits(here, gpu) if gpu is not None else None
                 if job:
                     self.start(job, gpu)
             time.sleep(POLL_SECONDS)
@@ -419,10 +468,13 @@ class Runner:
         fits = (j for j in waiting if GPU_GB.get(j["model"], OTHER_GPU_GB) <= left)
         return next(fits, None if taken else waiting[0])
 
-    def room_for_one(self) -> bool:
+    def room_for_one(self, job: dict) -> bool:
+        def needs(started: dict) -> float:
+            return START_RAM_GB.get(started["model"].removesuffix("-fine-tuned"), JOB_RAM_GB)
+
         # A job that has just started has not taken its memory yet: count it in full.
-        fresh = sum(time.time() - started < 60 for *_, started in self.running.values())
-        return not self.running or ram_left_gb() > JOB_RAM_GB * (1 + fresh)
+        fresh = sum(needs(j) for j, *_, t in self.running.values() if time.time() - t < 60)
+        return not self.running or ram_left_gb() > needs(job) + fresh
 
 
 def lock_final(root: Path, index: dict, only: "set[str] | None") -> None:
@@ -500,6 +552,10 @@ def main() -> int:
     parser.add_argument("--workers", type=int, help="jobs at the same time (default: CPU quota)")
     parser.add_argument("--only", nargs="*", help="only these models (default: all)")
     parser.add_argument("--alone", action="store_true", help="nobody else uses this machine")
+    parser.add_argument("--mps", action="store_true", help="share each GPU with NVIDIA's MPS")
+    parser.add_argument(
+        "--wait", action="store_true", help="models of --only may arrive while this runs"
+    )
     parser.add_argument("--keep", type=Path, help="copy finished jobs here, and resume from here")
     args = parser.parse_args()
     root = args.root.resolve()
@@ -515,8 +571,11 @@ def main() -> int:
     gpus = [int(g) for g in args.gpus.split(",")]
     models = (args.models or root / "models").resolve()
     index = json.loads((root / "tokens" / "index.json").read_text(encoding="utf-8"))
-    missing = missing_weights(index, models)
-    if unknown := set(args.only or ()) & missing or set(args.only or ()) - set(index["models"]):
+    missing = missing_here(index, models, root / "tokens")
+    if args.wait and not args.only:
+        parser.error("--wait needs --only: the models to wait for")
+    absent = set() if args.wait else set(args.only or ()) & missing
+    if unknown := absent or set(args.only or ()) - set(index["models"]):
         sys.exit(f"not on this machine: {sorted(unknown)}")
     only = set(args.only) if args.only else set(index["models"]) - missing
     if not only:
@@ -529,7 +588,9 @@ def main() -> int:
         args.command == "final",
         only,
     )
-    runner.alone, runner.keep = args.alone, args.keep
+    runner.alone, runner.keep, runner.wait = args.alone, args.keep, args.wait
+    if args.mps:
+        runner.shared = {g: share_gpu(g) for g in gpus}
     if args.keep:  # finished here, but the copy failed last time
         file = "final.json" if runner.final else "result.json"
         for done in (root / "runs").glob(f"*/*/{file}"):
@@ -541,7 +602,7 @@ def main() -> int:
         lock_final(root, runner.index, runner.only)
         runner.save()  # the record of what was scored has to survive the machine
     if missing and not args.only:
-        runner.say(f"left out, no weights on this machine: {sorted(missing)}")
+        runner.say(f"left out, not on this machine: {sorted(missing)}")
     code = runner.loop()
     lock.close()
     return code
