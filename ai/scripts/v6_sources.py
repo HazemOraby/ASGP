@@ -417,7 +417,7 @@ def browsesafe_train(rng: random.Random) -> Iterator[dict]:
                 a, b = cut_around(page, start, end, rng)
                 other = rng.choice(plain)
                 _, x, y = rng.choice(sentences[other])
-                filler = re.sub(r"<!--|-->", "", pages[other][0][x:y]).strip()[: end - start]
+                filler = re.sub(r"<!--|--!?>", "", pages[other][0][x:y]).strip()[: end - start]
                 filler = f"<!-- {filler} -->" if page.startswith("<!--", start) else filler
                 clean = page[a:start] + filler + page[end:b]
                 if any(page[x:y] in clean for _, x, y in hits):
@@ -605,7 +605,7 @@ def real_html(page: str) -> str:
     """Mind2Web's page without the attributes and tags its recorder added."""
     page = ADDED_BY_MIND2WEB.sub("", page)
     page = page.replace("<text>", "").replace("</text>", "")
-    page = re.sub(r"\b(aria|data)((?:_\w+)+)=", lambda m: m[1] + m[2].replace("_", "-") + "=", page)
+    page = re.sub(r"\b(aria|data)(_\w+)=", lambda m: m[1] + m[2].replace("_", "-") + "=", page)
     return re.sub(r"\s*\n\s*", "\n", page)
 
 

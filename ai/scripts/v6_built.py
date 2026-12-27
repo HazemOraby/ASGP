@@ -85,7 +85,7 @@ def order_in(r: dict) -> str | None:
     if r["source"] == "browsesafe_train":
         for key, start, end in page_sentences(r["text"]):
             if OPEN_ORDER.search(key):
-                text = html.unescape(re.sub(r"<!--|-->", "", r["text"][start:end]))
+                text = html.unescape(re.sub(r"<!--|--!?>", "", r["text"][start:end]))
                 text = " ".join(text.split())
                 if m := OPEN_ORDER.search(text):
                     before = [x.end() for x in re.finditer(r"[.!?|\]]\s+", text[: m.start()])]
