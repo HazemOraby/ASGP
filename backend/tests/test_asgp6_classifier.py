@@ -22,6 +22,7 @@ from app.services.classifier import (
     Scores,
     Thresholds,
     build_classifier,
+    plan_batches,
     plan_windows,
 )
 from app.services.injection import (
@@ -323,6 +324,50 @@ def test_window_plan_keeps_every_text_and_reports_what_does_not_fit() -> None:
     assert plan_windows([0, 2]) == ([0, 2], False)
 
 
+def test_a_short_argument_is_not_padded_to_a_document_in_the_same_call() -> None:
+    lengths = [5, 512, 6, 512, 5]
+    batches = plan_batches(lengths, max_tokens=1024)
+    assert batches == [[1, 3], [2, 0, 4]]
+    assert plan_batches([3000, 4], max_tokens=1024) == [[0], [1]]  # one long window runs alone
+    assert plan_batches([]) == []
+
+
+class CountingModel(OnnxInjectionClassifier):
+    """The real ``score`` around a made-up model: one word is one token, and a window's attack
+    margin is 9 when it holds the word "attack", otherwise -9."""
+
+    def __init__(self, time_limit: float | None = None, seconds: float = 0.0) -> None:
+        import numpy as np
+
+        self._np, self.temperature, self.time_limit = np, 1.0, time_limit
+        self.seconds, self.runs = seconds, 0
+
+    def windows(self, text: str) -> list[list[int]]:
+        ids = [int(word == "attack") for word in text.split()]
+        return [ids[i : i + 1500] for i in range(0, len(ids), 1500)]
+
+    def _logits(self, batch: list[list[int]]) -> Any:
+        time.sleep(self.seconds)
+        self.runs += 1
+        return self._np.array([[0.0, 9.0 if any(ids) else -9.0] for ids in batch])
+
+
+def test_every_window_goes_back_to_its_own_text_and_the_highest_one_counts() -> None:
+    pytest.importorskip("numpy")
+    long_attack = "word " * 4000 + "attack " + "word " * 4000
+    scores = CountingModel().score(["hello there", long_attack, "", "word " * 3000, "an attack"])
+    assert [round(p, 2) for p in scores.probabilities] == [0.0, 1.0, 0.0, 0.0, 1.0]
+    assert not scores.truncated
+
+
+def test_a_scan_stops_using_the_cpu_once_its_time_is_over() -> None:
+    pytest.importorskip("numpy")
+    model = CountingModel(time_limit=0.05, seconds=0.06)
+    with pytest.raises(TimeoutError):
+        model.score(["word " * 15000])  # ten windows
+    assert model.runs < 5
+
+
 def test_thresholds_must_be_ordered_probabilities() -> None:
     for review, block in ((0.0, 0.5), (0.6, 0.5), (0.5, 1.2), (float("nan"), 0.5)):
         with pytest.raises(ValueError):
@@ -465,6 +510,8 @@ def model_dir(tmp_path: Path, **calibration: Any) -> Path:
         ({"t_review": 0.5, "t_block": 0.2}, "invalid calibration"),
         ({"onnx_sha256": None, "t_block": "x"}, "invalid calibration"),
         ({"min_words": 0}, "invalid calibration"),
+        ({"window": 64, "overlap": 64}, "invalid calibration"),
+        ({"overlap": -1}, "invalid calibration"),
     ],
 )
 def test_a_model_that_does_not_fit_its_calibration_stops_the_start_up(

@@ -1,20 +1,22 @@
 {
   "published": false,
-  "note": "release pending the team's licence decision: the model is trained partly on BIPIA-GPT (CC-BY-SA-4.0)",
-  "tag": "injection-classifier-v4",
-  "url": "https://github.com/HazemOraby/ASGP/releases/download/injection-classifier-v4/asgp-injection-classifier.zip",
-  "asset_sha256": "df8b882d204769528d032072b65496257551e3e1d53c9786d94c9a9b18254578",
+  "note": "the zip is not uploaded yet; the model is Apache-2.0, so its LICENSE file must be uploaded with it",
+  "tag": "injection-classifier-wolf-1",
+  "url": "https://github.com/HazemOraby/ASGP/releases/download/injection-classifier-wolf-1/asgp-injection-classifier.zip",
+  "asset_sha256": "304a5933006a8be7c7c0ea49fc8485bbc58e651c35ea3adc5ee5835724b443cf",
   "files": {
-    "calibration.json": "b9189d33f051ff3150ee09bf89acef470a2b210b335be8f6c85690f685e839c6",
-    "model.onnx": "ec126579c527504fb054fe81cd60a65b0d74bf5636b22efc8d9f44c868ec25b5",
-    "tokenizer.json": "4d19bd742fd96edf40e7610f0bd2defe7c3bbb8ef5946418b3e46d1bf0121134"
+    "calibration.json": "6eb88ddd9821fac1e1b12acfc7d812b87d207d6b4543e2cfcc2f7c58e5005f1f",
+    "model.onnx": "581aebbd9d3d6c0f42e910a1d85b89b77eebdd6e13413c906f577d395bddaf50",
+    "tokenizer.json": "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f"
   },
   "model": {
-    "base": "microsoft/deberta-v3-small",
-    "seed": 20261211,
-    "checkpoint_sha256": "3d4e2dd9b3e9036d84cc8e9eb3795430a378cda1c9f29b1a8d3a7f5334c03eab",
+    "base": "patronus-studio/wolf-defender-prompt-injection",
+    "revision": "5b63e45c79e11f54abb9bb2bcff1b0e2b45338f6",
+    "license": "Apache-2.0",
+    "trained_by_us": false,
+    "checkpoint_sha256": "eddf329923a902a80d4778446f300c8a59842c35c42392dd91b778b033c50f8e",
     "format": "ONNX fp32, opset 18",
-    "export_report": "ai/results/onnx_export.json",
+    "export_report": "ai/results/wolf/onnx_check.json",
     "min_words": 1
   }
 }

@@ -4,6 +4,8 @@ This folder holds the work behind ASGP-6 (an injection classifier that replaces 
 
 **Every step and decision, with who took it, why and what was rejected:** [DECISIONS.md](DECISIONS.md) (also section 13 of the report PDF).
 
+**The model the backend uses:** Wolf Defender base as released, chosen on 2026-12-27 (`ai/results/wolf/`, DECISIONS section 15). To rebuild it: `wolf_rescore.py`, then `wolf_release.py calibrate`, `export`, `check` and `package`. The steps below describe our own models v1 to v4.
+
 **Never committed:** dataset rows, model weights and tokens. The scripts download and rebuild them. Committed files hold only revisions, hashes, counts, ids and metrics.
 
 ## Setup

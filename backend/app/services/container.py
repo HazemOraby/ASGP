@@ -39,7 +39,7 @@ class PipelineOptions:
     alignment_calibration: str = ""
     injection_classifier: str = "none"
     injection_model_dir: str = ""
-    injection_timeout_seconds: float = 2.0
+    injection_timeout_seconds: float = 4.0
     judge: str = "none"
     ollama_url: str = "http://127.0.0.1:11434"
     judge_model: str = "qwen2.5:3b"
@@ -91,7 +91,11 @@ def build_container(
     # Built before anything else that could be slow: a bad model stops the start-up here.
     if injection is None:
         injection = InjectionDetector(
-            build_classifier(options.injection_classifier, model_dir=options.injection_model_dir),
+            build_classifier(
+                options.injection_classifier,
+                model_dir=options.injection_model_dir,
+                time_limit=options.injection_timeout_seconds,
+            ),
             timeout_seconds=options.injection_timeout_seconds,
         )
     if judge is None:

@@ -217,7 +217,7 @@ def test_all_locked_sets_together_add_up_the_counts_by_hand() -> None:
 def test_the_committed_final_run_shows_all_sets_together() -> None:
     page = report.build()
     assert "All locked sets together" in page and "Mean of the sets&#x27; accuracies" in page
-    assert "all sets together (deployed detector)" in page  # at a glance
+    assert "all sets together (whole detector)" in page  # at a glance
 
 
 def test_the_decision_log_is_shown_as_written(tmp_path, monkeypatch) -> None:

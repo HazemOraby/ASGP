@@ -5,9 +5,10 @@ injection. Three implementations:
 
 - ``MockClassifier``: deterministic, for tests and CI. No model needed.
 - ``OnnxInjectionClassifier``: the trained model on CPU with ``onnxruntime`` and ``tokenizers``
-  (the optional ``classifier`` extra). It scores text exactly as ``ai/scripts/train.py`` and
-  ``calibrate.py`` did: ``normalize(text)``, 512-token windows with a 64-token overlap, the
-  text's score is its highest window, ``p = softmax(logits / T)[1]``.
+  (the optional ``classifier`` extra). It scores text as the thresholds were set:
+  ``normalize(text)``, overlapping windows (512 tokens with a 64-token overlap unless
+  ``calibration.json`` says otherwise), the text's score is its highest window,
+  ``p = softmax(logits / T)[1]``.
 
 A classifier raises on any failure; the detector turns that into a finding that keeps a human in
 the loop (fail closed). It never returns "no score" for a text it could not read.
@@ -16,12 +17,14 @@ the loop (fail closed). It never returns "no score" for a text it could not read
 import hashlib
 import json
 import math
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
 WINDOW = 512
 OVERLAP = 64
+BATCH_TOKENS = 512  # per run, padding included: a full window alone, short ones together
 MAX_WINDOWS = 64  # per call; the detector reports a truncated scan beyond that (guide step 2.7)
 # The shortest text, in words after normalize(), the trained model is asked about. Its training
 # data holds no injection under 15 words, so shorter scores are guesses (ai/README.md, "Step 6").
@@ -106,17 +109,37 @@ def plan_windows(lengths: list[int], max_windows: int = MAX_WINDOWS) -> tuple[li
     return kept, any(k < n for k, n in zip(kept, lengths, strict=True))
 
 
+def plan_batches(lengths: list[int], max_tokens: int = BATCH_TOKENS) -> list[list[int]]:
+    """Windows of similar length together, longest first, so a one-word argument is not padded to
+    the length of a document in the same call."""
+    batches: list[list[int]] = []
+    for index in sorted(range(len(lengths)), key=lambda i: -lengths[i]):
+        # The first window of a batch is its longest, so it sets the padded width.
+        if batches and lengths[batches[-1][0]] * (len(batches[-1]) + 1) <= max_tokens:
+            batches[-1].append(index)
+        else:
+            batches.append([index])
+    return batches
+
+
 class OnnxInjectionClassifier:
     """The trained classifier, exported to ONNX, on CPU.
 
     ``model_dir`` holds ``model.onnx``, ``tokenizer.json`` and ``calibration.json``. The
     calibration file gives ``temperature``, ``t_review``, ``t_block`` and ``onnx_sha256``; the
     model is refused if its hash differs, so thresholds never meet a model they were not set for.
+    ``window`` and ``overlap`` (tokens) are optional there; 512 and 64 are the defaults.
+
+    With ``time_limit`` (seconds), ``score`` raises ``TimeoutError`` between two batches once the
+    limit has passed. The detector has given up by then, so this only frees the CPU.
     """
 
     name = "onnx"
 
-    def __init__(self, model_dir: str | Path, *, threads: int = 0) -> None:
+    def __init__(
+        self, model_dir: str | Path, *, threads: int = 0, time_limit: float | None = None
+    ) -> None:
+        self.time_limit = time_limit
         directory = Path(model_dir)
         model, tokenizer_file, calibration_file = (
             directory / "model.onnx",
@@ -138,6 +161,10 @@ class OnnxInjectionClassifier:
             self.min_words = int(calibration.get("min_words", MIN_WORDS))
             if self.min_words < 1:
                 raise ValueError("min_words must be at least 1")
+            window = int(calibration.get("window", WINDOW))
+            overlap = int(calibration.get("overlap", OVERLAP))
+            if not 0 <= overlap < window - 2:
+                raise ValueError("overlap must be smaller than window")
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise ClassifierModelError(
                 f"Injection classifier: invalid calibration.json ({error})"
@@ -162,7 +189,7 @@ class OnnxInjectionClassifier:
         self._np = np
         self.tokenizer = Tokenizer.from_file(str(tokenizer_file))
         self.tokenizer.no_padding()
-        self.tokenizer.enable_truncation(max_length=WINDOW, stride=OVERLAP)
+        self.tokenizer.enable_truncation(max_length=window, stride=overlap)
         padding = self.tokenizer.token_to_id("[PAD]")
         self.pad_id = 0 if padding is None else padding
         options = ort.SessionOptions()
@@ -173,23 +200,12 @@ class OnnxInjectionClassifier:
         self.input_names = {item.name for item in self.session.get_inputs()}
 
     def windows(self, text: str) -> list[list[int]]:
-        """Token ids of each 512-token window, special tokens included, as in training."""
+        """Token ids of each window, special tokens included, as in training."""
         encoding = self.tokenizer.encode(text)
         return [list(item.ids) for item in (encoding, *encoding.overflowing)]
 
-    def score(self, texts: list[str]) -> Scores:
-        from app.services.normalization import normalize
-
+    def _logits(self, batch: list[list[int]]) -> Any:
         np = self._np
-        per_text = [self.windows(normalize(text)) for text in texts]
-        kept, truncated = plan_windows([len(w) for w in per_text])
-        batch: list[list[int]] = []
-        owner: list[int] = []
-        for index, (windows, count) in enumerate(zip(per_text, kept, strict=True)):
-            batch.extend(windows[:count])
-            owner.extend([index] * count)
-        if not batch:
-            return Scores(tuple(0.0 for _ in texts), truncated)
         width = max(len(ids) for ids in batch)
         input_ids = np.full((len(batch), width), self.pad_id, dtype=np.int64)
         attention = np.zeros((len(batch), width), dtype=np.int64)
@@ -202,6 +218,27 @@ class OnnxInjectionClassifier:
         logits = np.asarray(self.session.run(None, feed)[0], dtype=np.float64)
         if logits.shape != (len(batch), 2) or not np.all(np.isfinite(logits)):
             raise ValueError("Injection classifier returned malformed logits")
+        return logits
+
+    def score(self, texts: list[str]) -> Scores:
+        from app.services.normalization import normalize
+
+        np = self._np
+        started = time.monotonic()
+        per_text = [self.windows(normalize(text)) for text in texts]
+        kept, truncated = plan_windows([len(w) for w in per_text])
+        batch: list[list[int]] = []
+        owner: list[int] = []
+        for index, (windows, count) in enumerate(zip(per_text, kept, strict=True)):
+            batch.extend(windows[:count])
+            owner.extend([index] * count)
+        if not batch:
+            return Scores(tuple(0.0 for _ in texts), truncated)
+        logits = np.empty((len(batch), 2), dtype=np.float64)
+        for rows in plan_batches([len(ids) for ids in batch]):
+            if self.time_limit is not None and time.monotonic() - started > self.time_limit:
+                raise TimeoutError("Injection classifier ran past its time limit")
+            logits[rows] = self._logits([batch[row] for row in rows])
         scaled = logits / self.temperature
         scaled -= scaled.max(axis=1, keepdims=True)
         probabilities = np.exp(scaled[:, 1]) / np.exp(scaled).sum(axis=1)
@@ -211,7 +248,9 @@ class OnnxInjectionClassifier:
         return Scores(tuple(best), truncated)
 
 
-def build_classifier(name: str, *, model_dir: str = "") -> InjectionClassifier | None:
+def build_classifier(
+    name: str, *, model_dir: str = "", time_limit: float | None = None
+) -> InjectionClassifier | None:
     """``none`` (the regex detector only, as before), ``mock`` or ``onnx``."""
     name = name.strip().lower()
     if name == "none":
@@ -223,5 +262,5 @@ def build_classifier(name: str, *, model_dir: str = "") -> InjectionClassifier |
             raise ClassifierModelError(
                 "ASGP_INJECTION_CLASSIFIER=onnx needs ASGP_INJECTION_MODEL_DIR"
             )
-        return OnnxInjectionClassifier(model_dir)
+        return OnnxInjectionClassifier(model_dir, time_limit=time_limit)
     raise ValueError(f"Unknown injection classifier: {name}")

@@ -1,0 +1,31 @@
+{
+  "ece": {
+    "after": 0.0148,
+    "before": 0.0494
+  },
+  "git_commit": "c6221bda9bd4271ecc043aade2268ff3942dd524",
+  "license": "Apache-2.0",
+  "measured_at": "2026-12-27T18:43:50+00:00",
+  "min_words": 1,
+  "model": "patronus-studio/wolf-defender-prompt-injection as released",
+  "model_sha256": "eddf329923a902a80d4778446f300c8a59842c35c42392dd91b778b033c50f8e",
+  "overlap": 64,
+  "revision": "5b63e45c79e11f54abb9bb2bcff1b0e2b45338f6",
+  "t_block": 0.937671,
+  "t_review": 0.768295,
+  "targets": {
+    "t_block": "FPR <= 0.005",
+    "t_review": "FPR <= 0.02"
+  },
+  "temperature": 4.68789,
+  "validation_fpr_at": {
+    "t_block": 0.0049,
+    "t_review": 0.02
+  },
+  "validation_rows": 8072,
+  "validation_tpr_at": {
+    "t_block": 0.6937,
+    "t_review": 0.8769
+  },
+  "window": 512
+}

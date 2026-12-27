@@ -39,6 +39,8 @@ AI = ROOT / "ai" / "results"
 DATA = ROOT / "ai" / "data"
 LABELING = ROOT / "ai" / "labeling"
 EVALUATION = ROOT / "evaluation"
+# Not part of the unseen v6 tests: rows of the training datasets, and requests whose label is open.
+V6_APART = ("locked_known_sources", "locked_requests_to_ai")
 DECISIONS = ROOT / "ai" / "DECISIONS.md"
 OUTPUT = EVALUATION / "report"
 INK, MUTED, GRID = "#1f1f1f", "#5f5f5f", "#e6e6e6"
@@ -184,6 +186,31 @@ def light_image(path: Path) -> str:
 # --- the sections ---------------------------------------------------------------------------
 
 
+def chosen_classifier() -> list[list[str]]:
+    """The model the backend uses (Wolf Defender base), at the backend's own thresholds."""
+    scores = load(AI / "wolf" / "locked_saved_scores.json")
+    app = load(EVALUATION / "wolf" / "agent_calls" / "results.json")
+    if not scores or not app:
+        return []
+    unseen = [v for k, v in scores.items() if k not in V6_APART]
+    parts = []
+    for name, action in (("t_review", "stopped or sent to a person"), ("t_block", "blocked")):
+        caught = [v["caught"][name] for v in unseen if "caught" in v]
+        harmless = [v["false_alarms"] for v in unseen if "false_alarms" in v]
+        wrong = sum(h["texts"] * h[name] for h in harmless) / sum(h["texts"] for h in harmless)
+        parts.append(f"{pct(sum(caught) / len(caught))} {action} (FPR {pct(wrong)})")
+    calls = app["modes"]["tier1"]["by_dataset"]["agentdojo"]
+    label = "Chosen for the backend: Wolf Defender base as released"
+    return [
+        ["12. v6 tests", f"{label}, its thresholds, unseen tests", "; ".join(parts)],
+        [
+            "12. v6 tests",
+            f"{label}, AgentDojo calls in the app (tier1)",
+            f"TPR {pct(calls['tpr'])} at FPR {pct(calls['fpr'])}; v4: section 5",
+        ],
+    ]
+
+
 def glance_section() -> str:
     """One table of headline comparisons, each read from the same file as its section below."""
     rows: list[list[str]] = []
@@ -326,7 +353,7 @@ def glance_section() -> str:
     rows.append(
         [
             "10. Locked test sets",
-            "Scored once with the final model, all sets together (deployed detector)",
+            "Scored once with v4, our own model, all sets together (whole detector)",
             (
                 f"accuracy {pct(together[0]['accuracy'])} (TPR {pct(together[0]['tpr'])}, FPR "
                 f"{pct(together[0]['fpr'])}) at review; {pct(together[1]['accuracy'])} (TPR "
@@ -350,6 +377,7 @@ def glance_section() -> str:
         for i, (name, r) in enumerate(order)
         if i < 3 or name.startswith("asgp-v4")
     ]
+    rows += chosen_classifier()
     return "<h2>At a glance</h2>" + table(
         ["Section", "Comparison", "Result"],
         rows,
@@ -1635,7 +1663,7 @@ def benchmark_runs(root: Path) -> tuple[dict, dict[str, dict], dict, dict | None
 
 
 def model_change_section() -> str:
-    out = ["<h2>9. The benchmarks with the earlier classifier and the shipped one</h2>"]
+    out = ["<h2>9. The benchmarks with v2 and v4</h2>"]
     before = benchmark_runs(EVALUATION / "history" / "model-v2")
     after = benchmark_runs(EVALUATION)
     if not (before[0] and before[2] and after[0] and after[2]):

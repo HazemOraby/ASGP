@@ -173,7 +173,11 @@ Each event's hash = SHA-256 over the event and the previous hash; the chain head
 
 Full story with every decision: `ai/DECISIONS.md`; numbers and model card: `ai/README.md`; rendered report: `evaluation/report/ASGP_AI_REPORT.pdf` (`python -m demo.report_pdf`).
 
-### Injection classifier (shipped model **v4**)
+### Injection classifier (chosen model: **Wolf Defender base**, since 2026-12-27)
+- `patronus-studio/wolf-defender-prompt-injection` (Apache-2.0) exactly as released, chosen by the owner from the models we compared: 63.9% of the attacks in eleven unseen tests at 1% false alarms, against 5.7% for our own v4. Served as fp32 ONNX on the CPU with 512-token windows, highest window wins; thresholds from the v6 validation split (`ai/results/wolf/`). About 0.85 s per full window; the time limit is 4 s. In the app: `evaluation/wolf/`. Reasons: `ai/DECISIONS.md`, section 15.
+- The release zip is prepared but **not uploaded** (`ai/config/model_release.json`).
+
+**The former model, v4** (its numbers stay for comparison):
 - `microsoft/deberta-v3-small` fine-tuned on Colab (3 seeds, chosen seed 20261211), served as **fp32 ONNX on the CPU** (int8 was rejected: accuracy collapsed). 512-token windows with 64-token overlap, highest window wins, temperature-calibrated; `t_review` (≥ adds 45 → ESCALATE on a low tool) and `t_block` (≥ adds 80 → BLOCK). A classifier failure, timeout or truncated scan adds 45 and the judge can never relax it.
 - Before scoring, `normalize()` makes hidden text readable (invisible characters, URL codes, Base64, Unicode tag letters). Text hidden in tag letters is also blocked by a fixed rule (`HIDDEN_TAG_LETTERS`, 80), with or without a classifier; only the flag emoji of England, Scotland and Wales are allowed.
 - Training data: PromptShield, BIPIA-GPT (CC-BY-SA-4.0), deepset prompt-injections, Gandalf ignore-instructions, script-made tool arguments and short replies, the team's hard-benign half (labelled by two people). Locked test sets were **scored once** (2026-12-17, `ai/results/final/LOCKED_RUN.json`; the script refuses a second run).

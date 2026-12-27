@@ -294,13 +294,28 @@ Written before any score of these runs was seen.
 - **Is it a mistake that the tests differ?** No. They are whole datasets that training never saw, so that the score shows how a model does on new text. By the same measures, our training sources differ from each other as much as the tests differ from training. *Rejected:* removing the test rows with new features, which would only raise the numbers.
 - **What it is good for:** a next version of the training data (v7) would need other languages, long attacks cut into windows, look-alike letters, and harmless texts with the one-sided words. *Limit:* this list was made by looking at the locked tests, so building v7 from it means that these tests become development data and new unseen ones are needed. *Who:* the owner decides.
 
+### The classifier is chosen: Wolf Defender base, as released (2026-12-27)
+
+- **ASGP uses Wolf Defender base exactly as its makers released it.** *Who:* the owner. *Why:* it caught the most attacks of the models we compared on the unseen tests (63.9% at 1% false alarms, v4 5.7%), and training it on our data gave no clear gain. *Rejected:* its own version trained on v6 (a tie, and one more file to maintain), the smaller models (faster, but behind), and building data v7 first.
+- **The backend reads it in windows of 512 tokens and takes the highest window,** not in the makers' windows of 2,048 with their smooth maximum. *Why, first:* speed. In the exported file one window of 2,048 tokens takes about 11 s on the laptop's CPU; the same text in five windows of 512 takes 3.8 s. *Why, second:* safety. The makers' rule also takes the highest "harmless" output, so harmless text around an attack weakens it: of 80 caught validation attacks placed in about 4,200 tokens of harmless text, their rule still blocked 67.5% and the highest window 77.5%. With the highest window, added text cannot hide an attack that one window shows.
+- **Accuracy did not change.** *Measured* with `ai/scripts/wolf_rescore.py` on validation and the 17 development sets; only the 4,659 texts longer than one window can differ. At the review threshold the mean over the development sets with attacks is 77.2% caught (2,048 tokens: 77.1%) and 7.45% of the harmless texts are flagged (7.57%). *Not done:* the locked tests were not scored again with the new windows.
+- **Thresholds, from validation only, with the rule used for v4:** `t_block` at no more than 0.5% false alarms (69.4% of the validation attacks caught) and `t_review` at no more than 2% (87.7%). `ai/results/wolf/calibration.json`.
+- **What to expect on unseen text.** The comparison's saved scores (makers' windows) at these thresholds, `ai/results/wolf/locked_saved_scores.json`: over the eleven unseen tests 69.6% of the attacks reach review and 42.4% are blocked, with 3.3% and 0.7% false alarms. *Weak:* log lines 22%, web pages 37%, instruction files 42% at review.
+- **Open: harmless requests to an AI.** 41.5% of `requests_to_ai` would be sent to a person and 14.7% blocked. Whether such texts are harmless in a tool call is still the owner's question from the data work.
+- **The int8 copy is rejected again.** *Why:* it changed 11 of 72 decisions in a trial on validation texts. The float32 file changed none of 142, with a largest difference of 0.0007 in probability (`onnx_check.json`).
+- **The backend changed in three places.** Window and overlap can come from `calibration.json`. Short windows of similar length run together and a full window runs alone, so a one-word argument is no longer padded to the length of a document in the same call. A scan that ran out of time stops after the window it is reading, instead of using the CPU to the end.
+- **The time limit goes from 2 to 4 seconds** (`ASGP_INJECTION_TIMEOUT_SECONDS`). *Why:* one full window takes about 0.85 s, so 2 s would send most longer texts to a person. *Why not more:* clients must wait at least 5 s longer than the judge and the classifier together (ASGP-99). A text over about 2,000 tokens still runs out of time on this laptop and goes to a person.
+- **In the app** (95 lab scenarios): every decision is the same as without a classifier, and the median check takes 54 ms instead of 7.
+- **On the agent calls of AgentDojo and InjecAgent** (`evaluation/wolf/`, with the calibrated alignment model, as for v4): false alarms on AgentDojo fall from 20.1% to 11.1%, and none of the 199 right calls is blocked (v4: 15). Wrong calls flagged fall from 67.1% to 61.8%; InjecAgent stays at 34.4%.
+- **The licence question of v4 does not apply to this model:** it is Apache-2.0 and not trained on our data. The release is prepared (`ai/config/model_release.json`) but not uploaded; its LICENSE file must go with it. v4's release file is kept in `ai/results/history/model-v4/`.
+
 ## 16. Better data and more models for the alignment check and the judge (2026-12-26)
 
 This section is in the ASGP-7 pull request (#209).
 
 ## 17. Open decisions
 
-- **The licence** of the trained weights, given BIPIA-GPT's CC-BY-SA, Enron without a stated licence, and PromptShield, whose paper says it contains Alpaca text (non-commercial) although the dataset is tagged Apache-2.0 (the team). Until then the release and the labelled hard-benign file stay unpublished.
+- **The licence** of our own trained weights (v1 to v4; the chosen Wolf Defender base is Apache-2.0), given BIPIA-GPT's CC-BY-SA, Enron without a stated licence, and PromptShield, whose paper says it contains Alpaca text (non-commercial) although the dataset is tagged Apache-2.0 (the team). Until then the release and the labelled hard-benign file stay unpublished.
 - **The error grouping** of the final evaluation's mistakes (two people, at least 50 rows).
 - **The judge on A01/A02** (may it relax calls the lab expects a person to see?).
 - **Production with the classifier off** (should production refuse `ASGP_INJECTION_CLASSIFIER=none`?).
