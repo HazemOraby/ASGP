@@ -206,17 +206,17 @@ class ManagedUpstream:
                     )
                 )
                 target = streamable_http_client(self.config.url or "", http_client=http)
-            client = await asyncio.wait_for(
-                stack.enter_async_context(
+            # Not asyncio.wait_for: before Python 3.12 it runs the connection in a task of its own,
+            # and anyio then refuses to close it from this one (ASGP-102).
+            async with asyncio.timeout(self.config.timeout_seconds):
+                client = await stack.enter_async_context(
                     Client(
                         target,
                         read_timeout_seconds=self.config.timeout_seconds,
                         message_handler=self._on_message,
                         **upstream_client_options(self.config.name),
                     )
-                ),
-                timeout=self.config.timeout_seconds,
-            )
+                )
             check_refused_capabilities(client, self.config.name)
             tools = await asyncio.wait_for(client.list_tools(), timeout=self.config.timeout_seconds)
         except BaseException:

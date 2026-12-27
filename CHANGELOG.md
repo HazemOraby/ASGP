@@ -9,9 +9,20 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ### asgp-sdk
 
+- `ASGPClient` and `AsyncASGPClient` wait 20 s by default instead of 5 s, longer than the backend's
+  judge and classifier timeouts together. A slow judge no longer ends in `ASGP_UNAVAILABLE` while
+  the backend still records a decision (ASGP-99).
+- The Claude Agent SDK `PostToolUse` hook says that a tool output was quarantined, with the finding
+  codes, instead of reporting a failed scan (ASGP-100).
 - Fixed: the raw tool loop and the OpenAI Agents output guardrail scan the real characters of a
   structured tool result. They were scanned as `\uXXXX` codes, which hid invisible letters from
   the scanner.
+
+### asgp-gateway
+
+- `asgp.timeout_seconds` defaults to 20 s instead of 10 s (ASGP-99).
+- A normal stdio disconnect no longer prints a `RuntimeError` traceback (ASGP-101), and closing an
+  upstream works on Python 3.11 too (ASGP-102).
 
 ## [0.1.0] - 2026-12-12
 

@@ -41,6 +41,12 @@ def same(a: Path, b: Path) -> bool:
         return ImageChops.difference(x.convert("RGB"), y.convert("RGB")).getbbox() is None
 
 
+def blank(path: Path) -> bool:
+    """One colour only: the page has not painted yet."""
+    with Image.open(path) as image:
+        return all(low == high for low, high in image.convert("RGB").getextrema())
+
+
 def main(src: str, out: str) -> None:
     folder = Path(src)
     shots = frames(folder)
@@ -53,6 +59,8 @@ def main(src: str, out: str) -> None:
     keep: list[tuple[Path, float, bool]] = []
     for i, (path, t) in enumerate(shots):
         nxt = shots[i + 1][1] if i + 1 < len(shots) else t + LAST_HOLD
+        if not keep and blank(path):
+            continue  # the first frame is what a still preview of the GIF shows
         dur = min(nxt - t, MAX_GAP)
         held = i in hold_at
         if keep and same(keep[-1][0], path):

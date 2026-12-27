@@ -9,6 +9,15 @@ for (const storage of ['localStorage', 'sessionStorage'] as const) {
 }
 clearLegacyKeys()
 
+export class ApiError extends Error {
+  readonly status?: number
+  constructor(message: string, status?: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 async function request<T>(path:string, init?:RequestInit):Promise<T>{
   const response=await fetch(`${BASE_URL}${path}`,{...init,credentials:'include',headers:{'Content-Type':'application/json','X-ASGP-Browser':'1',...init?.headers}})
   if (!response.ok) {
@@ -21,7 +30,7 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
         message = detail.map(item => item?.msg).filter(msg => typeof msg === 'string').join('; ') || message
       }
     } catch { /* response was not JSON */ }
-    throw new Error(message)
+    throw new ApiError(message, response.status)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>

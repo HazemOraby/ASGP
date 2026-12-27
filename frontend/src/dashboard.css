@@ -56,7 +56,7 @@ main { width: 100%; max-width: 1360px; padding: 1.75rem clamp(1rem, 3.5vw, 3rem)
 /* Outcomes: the only place outcome colours appear. */
 .decision { display: inline-block; padding: .1rem .5rem; border-radius: 4px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
 .decision.allow { color: var(--allow); background: var(--allow-soft); }
-.decision.block { color: var(--block); background: var(--block-soft); }
+.decision.block, .decision.quarantine { color: var(--block); background: var(--block-soft); }
 .decision.escalate { color: var(--escalate); background: var(--escalate-soft); }
 .risk-low { color: var(--allow); }
 .risk-medium { color: var(--escalate); }
@@ -140,10 +140,11 @@ main { width: 100%; max-width: 1360px; padding: 1.75rem clamp(1rem, 3.5vw, 3rem)
 .drawer-backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: flex-end; background: rgba(15, 18, 22, .45); }
 .drawer { width: min(560px, 100%); height: 100%; overflow: auto; background: var(--surface); border-left: 1px solid var(--rule); }
 .drawer-head { display: flex; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.3rem; border-bottom: 1px solid var(--rule); border-top: 4px solid var(--rule); }
+.drawer-head > div { min-width: 0; }
 .drawer-head.outcome-allow { border-top-color: var(--allow); }
 .drawer-head.outcome-block { border-top-color: var(--block); }
 .drawer-head.outcome-escalate { border-top-color: var(--escalate); }
-.drawer-head h2 { margin: .5rem 0 .15rem; font-family: var(--mono); font-weight: 500; }
+.drawer-head h2 { margin: .5rem 0 .15rem; font-family: var(--mono); font-weight: 500; overflow-wrap: anywhere; }
 .drawer-head p { margin: 0; color: var(--muted); font-size: .85rem; }
 .drawer-head button { align-self: flex-start; border: 0; background: transparent; color: var(--muted); }
 .drawer section { padding: 1.1rem 1.3rem; border-bottom: 1px solid var(--rule); }
@@ -282,7 +283,11 @@ pre { margin: 0; padding: .8rem .9rem; overflow: auto; border: 1px solid var(--r
   .sessions-layout, .approval-compare, .trace { grid-template-columns: 1fr; }
   .policy-grid { grid-template-columns: 1fr; }
   .detail-head, .approval-top, .waiting-strip { flex-direction: column; align-items: flex-start; }
+  .approval-card, .approval-top > div { min-width: 0; max-width: 100%; }
+  .approval-top h3, .reasons code { overflow-wrap: anywhere; }
   .approval-meta { justify-items: start; }
   .event { grid-template-columns: 5.8rem minmax(0, 1fr); }
-  .event-meta { grid-column: 2; }
+  .event-meta { grid-column: 2; flex-wrap: wrap; row-gap: .25rem; column-gap: .75rem; min-width: 0; max-width: 100%; }
+  .event-meta small { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .event-main strong { overflow-wrap: anywhere; }
 }
