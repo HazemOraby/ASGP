@@ -7,6 +7,12 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
 
 ## [Unreleased]
 
+### asgp-sdk
+
+- Fixed: the raw tool loop and the OpenAI Agents output guardrail scan the real characters of a
+  structured tool result. They were scanned as `\uXXXX` codes, which hid invisible letters from
+  the scanner.
+
 ## [0.1.0] - 2026-12-12
 
 First packaged release.

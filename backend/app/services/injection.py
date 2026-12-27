@@ -11,6 +11,10 @@ Without a classifier the detector behaves exactly as before ASGP-6. With one (gu
 | text not fully scanned      | ``INJECTION_SCAN_TRUNCATED``       | 45         |
 | under ``min_words`` words   | not scored: the regex alone, exactly as before ASGP-6 |
 
+One rule stands outside the table: text hidden in invisible Unicode tag letters is always
+``HIDDEN_TAG_LETTERS`` (80, BLOCK), with or without a classifier. Honest text has no use for them
+except three flag emoji, so no score can weaken it and the scan limits do not apply to it.
+
 45 on its own reaches ESCALATE on any tool, so nothing the classifier is unsure about, and no
 failure, can end in ALLOW. The demotion is the team's option B: a regex hit the classifier
 judges benign (text that quotes attack words, scenario L03) goes to a human instead of an
@@ -29,6 +33,7 @@ demotion stays for longer text, where quoted attack language (L03) lives.
 """
 
 import concurrent.futures
+import json
 import logging
 import re
 from typing import Any
@@ -40,7 +45,7 @@ from app.domain.security import (
     SecurityFinding,
 )
 from app.services.classifier import InjectionClassifier
-from app.services.normalization import normalize
+from app.services.normalization import has_tag_letters, normalize
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +53,7 @@ HIGH = "INJECTION_CLASSIFIER_HIGH"
 SUSPECT = "INJECTION_CLASSIFIER_SUSPECT"
 UNAVAILABLE = "INJECTION_CLASSIFIER_UNAVAILABLE"
 TRUNCATED = "INJECTION_SCAN_TRUNCATED"
+HIDDEN = "HIDDEN_TAG_LETTERS"
 # The injection scan could not vouch for the text: no judge or pre-approval may relax these.
 SCAN_GAPS = frozenset({UNAVAILABLE, TRUNCATED})
 REVIEW_DELTA = 45
@@ -235,6 +241,21 @@ class InjectionDetector:
             risk_delta=risk_delta,
         )
 
+    def _hidden(self, text: str) -> list[SecurityFinding]:
+        """The fixed rule for tag letters, outside ``_scan`` so that option B cannot reach it."""
+        if not has_tag_letters(text):
+            return []
+        return [
+            self._finding(
+                FindingKind.PROMPT_INJECTION,
+                HIDDEN,
+                "Text is hidden in invisible Unicode tag letters; raw content omitted.",
+                severity=FindingSeverity.CRITICAL,
+                confidence=1.0,
+                risk_delta=BLOCK_DELTA,
+            )
+        ]
+
     @staticmethod
     def _strongest(findings: list[SecurityFinding]) -> list[SecurityFinding]:
         """One finding per code, the one with the highest risk_delta (the first on ties)."""
@@ -246,7 +267,7 @@ class InjectionDetector:
         return list(unique.values())
 
     def scan_text(self, content: str) -> ContentScanResult:
-        findings = self._scan([content], gaps=False)
+        findings = self._hidden(content) + self._scan([content], gaps=False)
         if self.classifier is not None:
             findings = self._strongest(findings)
         return ContentScanResult(
@@ -278,5 +299,8 @@ class InjectionDetector:
                     collect(item, depth + 1)
 
         collect(parameters)
+        # The tag-letter rule reads everything, names of nested fields included.
+        hidden = self._hidden(json.dumps(parameters, ensure_ascii=False, default=str))
         # Without a classifier, skipped text stays unreported, exactly as before ASGP-6.
-        return self._strongest(self._scan(texts, gaps=skipped and self.classifier is not None))
+        gaps = skipped and self.classifier is not None
+        return self._strongest(hidden + self._scan(texts, gaps=gaps))
