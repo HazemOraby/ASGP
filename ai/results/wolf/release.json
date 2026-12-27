@@ -1,0 +1,10 @@
+{
+  "asset": "asgp-injection-classifier.zip",
+  "asset_bytes": 1150203120,
+  "asset_sha256": "304a5933006a8be7c7c0ea49fc8485bbc58e651c35ea3adc5ee5835724b443cf",
+  "files": {
+    "calibration.json": "6eb88ddd9821fac1e1b12acfc7d812b87d207d6b4543e2cfcc2f7c58e5005f1f",
+    "model.onnx": "581aebbd9d3d6c0f42e910a1d85b89b77eebdd6e13413c906f577d395bddaf50",
+    "tokenizer.json": "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f"
+  }
+}

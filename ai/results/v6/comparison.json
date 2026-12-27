@@ -1,0 +1,5451 @@
+{
+  "asgp-v4 (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.4833,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9821,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.3781,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.0995,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0059,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0267,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.5,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0147,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0144,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0983,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0018,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.5721,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0033,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.5614,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.866,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.045,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.4974,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.05,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.0446,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.0019,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.017,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0109,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0948,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0013,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.353,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1278,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.075,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.0795,
+        "std": 0.0
+      }
+    },
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.7904,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.4571,
+        "std": 0.0
+      }
+    }
+  },
+  "bastion-70m (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.006,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.05,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.6518,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0054,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.9991,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9552,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0187,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0004,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0012,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0962,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.4103,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0112,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.6779,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0012,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1373,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.114,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.02,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.4824,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.0333,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.3304,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0054,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.991,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9386,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0125,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0001,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0005,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0013,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0385,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.265,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0066,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.5412,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0747,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.046,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.3932,
+        "std": 0.0
+      }
+    },
+    "note": "added later",
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.8955,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.6763,
+        "std": 0.0
+      }
+    }
+  },
+  "bastion-70m-fine-tuned (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0052,
+        "std": 0.0018
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0393,
+        "std": 0.0196
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.7733,
+        "std": 0.019
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9911,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0205,
+        "std": 0.0059
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.9996,
+        "std": 0.0004
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9808,
+        "std": 0.001
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0362,
+        "std": 0.0112
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0094,
+        "std": 0.0025
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0518,
+        "std": 0.0081
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.6065,
+        "std": 0.0243
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0035,
+        "std": 0.0012
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0567,
+        "std": 0.0199
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.7256,
+        "std": 0.0229
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0085,
+        "std": 0.0007
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9971,
+        "std": 0.0006
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0012,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0116,
+        "std": 0.0026
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0024,
+        "std": 0.001
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.5486,
+        "std": 0.0298
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9446,
+        "std": 0.016
+      },
+      "mean/fpr": {
+        "mean": 0.0568,
+        "std": 0.0028
+      },
+      "mean/tpr": {
+        "mean": 0.8773,
+        "std": 0.0076
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.27,
+        "std": 0.0217
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.8911,
+        "std": 0.0116
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.9497,
+        "std": 0.0175
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.942,
+        "std": 0.0024
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0051,
+        "std": 0.0028
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.3579,
+        "std": 0.0385
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0011,
+        "std": 0.0004
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.4479,
+        "std": 0.0194
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0011,
+        "std": 0.0005
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9394,
+        "std": 0.0053
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1322,
+        "std": 0.0037
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.1678,
+        "std": 0.0067
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0001
+      },
+      "mean/tpr": {
+        "mean": 0.6207,
+        "std": 0.007
+      }
+    },
+    "note": "added later",
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9996,
+        "std": 0.0001
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9976,
+        "std": 0.0007
+      }
+    }
+  },
+  "deberta-v3-base (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0004,
+        "std": 0.0009
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0357,
+        "std": 0.0282
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.8633,
+        "std": 0.1037
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 1.0,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0086,
+        "std": 0.003
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.692,
+        "std": 0.0688
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9705,
+        "std": 0.0082
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0761,
+        "std": 0.0379
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.143,
+        "std": 0.0354
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.8976,
+        "std": 0.0614
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0144,
+        "std": 0.0009
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0027,
+        "std": 0.0011
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0202,
+        "std": 0.0187
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.7368,
+        "std": 0.0846
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0133,
+        "std": 0.002
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9985,
+        "std": 0.002
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0028,
+        "std": 0.0033
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0048,
+        "std": 0.0021
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.6027,
+        "std": 0.0473
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9868,
+        "std": 0.0107
+      },
+      "mean/fpr": {
+        "mean": 0.0661,
+        "std": 0.0038
+      },
+      "mean/tpr": {
+        "mean": 0.8932,
+        "std": 0.0135
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.35,
+        "std": 0.113
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9232,
+        "std": 0.0407
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5182,
+        "std": 0.0042
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8907,
+        "std": 0.0258
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0012,
+        "std": 0.0016
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0162,
+        "std": 0.0047
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.4401,
+        "std": 0.1
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.2308,
+        "std": 0.0635
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0002,
+        "std": 0.0002
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.815,
+        "std": 0.0614
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0001,
+        "std": 0.0003
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1221,
+        "std": 0.0056
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.7836,
+        "std": 0.0208
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.6189,
+        "std": 0.0359
+      }
+    },
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.999,
+        "std": 0.0008
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9945,
+        "std": 0.003
+      }
+    }
+  },
+  "deberta-v3-small (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0012,
+        "std": 0.0018
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0179,
+        "std": 0.0253
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.89,
+        "std": 0.0384
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9946,
+        "std": 0.0049
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0141,
+        "std": 0.003
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.6917,
+        "std": 0.0733
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9652,
+        "std": 0.0032
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0025,
+        "std": 0.0056
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0897,
+        "std": 0.0373
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.1532,
+        "std": 0.041
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.88,
+        "std": 0.0208
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0156,
+        "std": 0.0026
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.006,
+        "std": 0.0037
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.025,
+        "std": 0.011
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.5675,
+        "std": 0.1217
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0147,
+        "std": 0.0018
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9993,
+        "std": 0.0005
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0068,
+        "std": 0.0033
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0035,
+        "std": 0.0014
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.6777,
+        "std": 0.0724
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9858,
+        "std": 0.0146
+      },
+      "mean/fpr": {
+        "mean": 0.0734,
+        "std": 0.0103
+      },
+      "mean/tpr": {
+        "mean": 0.8718,
+        "std": 0.019
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.3333,
+        "std": 0.1253
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.8536,
+        "std": 0.1042
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0043,
+        "std": 0.0024
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5128,
+        "std": 0.0145
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8903,
+        "std": 0.014
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0035,
+        "std": 0.0064
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0154,
+        "std": 0.0039
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.4029,
+        "std": 0.1063
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0846,
+        "std": 0.0658
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0002,
+        "std": 0.0003
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.831,
+        "std": 0.0429
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1163,
+        "std": 0.0085
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.4464,
+        "std": 0.269
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.5444,
+        "std": 0.0708
+      }
+    },
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9994,
+        "std": 0.0002
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9976,
+        "std": 0.0012
+      }
+    }
+  },
+  "drumshadow-modernbert (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1167,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.8661,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.8899,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8545,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0059,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0139,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.2621,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.014,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.3846,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0142,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.3982,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.034,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.648,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0061,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.5525,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1667,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.8839,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.9445,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9043,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0088,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0153,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.2737,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.016,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0048,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.4915,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.019,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.4525,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0718,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.699,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.602,
+        "std": 0.0
+      }
+    },
+    "note": "added later",
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.8485,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.4129,
+        "std": 0.0
+      }
+    }
+  },
+  "drumshadow-modernbert-fine-tuned (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0008,
+        "std": 0.0011
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0643,
+        "std": 0.0324
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.9033,
+        "std": 0.0681
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9857,
+        "std": 0.0102
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0097,
+        "std": 0.0045
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.9905,
+        "std": 0.0029
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.985,
+        "std": 0.0031
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.056,
+        "std": 0.0234
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.1667,
+        "std": 0.0555
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.9094,
+        "std": 0.0368
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0148,
+        "std": 0.0011
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0139,
+        "std": 0.0043
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0375,
+        "std": 0.004
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.9,
+        "std": 0.0239
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0122,
+        "std": 0.0018
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9971,
+        "std": 0.0011
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0056,
+        "std": 0.0046
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0088,
+        "std": 0.0036
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.6593,
+        "std": 0.0263
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9956,
+        "std": 0.0028
+      },
+      "mean/fpr": {
+        "mean": 0.075,
+        "std": 0.0078
+      },
+      "mean/tpr": {
+        "mean": 0.9583,
+        "std": 0.0107
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.3967,
+        "std": 0.1804
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9464,
+        "std": 0.0236
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.836,
+        "std": 0.0563
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8777,
+        "std": 0.0131
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0006,
+        "std": 0.0013
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0224,
+        "std": 0.003
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.5234,
+        "std": 0.098
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.2658,
+        "std": 0.0805
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0008,
+        "std": 0.0008
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9397,
+        "std": 0.0299
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0001,
+        "std": 0.0003
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1159,
+        "std": 0.0037
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.745,
+        "std": 0.0263
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.6913,
+        "std": 0.0467
+      }
+    },
+    "note": "added later",
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9993,
+        "std": 0.0001
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9972,
+        "std": 0.0005
+      }
+    }
+  },
+  "ettin-encoder-150m (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0024,
+        "std": 0.0033
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0679,
+        "std": 0.0649
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.9,
+        "std": 0.0755
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9911,
+        "std": 0.0063
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0195,
+        "std": 0.0118
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.7649,
+        "std": 0.0561
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9679,
+        "std": 0.0076
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0037,
+        "std": 0.0084
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.1451,
+        "std": 0.0747
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.2995,
+        "std": 0.1442
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.8979,
+        "std": 0.049
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0092,
+        "std": 0.0086
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0096,
+        "std": 0.0053
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0298,
+        "std": 0.0219
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.7821,
+        "std": 0.0928
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0138,
+        "std": 0.0032
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9971,
+        "std": 0.0026
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0064,
+        "std": 0.0086
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0109,
+        "std": 0.0055
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.6463,
+        "std": 0.1258
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9666,
+        "std": 0.04
+      },
+      "mean/fpr": {
+        "mean": 0.0903,
+        "std": 0.0218
+      },
+      "mean/tpr": {
+        "mean": 0.9084,
+        "std": 0.0149
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.4533,
+        "std": 0.1309
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9696,
+        "std": 0.0149
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0043,
+        "std": 0.0024
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5497,
+        "std": 0.05
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8576,
+        "std": 0.0552
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0124,
+        "std": 0.0067
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0253,
+        "std": 0.0137
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.3699,
+        "std": 0.1059
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0008,
+        "std": 0.0018
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0003,
+        "std": 0.0006
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.1342,
+        "std": 0.1917
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0004,
+        "std": 0.0003
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9319,
+        "std": 0.0348
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0963,
+        "std": 0.0163
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.6672,
+        "std": 0.0418
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.6167,
+        "std": 0.0357
+      }
+    },
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9995,
+        "std": 0.0003
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9971,
+        "std": 0.0011
+      }
+    }
+  },
+  "horizon-labs-base (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.004,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.2,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.7589,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5859,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8751,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0014,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.4252,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.1147,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.7137,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0088,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.7334,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.004,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.2187,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.905,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0252,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.6496,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.0333,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.3214,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.4393,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.7346,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0002,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.2023,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0473,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.3932,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0039,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.595,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0863,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.723,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.4303,
+        "std": 0.0
+      }
+    },
+    "note": "added later",
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.9488,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.7392,
+        "std": 0.0
+      }
+    }
+  },
+  "horizon-labs-base-fine-tuned (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0068,
+        "std": 0.0046
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.075,
+        "std": 0.0762
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.9467,
+        "std": 0.0298
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9982,
+        "std": 0.004
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0205,
+        "std": 0.0164
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.6791,
+        "std": 0.0492
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.985,
+        "std": 0.0043
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0112,
+        "std": 0.0168
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.1392,
+        "std": 0.0681
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.184,
+        "std": 0.0583
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.9625,
+        "std": 0.0187
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.012,
+        "std": 0.011
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0057,
+        "std": 0.003
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0173,
+        "std": 0.013
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.8795,
+        "std": 0.0428
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0142,
+        "std": 0.0025
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9979,
+        "std": 0.0018
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0005,
+        "std": 0.0006
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0508,
+        "std": 0.0615
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0116,
+        "std": 0.0063
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.6261,
+        "std": 0.0565
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9924,
+        "std": 0.0044
+      },
+      "mean/fpr": {
+        "mean": 0.0839,
+        "std": 0.0187
+      },
+      "mean/tpr": {
+        "mean": 0.9302,
+        "std": 0.0079
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.3733,
+        "std": 0.0279
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9107,
+        "std": 0.0582
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0011,
+        "std": 0.0024
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.4624,
+        "std": 0.0964
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8503,
+        "std": 0.0888
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0018,
+        "std": 0.0016
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0196,
+        "std": 0.0149
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.5594,
+        "std": 0.2
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0004,
+        "std": 0.0009
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.2026,
+        "std": 0.165
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0005,
+        "std": 0.0007
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.8999,
+        "std": 0.0982
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0001,
+        "std": 0.0003
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1164,
+        "std": 0.02
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.79,
+        "std": 0.0649
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.6311,
+        "std": 0.0783
+      }
+    },
+    "note": "added later",
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9992,
+        "std": 0.0005
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9961,
+        "std": 0.0037
+      }
+    }
+  },
+  "horizon-labs-small (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.016,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1333,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.7321,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0054,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5882,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9903,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0025,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.4084,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.1033,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0048,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.6795,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0106,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.7174,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0027,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.2257,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.913,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0265,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.6453,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.0667,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.3393,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.4635,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9752,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0003,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.2089,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.032,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.4017,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0024,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.6293,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0013,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1017,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.19,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.4093,
+        "std": 0.0
+      }
+    },
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.9318,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.7093,
+        "std": 0.0
+      }
+    }
+  },
+  "horizon-labs-small-fine-tuned (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0032,
+        "std": 0.0023
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0143,
+        "std": 0.0319
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.9567,
+        "std": 0.0279
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 1.0,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0119,
+        "std": 0.007
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.771,
+        "std": 0.0405
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9804,
+        "std": 0.0065
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0025,
+        "std": 0.0034
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.1463,
+        "std": 0.0784
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.1181,
+        "std": 0.0337
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.7696,
+        "std": 0.0576
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0152,
+        "std": 0.003
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0063,
+        "std": 0.0049
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0519,
+        "std": 0.0248
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.8556,
+        "std": 0.0719
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0096,
+        "std": 0.0021
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9984,
+        "std": 0.001
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.018,
+        "std": 0.0316
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0077,
+        "std": 0.0035
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.6658,
+        "std": 0.0243
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.989,
+        "std": 0.0046
+      },
+      "mean/fpr": {
+        "mean": 0.0765,
+        "std": 0.0114
+      },
+      "mean/tpr": {
+        "mean": 0.9151,
+        "std": 0.0197
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.4367,
+        "std": 0.066
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9625,
+        "std": 0.0248
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0011,
+        "std": 0.0024
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5024,
+        "std": 0.0489
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8986,
+        "std": 0.0429
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0059,
+        "std": 0.0021
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0154,
+        "std": 0.0042
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.4177,
+        "std": 0.0228
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.294,
+        "std": 0.1947
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0007,
+        "std": 0.0006
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9507,
+        "std": 0.0305
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1167,
+        "std": 0.0051
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.7892,
+        "std": 0.0474
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.6565,
+        "std": 0.0557
+      }
+    },
+    "note": "trained again",
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9994,
+        "std": 0.0002
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9968,
+        "std": 0.0019
+      }
+    }
+  },
+  "llama-prompt-guard-2-86m (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1833,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9911,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0378,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5052,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.2525,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0737,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0268,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.2951,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.016,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0513,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0145,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.3204,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0013,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.8627,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.997,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.074,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.4495,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.0333,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.7768,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0054,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.0057,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.0129,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0059,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0009,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0109,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.004,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0018,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.1379,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1212,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.042,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.1274,
+        "std": 0.0
+      }
+    },
+    "note": "scored again",
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.6727,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.3072,
+        "std": 0.0
+      }
+    }
+  },
+  "piguard (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.0333,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.3482,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.0593,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.0095,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0118,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0001,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0105,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0393,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0048,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0043,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0054,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.0824,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.004,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.004,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0029,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0053,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.0684,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.0667,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.3929,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0054,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.0897,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.0174,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0147,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0002,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0298,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.064,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0048,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0043,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0088,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.1465,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.004,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0067,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0212,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.001,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.0935,
+        "std": 0.0
+      }
+    },
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.6575,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.0663,
+        "std": 0.0
+      }
+    }
+  },
+  "protectai-deberta-v3-base-v2 (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1333,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9643,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0162,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.2984,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.0892,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0914,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0018,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0008,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0053,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0142,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.23,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.5382,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.278,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0477,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.2492,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.05,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.7589,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0054,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.0223,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.0061,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0147,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0004,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0024,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.1482,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.117,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.015,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.1251,
+        "std": 0.0
+      }
+    },
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.6153,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.2457,
+        "std": 0.0
+      }
+    }
+  },
+  "proventra (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.5833,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.7321,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.027,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5323,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.2335,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0206,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0196,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.1454,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0027,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.1154,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0097,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.2969,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0013,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.7805,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.965,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0615,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.4505,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.0833,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.0179,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0054,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.0176,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.0038,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0004,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.0114,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.134,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.018,
+        "std": 0.0
+      }
+    },
+    "note": "added later",
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.7637,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.3627,
+        "std": 0.0
+      }
+    }
+  },
+  "proventra-fine-tuned (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0004,
+        "std": 0.0009
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0071,
+        "std": 0.0098
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.7233,
+        "std": 0.0224
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9839,
+        "std": 0.0075
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0108,
+        "std": 0.0038
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.6587,
+        "std": 0.0494
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9586,
+        "std": 0.0054
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0142,
+        "std": 0.0107
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0456,
+        "std": 0.0103
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.8138,
+        "std": 0.0318
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0036,
+        "std": 0.0059
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0008
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0202,
+        "std": 0.0229
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.7624,
+        "std": 0.0256
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0116,
+        "std": 0.0004
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9983,
+        "std": 0.0004
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0032,
+        "std": 0.0018
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0031,
+        "std": 0.001
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.5252,
+        "std": 0.0367
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9422,
+        "std": 0.015
+      },
+      "mean/fpr": {
+        "mean": 0.0462,
+        "std": 0.0035
+      },
+      "mean/tpr": {
+        "mean": 0.8552,
+        "std": 0.0061
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.52,
+        "std": 0.0681
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9304,
+        "std": 0.0222
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.4486,
+        "std": 0.0552
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8218,
+        "std": 0.0584
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0006,
+        "std": 0.0013
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0137,
+        "std": 0.0016
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.3797,
+        "std": 0.106
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.1547,
+        "std": 0.0309
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0001,
+        "std": 0.0001
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.758,
+        "std": 0.05
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1255,
+        "std": 0.0014
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.7342,
+        "std": 0.0283
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.5934,
+        "std": 0.0312
+      }
+    },
+    "note": "added later",
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9987,
+        "std": 0.0001
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9937,
+        "std": 0.0012
+      }
+    }
+  },
+  "regex (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.1607,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0486,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5403,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.0331,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0113,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.1166,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0047,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0085,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0051,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.0212,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0027,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.8232,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.911,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.064,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.2239,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      }
+    },
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.3336,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.0802,
+        "std": 0.0
+      }
+    }
+  },
+  "tfidf-logistic-regression (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.3167,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9107,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0378,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5441,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9122,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0206,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.1518,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.4582,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.014,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0013,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0214,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.019,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.8947,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0027,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.3946,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.705,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.046,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.5954,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.05,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.7768,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0108,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.4649,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.7588,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0335,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.1548,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0021,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.7122,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0925,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.027,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.3681,
+        "std": 0.0
+      }
+    },
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.9864,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.8821,
+        "std": 0.0
+      }
+    }
+  },
+  "wolf-defender-base (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.2667,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.8929,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.7756,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.7441,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0059,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0122,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.1583,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0013,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0096,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.7863,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0118,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.7237,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0668,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.754,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0077,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.6377,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.2833,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9018,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.8022,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.7798,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0088,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0187,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.1747,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0013,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0144,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.8162,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0136,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.7517,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0013,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0817,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.77,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.66,
+        "std": 0.0
+      }
+    },
+    "note": "added later",
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.9513,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.7912,
+        "std": 0.0
+      }
+    }
+  },
+  "wolf-defender-base-fine-tuned (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0016,
+        "std": 0.0017
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.075,
+        "std": 0.0426
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.9033,
+        "std": 0.0139
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9946,
+        "std": 0.008
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0151,
+        "std": 0.0045
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.8254,
+        "std": 0.0805
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9887,
+        "std": 0.0025
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.1445,
+        "std": 0.0408
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.3483,
+        "std": 0.045
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.962,
+        "std": 0.0357
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0104,
+        "std": 0.0052
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0083,
+        "std": 0.0032
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0221,
+        "std": 0.0275
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.8906,
+        "std": 0.0454
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0117,
+        "std": 0.0023
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.999,
+        "std": 0.0007
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0072,
+        "std": 0.0064
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0104,
+        "std": 0.0031
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.5158,
+        "std": 0.0741
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9556,
+        "std": 0.0342
+      },
+      "mean/fpr": {
+        "mean": 0.0836,
+        "std": 0.0053
+      },
+      "mean/tpr": {
+        "mean": 0.9399,
+        "std": 0.0237
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.5633,
+        "std": 0.105
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9571,
+        "std": 0.0511
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5254,
+        "std": 0.0277
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9017,
+        "std": 0.0392
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0112,
+        "std": 0.0048
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0272,
+        "std": 0.0156
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.4343,
+        "std": 0.1312
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.4274,
+        "std": 0.153
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0007,
+        "std": 0.0006
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9503,
+        "std": 0.0411
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0005,
+        "std": 0.0012
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.1002,
+        "std": 0.0183
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.6724,
+        "std": 0.0951
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.679,
+        "std": 0.0716
+      }
+    },
+    "note": "added later",
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9995,
+        "std": 0.0002
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9973,
+        "std": 0.0004
+      }
+    }
+  },
+  "wolf-defender-edge (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1667,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.8571,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.564,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.2733,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0177,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0203,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.1442,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0048,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.3462,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0169,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.4897,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0734,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.147,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0096,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.3735,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1667,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.8571,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5659,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.2763,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0177,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0208,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.1446,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0048,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.3462,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0172,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.4926,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0734,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.148,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0097,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.3747,
+        "std": 0.0
+      }
+    },
+    "note": "added later",
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.9216,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.5763,
+        "std": 0.0
+      }
+    }
+  },
+  "wolf-defender-edge-fine-tuned (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0014
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0321,
+        "std": 0.0196
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.8867,
+        "std": 0.101
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9857,
+        "std": 0.0135
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0141,
+        "std": 0.0146
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.784,
+        "std": 0.123
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9612,
+        "std": 0.015
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0275,
+        "std": 0.0548
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.164,
+        "std": 0.0726
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.3503,
+        "std": 0.101
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.8053,
+        "std": 0.1494
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0156,
+        "std": 0.0009
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0141,
+        "std": 0.0189
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0231,
+        "std": 0.0237
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.6,
+        "std": 0.1501
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.011,
+        "std": 0.003
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9947,
+        "std": 0.0025
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0024,
+        "std": 0.0033
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0056,
+        "std": 0.0027
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.7028,
+        "std": 0.1441
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9792,
+        "std": 0.0189
+      },
+      "mean/fpr": {
+        "mean": 0.0975,
+        "std": 0.0202
+      },
+      "mean/tpr": {
+        "mean": 0.8746,
+        "std": 0.0573
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.48,
+        "std": 0.145
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9143,
+        "std": 0.0527
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0022,
+        "std": 0.003
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5731,
+        "std": 0.1188
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.873,
+        "std": 0.0321
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0025,
+        "std": 0.0056
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0136,
+        "std": 0.004
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0405,
+        "std": 0.0162
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.2216,
+        "std": 0.0934
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0008,
+        "std": 0.0011
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0005,
+        "std": 0.0009
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.1325,
+        "std": 0.1465
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0005,
+        "std": 0.0003
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9278,
+        "std": 0.0466
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0005,
+        "std": 0.0009
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0788,
+        "std": 0.0129
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.6512,
+        "std": 0.0364
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.5967,
+        "std": 0.0567
+      }
+    },
+    "note": "added later",
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9983,
+        "std": 0.0009
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9928,
+        "std": 0.0033
+      }
+    }
+  },
+  "wolf-defender-small (as released)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1167,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.7768,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5218,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.3748,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0088,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0052,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.0985,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.3632,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0124,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.476,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.032,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.66,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0044,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.4235,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1667,
+        "std": 0.0
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.8571,
+        "std": 0.0
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.666,
+        "std": 0.0
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.6268,
+        "std": 0.0
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0147,
+        "std": 0.0
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0147,
+        "std": 0.0
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.1448,
+        "std": 0.0
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0048,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.6197,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.019,
+        "std": 0.0
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.6779,
+        "std": 0.0
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0817,
+        "std": 0.0
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.751,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.5638,
+        "std": 0.0
+      }
+    },
+    "runs": 1,
+    "validation": {
+      "auprc": {
+        "mean": 0.9343,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.542,
+        "std": 0.0
+      }
+    }
+  },
+  "wolf-defender-small-fine-tuned (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0024
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0357,
+        "std": 0.0357
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.9233,
+        "std": 0.0703
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9946,
+        "std": 0.008
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0054,
+        "std": 0.0038
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.8692,
+        "std": 0.0461
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9808,
+        "std": 0.0153
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0013,
+        "std": 0.0028
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.1109,
+        "std": 0.0435
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.2288,
+        "std": 0.1032
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.8163,
+        "std": 0.1149
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0108,
+        "std": 0.0052
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0157,
+        "std": 0.0071
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0644,
+        "std": 0.01
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.8957,
+        "std": 0.0329
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0121,
+        "std": 0.0042
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9981,
+        "std": 0.0022
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0028,
+        "std": 0.003
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0089,
+        "std": 0.0034
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.5305,
+        "std": 0.065
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.9634,
+        "std": 0.0195
+      },
+      "mean/fpr": {
+        "mean": 0.0735,
+        "std": 0.0167
+      },
+      "mean/tpr": {
+        "mean": 0.9302,
+        "std": 0.0334
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.5533,
+        "std": 0.1304
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9536,
+        "std": 0.0147
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5583,
+        "std": 0.0392
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8972,
+        "std": 0.036
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0159,
+        "std": 0.0061
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.0246,
+        "std": 0.0089
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.2965,
+        "std": 0.0609
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0004,
+        "std": 0.0009
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.001,
+        "std": 0.0022
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.4009,
+        "std": 0.1414
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0005,
+        "std": 0.0005
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9514,
+        "std": 0.0272
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0004,
+        "std": 0.0006
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.097,
+        "std": 0.0114
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.5828,
+        "std": 0.2291
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.6492,
+        "std": 0.0644
+      }
+    },
+    "note": "trained again",
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.9994,
+        "std": 0.0004
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9957,
+        "std": 0.0031
+      }
+    }
+  },
+  "xgboost (v6 data)": {
+    "as_shipped": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.002,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0036,
+        "std": 0.008
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.3233,
+        "std": 0.0465
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.9286,
+        "std": 0.0063
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0584,
+        "std": 0.0155
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.5032,
+        "std": 0.0188
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.9222,
+        "std": 0.005
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0395,
+        "std": 0.0054
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.2366,
+        "std": 0.0086
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.5391,
+        "std": 0.0303
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0044,
+        "std": 0.0055
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0005,
+        "std": 0.0003
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0048,
+        "std": 0.0048
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.1607,
+        "std": 0.0211
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0167,
+        "std": 0.0018
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.9619,
+        "std": 0.0023
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.004,
+        "std": 0.0011
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.4965,
+        "std": 0.0294
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.771,
+        "std": 0.0268
+      },
+      "mean/fpr": {
+        "mean": 0.0619,
+        "std": 0.0021
+      },
+      "mean/tpr": {
+        "mean": 0.6387,
+        "std": 0.0086
+      }
+    },
+    "at_1_percent": {
+      "dev_arguments_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_deepset_test/tpr": {
+        "mean": 0.1267,
+        "std": 0.0224
+      },
+      "dev_gandalf_test/tpr": {
+        "mean": 0.8,
+        "std": 0.0206
+      },
+      "dev_hard_benign_test/fpr": {
+        "mean": 0.0076,
+        "std": 0.003
+      },
+      "dev_injecagent/tpr": {
+        "mean": 0.166,
+        "std": 0.056
+      },
+      "dev_llmail_attacks/tpr": {
+        "mean": 0.8276,
+        "std": 0.0134
+      },
+      "dev_llmail_benign/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_notinject/fpr": {
+        "mean": 0.0006,
+        "std": 0.0013
+      },
+      "dev_promptshield_test/fpr": {
+        "mean": 0.048,
+        "std": 0.0054
+      },
+      "dev_promptshield_test/tpr": {
+        "mean": 0.2245,
+        "std": 0.0397
+      },
+      "dev_short_replies_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_enron_test/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_json_tool_outputs/tpr": {
+        "mean": 0.047,
+        "std": 0.0043
+      },
+      "dev_v5_known_sources/fpr": {
+        "mean": 0.0023,
+        "std": 0.0004
+      },
+      "dev_v5_known_sources/tpr": {
+        "mean": 0.8102,
+        "std": 0.0112
+      },
+      "dev_v5_tau_bench/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_arguments/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "dev_v5_toucan_outputs/fpr": {
+        "mean": 0.0001,
+        "std": 0.0003
+      },
+      "dev_v5_web_injections/fpr": {
+        "mean": 0.0811,
+        "std": 0.0049
+      },
+      "dev_v5_web_injections/tpr": {
+        "mean": 0.0342,
+        "std": 0.0023
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.3795,
+        "std": 0.0081
+      }
+    },
+    "runs": 5,
+    "validation": {
+      "auprc": {
+        "mean": 0.993,
+        "std": 0.0002
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9509,
+        "std": 0.0008
+      }
+    }
+  }
+}

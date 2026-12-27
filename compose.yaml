@@ -29,7 +29,7 @@ services:
       # python scripts/fetch_model.py fills (ASGP_INJECTION_MODEL_HOST_DIR to use another one).
       ASGP_INJECTION_CLASSIFIER: ${ASGP_INJECTION_CLASSIFIER:-none}
       ASGP_INJECTION_MODEL_DIR: /models/injection-classifier
-      ASGP_INJECTION_TIMEOUT_SECONDS: ${ASGP_INJECTION_TIMEOUT_SECONDS:-2}
+      ASGP_INJECTION_TIMEOUT_SECONDS: ${ASGP_INJECTION_TIMEOUT_SECONDS:-4}
       # auto: stays off without --profile judge; activates Ollama automatically with it.
       ASGP_JUDGE: ${ASGP_JUDGE:-auto}
       # Inside Compose the model runs in the ollama service; .env.example's 127.0.0.1 URL is for native runs.

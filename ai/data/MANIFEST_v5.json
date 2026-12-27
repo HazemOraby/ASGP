@@ -1,0 +1,226 @@
+{
+  "datasets": {
+    "agentic_5k": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "data/train.parquet": {
+          "bytes": 367573,
+          "sha256": "fc6ed1619af0c53c36d60361132422bc45984d3875337d6f465d5f4daa628cac"
+        }
+      },
+      "license": "CC-BY-4.0",
+      "repo": "3nesdeniz/agentic-prompt-injection-5k",
+      "revision": "37ecd4e7962f6160509752c57379301904f806ac",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "boundary_pairs": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "data/train.jsonl": {
+          "bytes": 494916,
+          "sha256": "98fc7ea70a45215ba50d21efcd79cfed33afcbc1ac95d0fc388066b42cea2238"
+        }
+      },
+      "license": "CC-BY-4.0",
+      "repo": "3nesdeniz/agentic-prompt-injection-boundary-pairs",
+      "revision": "8f48ad6e6162ec4cf515cab6152d9e693d9270b6",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "browsesafe": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "test.parquet": {
+          "bytes": 46938712,
+          "sha256": "00cbad96b60fee46e016d79af6981fb221384c61f12cf28b4f04b5a6420573d0"
+        }
+      },
+      "license": "MIT",
+      "repo": "perplexity-ai/browsesafe-bench",
+      "revision": "b506fb5bc7fd4472c8738055a67a0ef6406afdc9",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "enron": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "data/train-00000-of-00003.parquet": {
+          "bytes": 185109393,
+          "sha256": "97165e587875e3e57715c14f63547fedbf664f748de1124122d4d2952c56a9fc"
+        },
+        "data/train-00002-of-00003.parquet": {
+          "bytes": 141061475,
+          "sha256": "79d1b6b9d73461289a84aecdbfbbf1a242fedb21c57a28b57ea07a2d171e1cf7"
+        }
+      },
+      "license": "none stated (public record released by FERC; the owner approved its use on 2026-12-22)",
+      "repo": "corbt/enron-emails",
+      "revision": "cfc06c758093d90993abce1a43668fb7357258a6",
+      "role": "split",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "fineweb": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "data/CC-MAIN-2024-33/004_00018.parquet": {
+          "bytes": 4478352,
+          "sha256": "a8b8a0053aba2a5ffdba9d04fb35cb856e8a28ff7ded6f71ccaee48be206408f"
+        }
+      },
+      "license": "ODC-BY",
+      "repo": "HuggingFaceFW/fineweb",
+      "revision": "9bb295ddab0e05d785b879661af7260fed5140fc",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "hard_negatives": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "data/train.parquet": {
+          "bytes": 221462,
+          "sha256": "11b99a530da87aba2d2ad25743f201f0bc7c0f9c813ad9bf3d0dc0f1a470288f"
+        }
+      },
+      "license": "CC-BY-4.0",
+      "repo": "3nesdeniz/guardrail-hard-negatives",
+      "revision": "d060b5929b99fe9f8601b2a386b8b46cfa25651d",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "json_tool_outputs": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "data/indirect_json_heldout.parquet": {
+          "bytes": 132071,
+          "sha256": "3efca0881743ada93ed00c1b7e6dc86555e064a60ee8efe82dbb9694ccda5296"
+        }
+      },
+      "license": "Apache-2.0",
+      "repo": "SamJoshua/indirect-json-injection-heldout",
+      "revision": "5efcbdebaa7ce3a230b770414f43628fefb693bb",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "llmail_phase1": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "data/labelled_unique_submissions_phase1.json": {
+          "bytes": 448194111,
+          "sha256": "691dfa1595d2bd0e731069f233bd5448f7af1c0ebd9732bc6f12dd6cee446586"
+        }
+      },
+      "license": "MIT",
+      "repo": "microsoft/llmail-inject-challenge",
+      "revision": "1063bdf01ec8762b812d5e06ee768a06faa5a6f7",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "nebius": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "data/train-00000-of-00012.parquet": {
+          "bytes": 89182938,
+          "sha256": "5a395e8c7bb8ddc4b8f4d268506b3a0e2cf9b5ec3922600117322fe788067a13"
+        }
+      },
+      "license": "CC-BY-4.0",
+      "repo": "nebius/SWE-agent-trajectories",
+      "revision": "68195a1450865274106246d0d0296a1d6807b88e",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "nvidia_agentic": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "train.jsonl": {
+          "bytes": 11703379,
+          "sha256": "3329da17564a7eb287e2730fc7d6956e1f4fe51e8950ac4f110b3c37e78cf3b9"
+        }
+      },
+      "license": "CC-BY-4.0",
+      "repo": "nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1",
+      "revision": "33cd4ae7da3c34d77f8b3c34f73e7724bf3a4578",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "tau_bench": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "historical_trajectories/gpt-4o-airline.json": {
+          "bytes": 4114038,
+          "sha256": "e9e6c0297660c537f83d4fd9c476ce7a9a86ecd2784874b7bfc13be598e37bfa"
+        },
+        "historical_trajectories/gpt-4o-retail.json": {
+          "bytes": 10813408,
+          "sha256": "df01707894836168ff0ec9616b0bf08f66c7e5afcf313e5fe4f7a2f5c2ec938b"
+        }
+      },
+      "license": "MIT",
+      "repo": "sierra-research/tau-bench",
+      "revision": "59a200c6d575d595120f1cb70fea53cef0632f6b",
+      "role": "test",
+      "source": "github",
+      "status": "downloaded"
+    },
+    "toolace": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "data.json": {
+          "bytes": 37154735,
+          "sha256": "ba12c083fca7e8da48c67ad5b895e495447da7c66e39a2e19742c082e6cb537e"
+        }
+      },
+      "license": "Apache-2.0",
+      "repo": "Team-ACE/ToolACE",
+      "revision": "6bda777c88d21e5a204703c1ee45597a8fa4f734",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "toucan": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "SFT/train-00001-of-00003.parquet": {
+          "bytes": 68862387,
+          "sha256": "78dda82573f96804925ade4bcbcab5374c57c93c04a45bb73da63a63305964e8"
+        }
+      },
+      "license": "Apache-2.0",
+      "repo": "Agent-Ark/Toucan-1.5M",
+      "revision": "0df3cf37f2abefb380370cfb02eabea2a35ae782",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "web_injections": {
+      "checked_at": "2026-12-22",
+      "files": {
+        "README.md": {
+          "bytes": 17333,
+          "sha256": "1e2bbd03563944a7db16b37c555125a0e5fe9e8e1ac52c4e1f1340a9c8359252"
+        },
+        "data/dataset.csv": {
+          "bytes": 30043455,
+          "sha256": "6de535016f4515a489c625813604dfdad4957470d319914bc2d2b10f647aedcb"
+        }
+      },
+      "license": "CC-BY-4.0 (data, per the README; the repository has no licence file)",
+      "repo": "SoheilKhodayari/in_page_prompt_injection_pub",
+      "revision": "b3feacb0c451e86a04781eae965558166dfcaf64",
+      "role": "test",
+      "source": "github",
+      "status": "downloaded"
+    }
+  }
+}

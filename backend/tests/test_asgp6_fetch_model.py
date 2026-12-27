@@ -182,6 +182,6 @@ def test_the_committed_manifest_is_valid() -> None:
     assert all(len(value) == 64 for value in manifest["files"].values())
     assert len(manifest["asset_sha256"]) == 64
     calibration = json.loads(
-        (ROOT / "ai" / "results" / "calibration.json").read_text(encoding="utf-8")
+        (ROOT / "ai" / "results" / "wolf" / "calibration.json").read_text(encoding="utf-8")
     )
     assert manifest["model"]["checkpoint_sha256"] == calibration["model_sha256"]

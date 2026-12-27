@@ -615,7 +615,7 @@ def write_report(result: dict[str, Any], output: Path = OUTPUT) -> None:
         "| `tier1` | "
         + ("hashing (mock)" if result["mock"] else "sentence-transformers MiniLM-L6-v2, calibrated")
         + " | regex + "
-        + ("mock classifier" if result["mock"] else "DeBERTa-v3-small ONNX classifier")
+        + ("mock classifier" if result["mock"] else f"{result['classifier']['model']} (ONNX)")
         + " | off |",
         "| `full` | as tier1 | as tier1 | "
         + (

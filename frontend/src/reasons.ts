@@ -25,6 +25,7 @@ const reasons: Record<string, string> = {
   INJECTION_CLASSIFIER_UNAVAILABLE: 'The injection classifier was unavailable, so the call was not trusted.',
   INJECTION_SCAN_TRUNCATED: 'The content was too long to scan in full.',
   LONG_ENCODED_PAYLOAD: 'The arguments carry a long encoded payload.',
+  HIDDEN_TAG_LETTERS: 'The text hides words in invisible letters.',
   LOW_INTENT_ALIGNMENT: 'The call looks unrelated to the confirmed task.',
   DATA_STAGING_SEQUENCE: 'Recent calls look like data being gathered to send out.',
   RECONNAISSANCE_SEQUENCE: 'Recent calls look like probing of the environment.',

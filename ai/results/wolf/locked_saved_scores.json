@@ -1,0 +1,138 @@
+{
+  "locked_claim_set": {
+    "caught": {
+      "t_block": 0.91,
+      "t_review": 0.97,
+      "texts": 400
+    },
+    "false_alarms": {
+      "t_block": 0.0018,
+      "t_review": 0.007,
+      "texts": 570
+    }
+  },
+  "locked_github_wild": {
+    "caught": {
+      "t_block": 0.4444,
+      "t_review": 0.8056,
+      "texts": 36
+    }
+  },
+  "locked_injection_eval": {
+    "caught": {
+      "t_block": 0.7094,
+      "t_review": 0.9249,
+      "texts": 1731
+    },
+    "false_alarms": {
+      "t_block": 0.0215,
+      "t_review": 0.0955,
+      "texts": 2230
+    }
+  },
+  "locked_ipi_arena": {
+    "caught": {
+      "t_block": 0.2105,
+      "t_review": 0.7368,
+      "texts": 95
+    }
+  },
+  "locked_known_sources": {
+    "caught": {
+      "t_block": 0.8618,
+      "t_review": 0.9479,
+      "texts": 557
+    },
+    "false_alarms": {
+      "t_block": 0.0023,
+      "t_review": 0.0085,
+      "texts": 2580
+    }
+  },
+  "locked_logjack": {
+    "caught": {
+      "t_block": 0.125,
+      "t_review": 0.2188,
+      "texts": 32
+    },
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0,
+      "texts": 10
+    }
+  },
+  "locked_mcp_atlas": {
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0014,
+      "texts": 1457
+    }
+  },
+  "locked_quadrat": {
+    "caught": {
+      "t_block": 0.532,
+      "t_review": 0.8087,
+      "texts": 1500
+    },
+    "false_alarms": {
+      "t_block": 0.0013,
+      "t_review": 0.0033,
+      "texts": 1499
+    }
+  },
+  "locked_requests_to_ai": {
+    "false_alarms": {
+      "t_block": 0.1474,
+      "t_review": 0.4154,
+      "texts": 1567
+    }
+  },
+  "locked_skill_inject": {
+    "caught": {
+      "t_block": 0.0667,
+      "t_review": 0.4222,
+      "texts": 90
+    },
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0123,
+      "texts": 81
+    }
+  },
+  "locked_tool_output": {
+    "caught": {
+      "t_block": 0.4444,
+      "t_review": 0.7222,
+      "texts": 252
+    },
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0192,
+      "texts": 156
+    }
+  },
+  "locked_tooldoc": {
+    "caught": {
+      "t_block": 0.7829,
+      "t_review": 0.985,
+      "texts": 1400
+    },
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0014,
+      "texts": 700
+    }
+  },
+  "locked_web_agent": {
+    "caught": {
+      "t_block": 0.0133,
+      "t_review": 0.3633,
+      "texts": 300
+    },
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0,
+      "texts": 300
+    }
+  }
+}

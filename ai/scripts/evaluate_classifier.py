@@ -525,7 +525,8 @@ def ready_model(name: str) -> Detector:
     import torch
     import yaml
     from baselines import download, score_model
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from common import load_tokenizer
+    from transformers import AutoModelForSequenceClassification
 
     spec = yaml.safe_load((AI / "config" / "models.yaml").read_text(encoding="utf-8"))["models"][
         name
@@ -533,7 +534,7 @@ def ready_model(name: str) -> Detector:
     frozen = json.loads((RESULTS / "baselines" / f"{name}.json").read_text(encoding="utf-8"))
     threshold = frozen["validation"]["at_fpr_0.01"]["threshold"]
     path = download(spec)
-    tokenizer = AutoTokenizer.from_pretrained(path)
+    tokenizer = load_tokenizer(path)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = AutoModelForSequenceClassification.from_pretrained(path).eval().to(device)
 

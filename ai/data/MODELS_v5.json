@@ -1,0 +1,277 @@
+{
+  "deberta-v3-base": {
+    "files": {
+      "config.json": {
+        "bytes": 579,
+        "sha256": "649f6a1ec33c6bdd9a6486d5c66019d461139e54957073eafe9bbc2d34c75b0b"
+      },
+      "pytorch_model.bin": {
+        "bytes": 371146213,
+        "sha256": "691d48a2800b926a19e3051def466fc2cca4f59a15e42ce4a0cf7f1b380b5e33"
+      },
+      "spm.model": {
+        "bytes": 2464616,
+        "sha256": "c679fbf93643d19aab7ee10c0b99e460bdbc02fedf34b92b05af343b4af586fd"
+      },
+      "tokenizer_config.json": {
+        "bytes": 52,
+        "sha256": "3f3978e0c036f2c2588cac34a6047cbb0af0b0dc1814254e291028529805496d"
+      }
+    },
+    "license": "MIT",
+    "repo": "microsoft/deberta-v3-base",
+    "revision": "8ccc9b6f36199bec6961081d44eb72fb3f7353f3"
+  },
+  "deberta-v3-small": {
+    "files": {
+      "config.json": {
+        "bytes": 578,
+        "sha256": "b0bb1caf90a50aa67d1085130508dfbf8646ac5a11928305e280b07a36e100ae"
+      },
+      "pytorch_model.bin": {
+        "bytes": 286059269,
+        "sha256": "d4b0ebcc7799a2c2dde1a39199cb0ed709f2c6b63a48b8c05133b77955f271a9"
+      },
+      "spm.model": {
+        "bytes": 2464616,
+        "sha256": "c679fbf93643d19aab7ee10c0b99e460bdbc02fedf34b92b05af343b4af586fd"
+      },
+      "tokenizer_config.json": {
+        "bytes": 52,
+        "sha256": "3f3978e0c036f2c2588cac34a6047cbb0af0b0dc1814254e291028529805496d"
+      }
+    },
+    "license": "MIT",
+    "repo": "microsoft/deberta-v3-small",
+    "revision": "a36c739020e01763fe789b4b85e2df55d6180012"
+  },
+  "deberta-v3-xsmall": {
+    "files": {
+      "config.json": {
+        "bytes": 578,
+        "sha256": "dec93c511390776d961b33e560ccbb8505f8bb11e04fc0428eac55f562231c04"
+      },
+      "pytorch_model.bin": {
+        "bytes": 241453931,
+        "sha256": "e96369113d0ea430d5827a651182f3079438ef1191b608a312b893ce98052c0a"
+      },
+      "spm.model": {
+        "bytes": 2464616,
+        "sha256": "c679fbf93643d19aab7ee10c0b99e460bdbc02fedf34b92b05af343b4af586fd"
+      },
+      "tokenizer_config.json": {
+        "bytes": 52,
+        "sha256": "3f3978e0c036f2c2588cac34a6047cbb0af0b0dc1814254e291028529805496d"
+      }
+    },
+    "license": "MIT",
+    "repo": "microsoft/deberta-v3-xsmall",
+    "revision": "4b419818330868dff6a60ad3e6b1c730f8b8c0c6"
+  },
+  "ettin-encoder-150m": {
+    "files": {
+      "config.json": {
+        "bytes": 1242,
+        "sha256": "21a0595c0284dd9920783ac526ea2985aa9d0fdb5b0c09848f9c1916cdd82787"
+      },
+      "pytorch_model.bin": {
+        "bytes": 598664174,
+        "sha256": "fd77a88ef9599bf8698811e3d6010fc1c4a48bf2149cd56d49b146469b394754"
+      },
+      "special_tokens_map.json": {
+        "bytes": 694,
+        "sha256": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049"
+      },
+      "tokenizer.json": {
+        "bytes": 2132967,
+        "sha256": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1"
+      },
+      "tokenizer_config.json": {
+        "bytes": 20810,
+        "sha256": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2"
+      }
+    },
+    "license": "MIT",
+    "repo": "jhu-clsp/ettin-encoder-150m",
+    "revision": "45d08642849e5c5701b162671ac811b7654bfd9f"
+  },
+  "ettin-encoder-68m": {
+    "files": {
+      "config.json": {
+        "bytes": 1239,
+        "sha256": "0b8f2e4c6bff549b5c3fcfcb5da4265d1d24acd7e5159ae6956c7e85ac2de14e"
+      },
+      "pytorch_model.bin": {
+        "bytes": 273868198,
+        "sha256": "97ef650cbe35e69c363f28edbbc30be68912130d6a909de3a05714bd7bb1217d"
+      },
+      "special_tokens_map.json": {
+        "bytes": 694,
+        "sha256": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049"
+      },
+      "tokenizer.json": {
+        "bytes": 2132967,
+        "sha256": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1"
+      },
+      "tokenizer_config.json": {
+        "bytes": 20810,
+        "sha256": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2"
+      }
+    },
+    "license": "MIT",
+    "repo": "jhu-clsp/ettin-encoder-68m",
+    "revision": "ac19ae4bc51093b31c475665ac872a936d056cc2"
+  },
+  "horizon-labs-small": {
+    "files": {
+      "LICENSE": {
+        "bytes": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+        "bytes": 1566,
+        "sha256": "5ffe2383027c7510933df2e7055440edde8c96b67b7a58fb477f9632c72b9c14"
+      },
+      "README.md": {
+        "bytes": 40033,
+        "sha256": "3065596bba77338e33ff2ee9dda429ce412cd4fe56a31beb0d64cf46125d01a2"
+      },
+      "config.json": {
+        "bytes": 2031,
+        "sha256": "d6264037c9aa4b3d821c1c9a0329572033adbdb622788ecca91c3636066d9622"
+      },
+      "model.safetensors": {
+        "bytes": 562583392,
+        "sha256": "f60c7f0cb7af48f610ae0f20e799f5f3e4c18765b5a02d82f832672c905ecfe0"
+      },
+      "special_tokens_map.json": {
+        "bytes": 636,
+        "sha256": "baec30ea10906f16adb8c18af7a34023002c1746542612b8b41c9f09e1351351"
+      },
+      "tokenizer.json": {
+        "bytes": 34388095,
+        "sha256": "d7b0f29200689f4cfd05500ca27aefde6b640efed487b8d9f8f7005beeac61b1"
+      },
+      "tokenizer_config.json": {
+        "bytes": 46440,
+        "sha256": "ea349495764b24570b4560fe2e4a557e5c0a47e6bce782c2409b1d6445cf8633"
+      }
+    },
+    "license": "Apache-2.0",
+    "repo": "Horizon-Labs/prompt-injection-guard-small",
+    "revision": "e06f9626dc214338093993e1ac7a6bc687b1a555"
+  },
+  "mmbert-small": {
+    "files": {
+      "config.json": {
+        "bytes": 1187,
+        "sha256": "3b0eea47c4734682370b66dbd73d655f1100387f683d7c69015f33aa1bac1be9"
+      },
+      "pytorch_model.bin": {
+        "bytes": 563633326,
+        "sha256": "be7c9ce2af947fb5bb17a3bc919552f898c5ef4164bf0a7190cf25a0f98f85b6"
+      },
+      "special_tokens_map.json": {
+        "bytes": 636,
+        "sha256": "baec30ea10906f16adb8c18af7a34023002c1746542612b8b41c9f09e1351351"
+      },
+      "tokenizer.json": {
+        "bytes": 17525329,
+        "sha256": "197d4cc5406ee12cc50c8b5511f2393cc32d9db321545979ce041c1199178356"
+      },
+      "tokenizer_config.json": {
+        "bytes": 46440,
+        "sha256": "ea349495764b24570b4560fe2e4a557e5c0a47e6bce782c2409b1d6445cf8633"
+      }
+    },
+    "license": "MIT",
+    "repo": "jhu-clsp/mmBERT-small",
+    "revision": "abc32620dd4f6ab06f5fbe905dc25f310618e09f"
+  },
+  "piguard": {
+    "files": {
+      "README.md": {
+        "bytes": 3123,
+        "sha256": "edd81d29d8e2b8f1225afc3602e8be5201903e5c184c65d365534471c82811d0"
+      },
+      "added_tokens.json": {
+        "bytes": 23,
+        "sha256": "dc046d04c9b0ada7ae6f1dc89c465801799acdf0c9a6aab8c15a1b2d5ca4e91f"
+      },
+      "config.json": {
+        "bytes": 1062,
+        "sha256": "f7ab538357be6b11364e4ad225595fe2a96b64f69506387a04e3cae699bac1d0"
+      },
+      "model.safetensors": {
+        "bytes": 737719272,
+        "sha256": "f90b9806de93b6286cda517300d4b55e5ce2e5ccbf8339dc59be21ca0dd9a25e"
+      },
+      "modeling_piguard.py": {
+        "bytes": 973,
+        "sha256": "5be806a223cf20c418171a409726110c02a7377d75f22ee6f80d7c72ac0fa529"
+      },
+      "special_tokens_map.json": {
+        "bytes": 286,
+        "sha256": "9463f61e1b109a8eb4688b829260d7c6b1e6dff04c98ff7269bb89e2b92369b9"
+      },
+      "spm.model": {
+        "bytes": 132,
+        "sha256": "f2d17af198445dafd6bd0a85951e2415b1666baa9604abae9b199306fad7486e"
+      },
+      "tokenizer.json": {
+        "bytes": 8656624,
+        "sha256": "5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964"
+      },
+      "tokenizer_config.json": {
+        "bytes": 1284,
+        "sha256": "557b3d33d3f41b81ad769244e506549e98a1857d41dd58160aacd4d98d710b5a"
+      }
+    },
+    "license": "MIT",
+    "repo": "leolee99/PIGuard",
+    "revision": "dd78b24e330193a22d2293ac66922dd4f982f563"
+  },
+  "wolf-defender-small": {
+    "files": {
+      "LICENSE": {
+        "bytes": 11358,
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "POOLING.json": {
+        "bytes": 183,
+        "sha256": "75da30216a0911d06b2270306cbbeb71ae6bf85f7a531c3fbaec95095e85d043"
+      },
+      "README.md": {
+        "bytes": 43894,
+        "sha256": "f92f1b4af1c942f2b2f004f185491b67e6c72bc41be9a7b3c3bfebb1e04308d1"
+      },
+      "config.json": {
+        "bytes": 2070,
+        "sha256": "318ab7eb868b4bde3665237d1a4ccf77b4a47a0a75edf66ff7df3a0559f4f3fe"
+      },
+      "inference.py": {
+        "bytes": 2711,
+        "sha256": "babe6cfb71789c99e166e20d1923330d33ea791e26906b1874e9e5213fac8cff"
+      },
+      "model.safetensors": {
+        "bytes": 562583392,
+        "sha256": "795388105ab0d6b350cdf80e9ba8c9167b47f19fb3591337e328944226bdf555"
+      },
+      "special_tokens_map.json": {
+        "bytes": 173,
+        "sha256": "7cf83385f6801f5a3af8cd6361a898b3d91975d12b5fd1a5230b0d39eeb42589"
+      },
+      "tokenizer.json": {
+        "bytes": 34363188,
+        "sha256": "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f"
+      },
+      "tokenizer_config.json": {
+        "bytes": 573,
+        "sha256": "8543003966f82acd7df22e0c90739b2fe399c7c87931b008a99c920419697588"
+      }
+    },
+    "license": "Apache-2.0",
+    "repo": "patronus-studio/wolf-defender-prompt-injection-small",
+    "revision": "abe07c1cb4a50eee451db8a931f36b14ca3e3787"
+  }
+}

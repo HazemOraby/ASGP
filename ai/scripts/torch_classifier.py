@@ -32,7 +32,7 @@ from app.services.classifier import (  # noqa: E402
 )
 
 CALIBRATION = RESULTS / "calibration.json"
-RELEASE = AI / "config" / "model_release.json"
+RELEASE = AI / "results" / "history" / "model-v4" / "model_release.json"  # the model it scored
 # Windows per forward pass: the backend sends up to 64 per call; a small GPU may need fewer.
 CHUNK = 64
 

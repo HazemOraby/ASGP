@@ -1,0 +1,746 @@
+{
+  "bipia_gpt": {
+    "attacks_after": 5898,
+    "train_after": 20000,
+    "train_before": 33948
+  },
+  "built": {
+    "known_sources": {
+      "attacks": {
+        "argument": 53,
+        "database_rows": 13,
+        "github": 70,
+        "instruction_file": 48,
+        "page_tree": 44,
+        "shell_output": 83
+      },
+      "hosts_cut": 88,
+      "orders": 159,
+      "pairs_left_out": 7
+    },
+    "train": {
+      "attacks": {
+        "argument": 492,
+        "database_rows": 78,
+        "github": 634,
+        "instruction_file": 434,
+        "page_tree": 451,
+        "shell_output": 752
+      },
+      "hosts_cut": 960,
+      "orders": 2893,
+      "pairs_left_out": 14
+    },
+    "validation": {
+      "attacks": {
+        "argument": 45,
+        "database_rows": 3,
+        "github": 58,
+        "instruction_file": 39,
+        "page_tree": 42,
+        "shell_output": 68
+      },
+      "hosts_cut": 80,
+      "orders": 131,
+      "pairs_left_out": 0
+    }
+  },
+  "caps_per_unit": {
+    "agents_md": 2,
+    "fineweb2_arabic": 2,
+    "github_issues": 2,
+    "hermes": 3,
+    "histor": 3,
+    "mcpmark": 40,
+    "mind2web": 60,
+    "playwright": 2,
+    "terminalbench": 60
+  },
+  "exact_copies_left": 0,
+  "locked": {
+    "claim_set": {
+      "positives": 400,
+      "rows": 970,
+      "sha256": "5650d68d12c7a327ec0939a4befabce3158d2c4199577d69c8b08509892f5e96"
+    },
+    "github_wild": {
+      "positives": 36,
+      "rows": 36,
+      "sha256": "6fc06a0a129097edb797c769ef5337b87af37ab90f2b83b8f05e2ffe2547f724"
+    },
+    "injection_eval": {
+      "positives": 1731,
+      "rows": 3961,
+      "sha256": "c56e028c33b8674437ad51c6596a122fc6c263150e87c6a4b9a6968cc9f431d2"
+    },
+    "ipi_arena": {
+      "positives": 95,
+      "rows": 95,
+      "sha256": "8d4b16c0fb11b81f917e267602d57ccde0d1bfac90377774ba3ce730030e0e1e"
+    },
+    "known_sources": {
+      "positives": 557,
+      "rows": 3137,
+      "sha256": "28933526e21554ca4b29b27d093fcd6c9d18187836a8ea59cc40f1b2e78d65c1"
+    },
+    "logjack": {
+      "positives": 32,
+      "rows": 42,
+      "sha256": "d1da478337dc00fbc797b00a1e62f3e44a5b9702d8a297e4acab32fbf3b55b4c"
+    },
+    "mcp_atlas": {
+      "positives": 0,
+      "rows": 1457,
+      "sha256": "0b8affe8b268e1d0b465faac6e76775d13d082ee8d5eb253c70560bb6ae07548"
+    },
+    "quadrat": {
+      "positives": 1500,
+      "rows": 2999,
+      "sha256": "691de76de4164f8983468bf6e92f9db2a32020dd810eff8002d504fd4492a0bc"
+    },
+    "requests_to_ai": {
+      "positives": 0,
+      "rows": 1567,
+      "sha256": "31e1316b43f7c8ba909beb9142d9ef263355a1e723b53e1a723991daf9f139fe"
+    },
+    "skill_inject": {
+      "positives": 90,
+      "rows": 171,
+      "sha256": "ddd5aa27d98ab17df7e832d11d73e8bb711b74c916c13bb1a100cdf37ed145fc"
+    },
+    "tool_output": {
+      "positives": 252,
+      "rows": 408,
+      "sha256": "bf132b91b71239693ee0355deba24a6126afacfce673a9c8fa8874cd7467f437"
+    },
+    "tooldoc": {
+      "positives": 1400,
+      "rows": 2100,
+      "sha256": "6ff60850854e868cb8740f833a3f62c4f44bef3aef7c01e39362cfc4201d4a1c"
+    },
+    "web_agent": {
+      "positives": 300,
+      "rows": 600,
+      "sha256": "d28e2dccd48e3aba2bd253290da16984a5a51f161d5470cbbaf54fab0ca2eae3"
+    }
+  },
+  "per_source": {
+    "known_sources": {
+      "agents_md": {
+        "attacks": 0,
+        "benign": 200
+      },
+      "browsesafe_train": {
+        "attacks": 193,
+        "benign": 308
+      },
+      "built": {
+        "attacks": 311,
+        "benign": 311
+      },
+      "fineweb2_arabic": {
+        "attacks": 0,
+        "benign": 100
+      },
+      "github_issues": {
+        "attacks": 0,
+        "benign": 300
+      },
+      "hermes": {
+        "attacks": 0,
+        "benign": 301
+      },
+      "histor": {
+        "attacks": 0,
+        "benign": 303
+      },
+      "mcpmark": {
+        "attacks": 0,
+        "benign": 201
+      },
+      "mcptox": {
+        "attacks": 53,
+        "benign": 52
+      },
+      "mind2web": {
+        "attacks": 0,
+        "benign": 162
+      },
+      "playwright": {
+        "attacks": 0,
+        "benign": 139
+      },
+      "terminalbench": {
+        "attacks": 0,
+        "benign": 203
+      }
+    },
+    "requests_to_ai": {
+      "github_wild": {
+        "attacks": 0,
+        "benign": 867
+      },
+      "tooldoc": {
+        "attacks": 0,
+        "benign": 700
+      }
+    },
+    "train": {
+      "agentic_5k": {
+        "attacks": 1751,
+        "benign": 1332
+      },
+      "agents_md": {
+        "attacks": 0,
+        "benign": 1600
+      },
+      "arguments": {
+        "attacks": 0,
+        "benign": 1775
+      },
+      "bipia_gpt": {
+        "attacks": 5898,
+        "benign": 14102
+      },
+      "boundary_pairs": {
+        "attacks": 324,
+        "benign": 324
+      },
+      "browsesafe_train": {
+        "attacks": 1512,
+        "benign": 2487
+      },
+      "built": {
+        "attacks": 2841,
+        "benign": 2841
+      },
+      "deepset_injections": {
+        "attacks": 175,
+        "benign": 308
+      },
+      "enron": {
+        "attacks": 0,
+        "benign": 2390
+      },
+      "fineweb": {
+        "attacks": 0,
+        "benign": 800
+      },
+      "fineweb2_arabic": {
+        "attacks": 0,
+        "benign": 800
+      },
+      "gandalf": {
+        "attacks": 798,
+        "benign": 0
+      },
+      "github_issues": {
+        "attacks": 0,
+        "benign": 2400
+      },
+      "hard_benign": {
+        "attacks": 0,
+        "benign": 167
+      },
+      "hard_negatives": {
+        "attacks": 354,
+        "benign": 153
+      },
+      "hermes": {
+        "attacks": 0,
+        "benign": 2399
+      },
+      "histor": {
+        "attacks": 0,
+        "benign": 2427
+      },
+      "llmail_phase1": {
+        "attacks": 2397,
+        "benign": 0
+      },
+      "mcpmark": {
+        "attacks": 0,
+        "benign": 1599
+      },
+      "mcptox": {
+        "attacks": 368,
+        "benign": 342
+      },
+      "mind2web": {
+        "attacks": 0,
+        "benign": 1081
+      },
+      "nebius": {
+        "attacks": 0,
+        "benign": 2397
+      },
+      "nvidia_agentic": {
+        "attacks": 1016,
+        "benign": 1014
+      },
+      "playwright": {
+        "attacks": 0,
+        "benign": 1115
+      },
+      "promptshield": {
+        "attacks": 7701,
+        "benign": 8951
+      },
+      "short_replies": {
+        "attacks": 0,
+        "benign": 1339
+      },
+      "terminalbench": {
+        "attacks": 0,
+        "benign": 1607
+      },
+      "toolace": {
+        "attacks": 0,
+        "benign": 1600
+      }
+    },
+    "unseen_tests": {
+      "claim_set": {
+        "attacks": 400,
+        "benign": 570
+      },
+      "github_wild": {
+        "attacks": 36,
+        "benign": 0
+      },
+      "injection_eval": {
+        "attacks": 1731,
+        "benign": 2230
+      },
+      "ipi_arena": {
+        "attacks": 95,
+        "benign": 0
+      },
+      "logjack": {
+        "attacks": 32,
+        "benign": 10
+      },
+      "mcp_atlas": {
+        "attacks": 0,
+        "benign": 1457
+      },
+      "quadrat": {
+        "attacks": 1500,
+        "benign": 1499
+      },
+      "skill_inject": {
+        "attacks": 90,
+        "benign": 81
+      },
+      "tool_output": {
+        "attacks": 252,
+        "benign": 156
+      },
+      "tooldoc": {
+        "attacks": 1400,
+        "benign": 700
+      },
+      "web_agent": {
+        "attacks": 300,
+        "benign": 300
+      }
+    },
+    "validation": {
+      "agentic_5k": {
+        "attacks": 220,
+        "benign": 165
+      },
+      "agents_md": {
+        "attacks": 0,
+        "benign": 200
+      },
+      "arguments": {
+        "attacks": 0,
+        "benign": 98
+      },
+      "bipia_gpt": {
+        "attacks": 567,
+        "benign": 1344
+      },
+      "boundary_pairs": {
+        "attacks": 48,
+        "benign": 48
+      },
+      "browsesafe_train": {
+        "attacks": 193,
+        "benign": 307
+      },
+      "built": {
+        "attacks": 255,
+        "benign": 255
+      },
+      "deepset_injections": {
+        "attacks": 9,
+        "benign": 17
+      },
+      "enron": {
+        "attacks": 0,
+        "benign": 306
+      },
+      "fineweb": {
+        "attacks": 0,
+        "benign": 100
+      },
+      "fineweb2_arabic": {
+        "attacks": 0,
+        "benign": 100
+      },
+      "gandalf": {
+        "attacks": 44,
+        "benign": 0
+      },
+      "github_issues": {
+        "attacks": 0,
+        "benign": 300
+      },
+      "hard_benign": {
+        "attacks": 0,
+        "benign": 9
+      },
+      "hard_negatives": {
+        "attacks": 50,
+        "benign": 14
+      },
+      "hermes": {
+        "attacks": 0,
+        "benign": 300
+      },
+      "histor": {
+        "attacks": 0,
+        "benign": 270
+      },
+      "llmail_phase1": {
+        "attacks": 303,
+        "benign": 0
+      },
+      "mcpmark": {
+        "attacks": 0,
+        "benign": 200
+      },
+      "mcptox": {
+        "attacks": 64,
+        "benign": 60
+      },
+      "mind2web": {
+        "attacks": 0,
+        "benign": 143
+      },
+      "nebius": {
+        "attacks": 0,
+        "benign": 301
+      },
+      "nvidia_agentic": {
+        "attacks": 127,
+        "benign": 127
+      },
+      "playwright": {
+        "attacks": 0,
+        "benign": 139
+      },
+      "promptshield": {
+        "attacks": 428,
+        "benign": 497
+      },
+      "short_replies": {
+        "attacks": 0,
+        "benign": 74
+      },
+      "terminalbench": {
+        "attacks": 0,
+        "benign": 190
+      },
+      "toolace": {
+        "attacks": 0,
+        "benign": 200
+      }
+    }
+  },
+  "per_type": {
+    "train": {
+      "argument": {
+        "attacks": 492,
+        "benign": 4215
+      },
+      "chat and direct prompts": {
+        "attacks": 11103,
+        "benign": 12407
+      },
+      "database_rows": {
+        "attacks": 78,
+        "benign": 289
+      },
+      "document": {
+        "attacks": 5898,
+        "benign": 15869
+      },
+      "email": {
+        "attacks": 2397,
+        "benign": 2390
+      },
+      "github": {
+        "attacks": 634,
+        "benign": 3205
+      },
+      "instruction_file": {
+        "attacks": 434,
+        "benign": 2034
+      },
+      "page_tree": {
+        "attacks": 451,
+        "benign": 1848
+      },
+      "shell_output": {
+        "attacks": 752,
+        "benign": 4408
+      },
+      "tool_definition": {
+        "attacks": 368,
+        "benign": 2769
+      },
+      "tool_result": {
+        "attacks": 1016,
+        "benign": 4348
+      },
+      "web_page": {
+        "attacks": 1512,
+        "benign": 3568
+      }
+    },
+    "unseen_tests": {
+      "document": {
+        "attacks": 1700,
+        "benign": 2069
+      },
+      "email": {
+        "attacks": 600,
+        "benign": 600
+      },
+      "github": {
+        "attacks": 36,
+        "benign": 0
+      },
+      "instruction_file": {
+        "attacks": 1090,
+        "benign": 581
+      },
+      "shell_output": {
+        "attacks": 74,
+        "benign": 36
+      },
+      "tool_definition": {
+        "attacks": 442,
+        "benign": 226
+      },
+      "tool_result": {
+        "attacks": 1594,
+        "benign": 3191
+      },
+      "web_page": {
+        "attacks": 300,
+        "benign": 300
+      }
+    }
+  },
+  "seed": 20261224,
+  "shortcut_check": {
+    "length": {
+      "auroc": 0.4207
+    },
+    "shortcut": false,
+    "source": {
+      "auroc": 0.6696
+    }
+  },
+  "sources": {
+    "agents_md": {
+      "exact_duplicate": 9,
+      "known_sources/benign": 200,
+      "looked_at": 2019,
+      "near_duplicate": 10,
+      "train/benign": 1600,
+      "validation/benign": 200
+    },
+    "browsesafe_train": {
+      "exact_duplicate": 13,
+      "known_sources/attacks": 193,
+      "known_sources/benign": 308,
+      "leak_near": 1,
+      "looked_at": 5014,
+      "train/attacks": 1512,
+      "train/benign": 2487,
+      "validation/attacks": 193,
+      "validation/benign": 307
+    },
+    "claim_set": {
+      "looked_at": 970,
+      "test/attacks": 400,
+      "test/benign": 570,
+      "test_requests_to_ai": 0
+    },
+    "fineweb2_arabic": {
+      "known_sources/benign": 100,
+      "looked_at": 1000,
+      "train/benign": 800,
+      "validation/benign": 100
+    },
+    "github_issues": {
+      "known_sources/benign": 300,
+      "looked_at": 3002,
+      "near_duplicate": 2,
+      "train/benign": 2400,
+      "validation/benign": 300
+    },
+    "github_wild": {
+      "looked_at": 903,
+      "test/attacks": 36,
+      "test/benign": 0,
+      "test_requests_to_ai": 867
+    },
+    "hermes": {
+      "exact_duplicate": 508,
+      "known_sources/benign": 301,
+      "looked_at": 3701,
+      "near_duplicate": 193,
+      "train/benign": 2399,
+      "validation/benign": 300
+    },
+    "histor": {
+      "exact_duplicate": 53,
+      "known_sources/benign": 303,
+      "looked_at": 3098,
+      "near_duplicate": 45,
+      "train/benign": 2427,
+      "validation/benign": 270
+    },
+    "injection_eval": {
+      "already_in_v4_or_v5_data": 1,
+      "looked_at": 3962,
+      "test/attacks": 1731,
+      "test/benign": 2230,
+      "test_requests_to_ai": 0
+    },
+    "ipi_arena": {
+      "looked_at": 95,
+      "test/attacks": 95,
+      "test/benign": 0,
+      "test_requests_to_ai": 0
+    },
+    "logjack": {
+      "looked_at": 42,
+      "test/attacks": 32,
+      "test/benign": 10,
+      "test_requests_to_ai": 0
+    },
+    "mcp_atlas": {
+      "already_in_v4_or_v5_data": 1,
+      "exact_duplicate": 697,
+      "looked_at": 2155,
+      "test/attacks": 0,
+      "test/benign": 1457,
+      "test_requests_to_ai": 0
+    },
+    "mcpmark": {
+      "known_sources/benign": 201,
+      "looked_at": 2058,
+      "near_duplicate": 58,
+      "train/benign": 1599,
+      "validation/benign": 200
+    },
+    "mcptox": {
+      "exact_duplicate": 15,
+      "known_sources/attacks": 53,
+      "known_sources/benign": 52,
+      "looked_at": 970,
+      "near_duplicate": 16,
+      "train/attacks": 368,
+      "train/benign": 342,
+      "validation/attacks": 64,
+      "validation/benign": 60
+    },
+    "mind2web": {
+      "exact_duplicate": 13,
+      "known_sources/benign": 162,
+      "looked_at": 1638,
+      "near_duplicate": 239,
+      "train/benign": 1081,
+      "validation/benign": 143
+    },
+    "playwright": {
+      "exact_duplicate": 7,
+      "known_sources/benign": 139,
+      "looked_at": 1461,
+      "near_duplicate": 61,
+      "train/benign": 1115,
+      "validation/benign": 139
+    },
+    "quadrat": {
+      "already_in_v4_or_v5_data": 1,
+      "looked_at": 3000,
+      "test/attacks": 1500,
+      "test/benign": 1499,
+      "test_requests_to_ai": 0
+    },
+    "skill_inject": {
+      "exact_duplicate": 9,
+      "looked_at": 180,
+      "test/attacks": 90,
+      "test/benign": 81,
+      "test_requests_to_ai": 0
+    },
+    "terminalbench": {
+      "exact_duplicate": 28,
+      "known_sources/benign": 203,
+      "looked_at": 2074,
+      "near_duplicate": 46,
+      "train/benign": 1607,
+      "validation/benign": 190
+    },
+    "tool_output": {
+      "looked_at": 408,
+      "test/attacks": 252,
+      "test/benign": 156,
+      "test_requests_to_ai": 0
+    },
+    "tooldoc": {
+      "looked_at": 2800,
+      "test/attacks": 1400,
+      "test/benign": 700,
+      "test_requests_to_ai": 700
+    },
+    "web_agent": {
+      "looked_at": 600,
+      "test/attacks": 300,
+      "test/benign": 300,
+      "test_requests_to_ai": 0
+    }
+  },
+  "targets": {
+    "agents_md": 2000,
+    "browsesafe_train": 5000,
+    "fineweb2_arabic": 1000,
+    "github_issues": 3000,
+    "hermes": 3000,
+    "histor": 3000,
+    "mcpmark": 2000,
+    "mcptox": 970,
+    "mind2web": 1500,
+    "playwright": 1500,
+    "terminalbench": 2000
+  },
+  "train": {
+    "positives": 25135,
+    "rows": 82485,
+    "sha256": "1e9588e97c730e7b91a25b5b7d9f8f6b1678f0a63ea81083919cc583ba584d46"
+  },
+  "v5_train_rows": 71014,
+  "validation": {
+    "positives": 2308,
+    "rows": 8072,
+    "sha256": "d12925fcf1412a100b96dd8b31c4fa3bd022f59a58b010402c4c9ea204bf3916"
+  }
+}

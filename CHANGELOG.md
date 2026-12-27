@@ -14,6 +14,9 @@ version. See [docs/RELEASING.md](docs/RELEASING.md) for how a release is made.
   the backend still records a decision (ASGP-99).
 - The Claude Agent SDK `PostToolUse` hook says that a tool output was quarantined, with the finding
   codes, instead of reporting a failed scan (ASGP-100).
+- Fixed: the raw tool loop and the OpenAI Agents output guardrail scan the real characters of a
+  structured tool result. They were scanned as `\uXXXX` codes, which hid invisible letters from
+  the scanner.
 
 ### asgp-gateway
 

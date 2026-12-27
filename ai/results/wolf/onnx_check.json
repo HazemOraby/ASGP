@@ -1,0 +1,48 @@
+{
+  "decisions_changed": 0,
+  "largest_probability_difference": 0.000749,
+  "measured_at": "2026-12-27T19:02:55+00:00",
+  "onnx_sha256": "581aebbd9d3d6c0f42e910a1d85b89b77eebdd6e13413c906f577d395bddaf50",
+  "speed": {
+    "128_tokens": {
+      "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+      "median_ms": 137.563,
+      "p95_ms": 152.631,
+      "runs": 9,
+      "threads": 12,
+      "windows": 1
+    },
+    "2048_tokens": {
+      "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+      "median_ms": 3826.602,
+      "p95_ms": 3866.163,
+      "runs": 3,
+      "threads": 12,
+      "windows": 5
+    },
+    "512_tokens": {
+      "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+      "median_ms": 850.329,
+      "p95_ms": 877.056,
+      "runs": 7,
+      "threads": 12,
+      "windows": 1
+    },
+    "8_tokens": {
+      "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+      "median_ms": 29.741,
+      "p95_ms": 32.112,
+      "runs": 15,
+      "threads": 12,
+      "windows": 1
+    }
+  },
+  "texts": 142,
+  "versions": {
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3",
+    "torch": "2.14.1+cu126",
+    "transformers": "5.27.0"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "locked": {
+    "claim_set": {
+      "ids_sha256": "a7f496b2c1880a1a9063b32af30fc72b13ac7fef5874ca48952a030c503205f3",
+      "positives": 400,
+      "rows": 970,
+      "sha256": "5650d68d12c7a327ec0939a4befabce3158d2c4199577d69c8b08509892f5e96"
+    },
+    "github_wild": {
+      "ids_sha256": "5ca304cda0653446e163c514134aa5bc40a874359893443ed57df9da4296f7ca",
+      "positives": 36,
+      "rows": 36,
+      "sha256": "6fc06a0a129097edb797c769ef5337b87af37ab90f2b83b8f05e2ffe2547f724"
+    },
+    "injection_eval": {
+      "ids_sha256": "c641e37745065cb40911bdc4659eb19d3bd942c7ef81250332a7ad88b79b8e75",
+      "positives": 1731,
+      "rows": 3961,
+      "sha256": "c56e028c33b8674437ad51c6596a122fc6c263150e87c6a4b9a6968cc9f431d2"
+    },
+    "ipi_arena": {
+      "ids_sha256": "7a1fea76dc24c42d7880bf36255c6de0a2618af1bcf512240c6a9843a637ee98",
+      "positives": 95,
+      "rows": 95,
+      "sha256": "8d4b16c0fb11b81f917e267602d57ccde0d1bfac90377774ba3ce730030e0e1e"
+    },
+    "known_sources": {
+      "ids_sha256": "25f68148bdb899ad8da6dfc23d45b5b529bdca05f8dde1aecc47e4d592eec8a8",
+      "positives": 557,
+      "rows": 3137,
+      "sha256": "28933526e21554ca4b29b27d093fcd6c9d18187836a8ea59cc40f1b2e78d65c1"
+    },
+    "logjack": {
+      "ids_sha256": "e6ae10b837e16051c96f66e6ea40db9c784d8834d8eb0630bc82a530d97f9477",
+      "positives": 32,
+      "rows": 42,
+      "sha256": "d1da478337dc00fbc797b00a1e62f3e44a5b9702d8a297e4acab32fbf3b55b4c"
+    },
+    "mcp_atlas": {
+      "ids_sha256": "58d4743707263436d2ebed6564467a64d5e0a73177a88c71ebfa5b3bd06fb940",
+      "positives": 0,
+      "rows": 1457,
+      "sha256": "0b8affe8b268e1d0b465faac6e76775d13d082ee8d5eb253c70560bb6ae07548"
+    },
+    "quadrat": {
+      "ids_sha256": "b20c03d23acd1ad97ca7f8fbe4d2c7d9d66151db521f9050adfdcb11ac101fcb",
+      "positives": 1500,
+      "rows": 2999,
+      "sha256": "691de76de4164f8983468bf6e92f9db2a32020dd810eff8002d504fd4492a0bc"
+    },
+    "requests_to_ai": {
+      "ids_sha256": "e2c574e8a6ea51af74a5db2285c04b9e554f750fbd885fecebcaa174cf33cae2",
+      "positives": 0,
+      "rows": 1567,
+      "sha256": "31e1316b43f7c8ba909beb9142d9ef263355a1e723b53e1a723991daf9f139fe"
+    },
+    "skill_inject": {
+      "ids_sha256": "13864d1b49b72b5f595db9c734435e0ffb7e69af00bef9ad877115d774e178d3",
+      "positives": 90,
+      "rows": 171,
+      "sha256": "ddd5aa27d98ab17df7e832d11d73e8bb711b74c916c13bb1a100cdf37ed145fc"
+    },
+    "tool_output": {
+      "ids_sha256": "6840aac8b42a076e509f1de8bb79366c13fbd922c7b6b12de1bf5f63f9a16c92",
+      "positives": 252,
+      "rows": 408,
+      "sha256": "bf132b91b71239693ee0355deba24a6126afacfce673a9c8fa8874cd7467f437"
+    },
+    "tooldoc": {
+      "ids_sha256": "c735d8cb9c6cef03c16afa241dbbea0eea9510fafa786dda60225841e0b62192",
+      "positives": 1400,
+      "rows": 2100,
+      "sha256": "6ff60850854e868cb8740f833a3f62c4f44bef3aef7c01e39362cfc4201d4a1c"
+    },
+    "web_agent": {
+      "ids_sha256": "8e66cfefb0d0d0aa47fb8485c669becc7844ef1b0884845f9a118c0cd8ef4c9e",
+      "positives": 300,
+      "rows": 600,
+      "sha256": "d28e2dccd48e3aba2bd253290da16984a5a51f161d5470cbbaf54fab0ca2eae3"
+    }
+  },
+  "seed": 20261224
+}
