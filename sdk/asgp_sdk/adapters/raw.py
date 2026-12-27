@@ -56,7 +56,11 @@ class GuardedToolbox:
             result = self.tools[name](**dict(arguments or {}))
         except Exception as error:  # surfaced to the model as a tool error, like any loop would
             return f"Tool error: {type(error).__name__}: {error}"[:2_000], True
-        text = result if isinstance(result, str) else json.dumps(result, default=str)
+        text = (
+            result
+            if isinstance(result, str)
+            else json.dumps(result, ensure_ascii=False, default=str)
+        )
         if self.scan_results:
             text = self.guard.scan_result(text, source=f"tool:{name}")
         return text, False

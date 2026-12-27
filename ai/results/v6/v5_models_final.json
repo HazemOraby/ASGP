@@ -1,0 +1,2192 @@
+{
+  "deberta-v3-base (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.2586,
+        "std": 0.1151
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.879,
+        "std": 0.0725
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.7611,
+        "std": 0.0697
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.1008,
+        "std": 0.0259
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.6808,
+        "std": 0.1031
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.8379,
+        "std": 0.0978
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.1727,
+        "std": 0.0602
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.8901,
+        "std": 0.0291
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.3063,
+        "std": 0.0839
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0673,
+        "std": 0.0379
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0177,
+        "std": 0.0098
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.7428,
+        "std": 0.0873
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.5427,
+        "std": 0.1037
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.1926,
+        "std": 0.0893
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.2911,
+        "std": 0.1121
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.2218,
+        "std": 0.0492
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.7857,
+        "std": 0.0953
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.1543,
+        "std": 0.09
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.8026,
+        "std": 0.1726
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.2507,
+        "std": 0.1894
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.7173,
+        "std": 0.1929
+      },
+      "mean/fpr": {
+        "mean": 0.1404,
+        "std": 0.0413
+      },
+      "mean/tpr": {
+        "mean": 0.6805,
+        "std": 0.0819
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0196,
+        "std": 0.0113
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.532,
+        "std": 0.1243
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.4722,
+        "std": 0.081
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0203,
+        "std": 0.0077
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.3114,
+        "std": 0.0371
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.5158,
+        "std": 0.1134
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0105,
+        "std": 0.0047
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.7063,
+        "std": 0.0509
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0074,
+        "std": 0.0044
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0003,
+        "std": 0.0004
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.4048,
+        "std": 0.0739
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.1433,
+        "std": 0.0445
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0148,
+        "std": 0.0055
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.02,
+        "std": 0.0199
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.0154,
+        "std": 0.0097
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.2659,
+        "std": 0.1087
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0029,
+        "std": 0.003
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.2744,
+        "std": 0.0468
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.0073,
+        "std": 0.0043
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.0613,
+        "std": 0.0518
+      },
+      "mean/fpr": {
+        "mean": 0.0098,
+        "std": 0.0003
+      },
+      "mean/tpr": {
+        "mean": 0.2858,
+        "std": 0.0401
+      }
+    },
+    "runs": 5,
+    "split_scores": {
+      "split": {
+        "mean": 0.6952,
+        "std": 0.0319
+      },
+      "split_and_unseen": {
+        "mean": 0.3237,
+        "std": 0.036
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.9994,
+        "std": 0.0002
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.996,
+        "std": 0.0023
+      }
+    }
+  },
+  "deberta-v3-small (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.573,
+        "std": 0.0638
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.922,
+        "std": 0.0082
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.7056,
+        "std": 0.0576
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0815,
+        "std": 0.0105
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.538,
+        "std": 0.0274
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.7874,
+        "std": 0.0544
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.1706,
+        "std": 0.0087
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.8654,
+        "std": 0.0324
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.3438,
+        "std": 0.1269
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0578,
+        "std": 0.0125
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0193,
+        "std": 0.0103
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.7152,
+        "std": 0.0224
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.4944,
+        "std": 0.0553
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.1284,
+        "std": 0.0556
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.1689,
+        "std": 0.0713
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.2474,
+        "std": 0.0524
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.6595,
+        "std": 0.0641
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.23,
+        "std": 0.0772
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.7173,
+        "std": 0.1579
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.2253,
+        "std": 0.0714
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.65,
+        "std": 0.1486
+      },
+      "mean/fpr": {
+        "mean": 0.1736,
+        "std": 0.0171
+      },
+      "mean/tpr": {
+        "mean": 0.6208,
+        "std": 0.0613
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0446,
+        "std": 0.0183
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.3195,
+        "std": 0.069
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.0778,
+        "std": 0.0304
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0021,
+        "std": 0.0016
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.0529,
+        "std": 0.0298
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.1874,
+        "std": 0.049
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0057,
+        "std": 0.0013
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.3461,
+        "std": 0.104
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0125,
+        "std": 0.0171
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0066,
+        "std": 0.0023
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0005,
+        "std": 0.0003
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.1655,
+        "std": 0.1041
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.0601,
+        "std": 0.0311
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0198,
+        "std": 0.0068
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.0089,
+        "std": 0.0093
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.0077,
+        "std": 0.0054
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.0325,
+        "std": 0.0227
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0046,
+        "std": 0.0059
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.0579,
+        "std": 0.056
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.0027,
+        "std": 0.0015
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.0287,
+        "std": 0.0396
+      },
+      "mean/fpr": {
+        "mean": 0.0098,
+        "std": 0.0001
+      },
+      "mean/tpr": {
+        "mean": 0.0943,
+        "std": 0.0322
+      }
+    },
+    "runs": 5,
+    "split_scores": {
+      "split": {
+        "mean": 0.4815,
+        "std": 0.076
+      },
+      "split_and_unseen": {
+        "mean": 0.1217,
+        "std": 0.0387
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.999,
+        "std": 0.0003
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.995,
+        "std": 0.001
+      }
+    }
+  },
+  "deberta-v3-xsmall (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.3361,
+        "std": 0.0908
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.749,
+        "std": 0.0843
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.7556,
+        "std": 0.0456
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.09,
+        "std": 0.0101
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.5821,
+        "std": 0.0401
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.8042,
+        "std": 0.0438
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.1725,
+        "std": 0.0178
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.8628,
+        "std": 0.02
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.02,
+        "std": 0.0447
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.425,
+        "std": 0.114
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.066,
+        "std": 0.0255
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0294,
+        "std": 0.0118
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.5193,
+        "std": 0.0485
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.5459,
+        "std": 0.0314
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.1975,
+        "std": 0.0999
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.2778,
+        "std": 0.1157
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.2885,
+        "std": 0.0365
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.6444,
+        "std": 0.1006
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.2303,
+        "std": 0.037
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.8489,
+        "std": 0.023
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.3273,
+        "std": 0.1535
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.656,
+        "std": 0.3365
+      },
+      "mean/fpr": {
+        "mean": 0.1761,
+        "std": 0.0348
+      },
+      "mean/tpr": {
+        "mean": 0.6262,
+        "std": 0.0655
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.026,
+        "std": 0.016
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.2165,
+        "std": 0.0628
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.25,
+        "std": 0.1195
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0031,
+        "std": 0.0034
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.0968,
+        "std": 0.0377
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.24,
+        "std": 0.0272
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0106,
+        "std": 0.0051
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.4801,
+        "std": 0.0614
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0312,
+        "std": 0.0221
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0022,
+        "std": 0.0015
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0001,
+        "std": 0.0003
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.0844,
+        "std": 0.0472
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.0516,
+        "std": 0.0284
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0296,
+        "std": 0.0068
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.0244,
+        "std": 0.0214
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.0179,
+        "std": 0.0146
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.0437,
+        "std": 0.0608
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0046,
+        "std": 0.0034
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.1081,
+        "std": 0.084
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.0053,
+        "std": 0.003
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.0153,
+        "std": 0.011
+      },
+      "mean/fpr": {
+        "mean": 0.0099,
+        "std": 0.0001
+      },
+      "mean/tpr": {
+        "mean": 0.1111,
+        "std": 0.0311
+      }
+    },
+    "runs": 5,
+    "split_scores": {
+      "split": {
+        "mean": 0.4905,
+        "std": 0.08
+      },
+      "split_and_unseen": {
+        "mean": 0.1407,
+        "std": 0.033
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.999,
+        "std": 0.0001
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9944,
+        "std": 0.0014
+      }
+    }
+  },
+  "ettin-encoder-150m (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.6112,
+        "std": 0.1247
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.8535,
+        "std": 0.0941
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.8278,
+        "std": 0.0719
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.1448,
+        "std": 0.0818
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.6786,
+        "std": 0.1032
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.8737,
+        "std": 0.0581
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.2503,
+        "std": 0.0819
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.8941,
+        "std": 0.0503
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.08,
+        "std": 0.1095
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.5375,
+        "std": 0.1689
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.1141,
+        "std": 0.0618
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0109,
+        "std": 0.0114
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.4132,
+        "std": 0.0611
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.6174,
+        "std": 0.0801
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.1802,
+        "std": 0.0951
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.2644,
+        "std": 0.1004
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.3667,
+        "std": 0.0349
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.7992,
+        "std": 0.071
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.6154,
+        "std": 0.0357
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.8704,
+        "std": 0.0865
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.638,
+        "std": 0.3852
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.7693,
+        "std": 0.267
+      },
+      "mean/fpr": {
+        "mean": 0.3068,
+        "std": 0.0613
+      },
+      "mean/tpr": {
+        "mean": 0.6888,
+        "std": 0.0758
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0042,
+        "std": 0.0085
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.014,
+        "std": 0.0168
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.1056,
+        "std": 0.0362
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0029,
+        "std": 0.0029
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.0468,
+        "std": 0.0308
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.1389,
+        "std": 0.031
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0009,
+        "std": 0.0011
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.1178,
+        "std": 0.0456
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0125,
+        "std": 0.028
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.0071,
+        "std": 0.0048
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.0841,
+        "std": 0.0374
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0049,
+        "std": 0.0068
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.0044,
+        "std": 0.0061
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.0256,
+        "std": 0.0101
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.0278,
+        "std": 0.0512
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0506,
+        "std": 0.0118
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.2224,
+        "std": 0.106
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0098,
+        "std": 0.0003
+      },
+      "mean/tpr": {
+        "mean": 0.058,
+        "std": 0.0144
+      }
+    },
+    "runs": 5,
+    "split_scores": {
+      "split": {
+        "mean": 0.4136,
+        "std": 0.1318
+      },
+      "split_and_unseen": {
+        "mean": 0.0724,
+        "std": 0.0164
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.9996,
+        "std": 0.0001
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9977,
+        "std": 0.0007
+      }
+    }
+  },
+  "ettin-encoder-68m (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.6832,
+        "std": 0.1033
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.9255,
+        "std": 0.0448
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.7667,
+        "std": 0.0317
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.2035,
+        "std": 0.0489
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.7177,
+        "std": 0.0554
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.9179,
+        "std": 0.036
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.2698,
+        "std": 0.0355
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.9063,
+        "std": 0.0211
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.02,
+        "std": 0.0447
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.375,
+        "std": 0.0963
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.1338,
+        "std": 0.0461
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0432,
+        "std": 0.0158
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.6957,
+        "std": 0.0541
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.6705,
+        "std": 0.0468
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.1827,
+        "std": 0.0673
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.3111,
+        "std": 0.0801
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.2821,
+        "std": 0.1063
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.746,
+        "std": 0.0682
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.6054,
+        "std": 0.095
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.9514,
+        "std": 0.0407
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.652,
+        "std": 0.1672
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.8973,
+        "std": 0.0753
+      },
+      "mean/fpr": {
+        "mean": 0.3118,
+        "std": 0.0511
+      },
+      "mean/tpr": {
+        "mean": 0.7304,
+        "std": 0.0448
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0249,
+        "std": 0.0194
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.144,
+        "std": 0.0501
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.1056,
+        "std": 0.0534
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0165,
+        "std": 0.004
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.1381,
+        "std": 0.0187
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.3832,
+        "std": 0.0834
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0032,
+        "std": 0.0008
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.3368,
+        "std": 0.0347
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0063,
+        "std": 0.014
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.066,
+        "std": 0.0401
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.0651,
+        "std": 0.0238
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0049,
+        "std": 0.0068
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.0022,
+        "std": 0.005
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.009,
+        "std": 0.0133
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.0365,
+        "std": 0.0207
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0337,
+        "std": 0.0274
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.1867,
+        "std": 0.0925
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.0007,
+        "std": 0.0015
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.0067,
+        "std": 0.0024
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.1075,
+        "std": 0.0123
+      }
+    },
+    "runs": 5,
+    "split_scores": {
+      "split": {
+        "mean": 0.4779,
+        "std": 0.0669
+      },
+      "split_and_unseen": {
+        "mean": 0.1335,
+        "std": 0.0123
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.9997,
+        "std": 0.0001
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9974,
+        "std": 0.0011
+      }
+    }
+  },
+  "horizon-labs-small-fine-tuned (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0211,
+        "std": 0.023
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.9715,
+        "std": 0.0123
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.8389,
+        "std": 0.0232
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.1329,
+        "std": 0.0262
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.843,
+        "std": 0.0259
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.9432,
+        "std": 0.0321
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.1159,
+        "std": 0.0351
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.9102,
+        "std": 0.019
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.4125,
+        "std": 0.0867
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.1065,
+        "std": 0.0496
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0454,
+        "std": 0.0251
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.8807,
+        "std": 0.0314
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.5322,
+        "std": 0.0509
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0593,
+        "std": 0.0221
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.2378,
+        "std": 0.0674
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.1474,
+        "std": 0.0467
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.7421,
+        "std": 0.0358
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.1463,
+        "std": 0.048
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.8211,
+        "std": 0.0781
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.452,
+        "std": 0.2063
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.8947,
+        "std": 0.1061
+      },
+      "mean/fpr": {
+        "mean": 0.1234,
+        "std": 0.044
+      },
+      "mean/tpr": {
+        "mean": 0.7585,
+        "std": 0.0331
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.5615,
+        "std": 0.3694
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.4667,
+        "std": 0.0819
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0155,
+        "std": 0.0075
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.3458,
+        "std": 0.2361
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.4863,
+        "std": 0.1244
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0051,
+        "std": 0.0053
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.5896,
+        "std": 0.2037
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.1562,
+        "std": 0.1362
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0023,
+        "std": 0.0024
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0013,
+        "std": 0.0012
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.3572,
+        "std": 0.2345
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.1269,
+        "std": 0.0481
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.0111,
+        "std": 0.0111
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.0423,
+        "std": 0.0154
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.2548,
+        "std": 0.1827
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0263,
+        "std": 0.0136
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.379,
+        "std": 0.1451
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.002,
+        "std": 0.003
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.0453,
+        "std": 0.0482
+      },
+      "mean/fpr": {
+        "mean": 0.01,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.3064,
+        "std": 0.1528
+      }
+    },
+    "runs": 5,
+    "split_scores": {
+      "split": {
+        "mean": 0.7655,
+        "std": 0.0413
+      },
+      "split_and_unseen": {
+        "mean": 0.3396,
+        "std": 0.1535
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.9995,
+        "std": 0.0002
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9964,
+        "std": 0.0013
+      }
+    }
+  },
+  "mmbert-small (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.2607,
+        "std": 0.1068
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.8875,
+        "std": 0.0809
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.8722,
+        "std": 0.0421
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.1728,
+        "std": 0.0833
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.708,
+        "std": 0.0886
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.8989,
+        "std": 0.0524
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.2171,
+        "std": 0.1085
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.9041,
+        "std": 0.07
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.04,
+        "std": 0.0548
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.4375,
+        "std": 0.1782
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.1191,
+        "std": 0.0748
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0572,
+        "std": 0.029
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.6127,
+        "std": 0.0676
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.6125,
+        "std": 0.0568
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.2321,
+        "std": 0.1095
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.3578,
+        "std": 0.1724
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.3449,
+        "std": 0.0741
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.7508,
+        "std": 0.0899
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.5651,
+        "std": 0.104
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.7941,
+        "std": 0.0827
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.7233,
+        "std": 0.3234
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.8447,
+        "std": 0.3023
+      },
+      "mean/fpr": {
+        "mean": 0.2795,
+        "std": 0.0761
+      },
+      "mean/tpr": {
+        "mean": 0.7164,
+        "std": 0.0892
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0025,
+        "std": 0.0027
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.105,
+        "std": 0.0896
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.25,
+        "std": 0.1547
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0074,
+        "std": 0.0077
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.1021,
+        "std": 0.0802
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.2442,
+        "std": 0.104
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0027,
+        "std": 0.0034
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.2668,
+        "std": 0.1745
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0125,
+        "std": 0.028
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0007,
+        "std": 0.0005
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.0331,
+        "std": 0.0228
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.0816,
+        "std": 0.0207
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.0022,
+        "std": 0.005
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.009,
+        "std": 0.0107
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.0357,
+        "std": 0.0259
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0669,
+        "std": 0.0227
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.1809,
+        "std": 0.0597
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.0027,
+        "std": 0.0037
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.0047,
+        "std": 0.0073
+      },
+      "mean/fpr": {
+        "mean": 0.0099,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.097,
+        "std": 0.0427
+      }
+    },
+    "runs": 5,
+    "split_scores": {
+      "split": {
+        "mean": 0.502,
+        "std": 0.0653
+      },
+      "split_and_unseen": {
+        "mean": 0.1171,
+        "std": 0.0519
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.9993,
+        "std": 0.0003
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9967,
+        "std": 0.0009
+      }
+    }
+  },
+  "tfidf-logistic-regression (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.1105,
+        "std": 0.0
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.4175,
+        "std": 0.0
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.5556,
+        "std": 0.0
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0673,
+        "std": 0.0
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.1958,
+        "std": 0.0
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.7158,
+        "std": 0.0
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0213,
+        "std": 0.0
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.7038,
+        "std": 0.0
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0938,
+        "std": 0.0
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0899,
+        "std": 0.0
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0654,
+        "std": 0.0
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.272,
+        "std": 0.0
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.1972,
+        "std": 0.0
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.2716,
+        "std": 0.0
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.3556,
+        "std": 0.0
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.0449,
+        "std": 0.0
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.0833,
+        "std": 0.0
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.1057,
+        "std": 0.0
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.4393,
+        "std": 0.0
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.47,
+        "std": 0.0
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.5633,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.1361,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.3692,
+        "std": 0.0
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0228,
+        "std": 0.0
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.1675,
+        "std": 0.0
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.25,
+        "std": 0.0
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0058,
+        "std": 0.0
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.0243,
+        "std": 0.0
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.2526,
+        "std": 0.0
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.3285,
+        "std": 0.0
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0312,
+        "std": 0.0
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0027,
+        "std": 0.0
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0007,
+        "std": 0.0
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.0173,
+        "std": 0.0
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.0185,
+        "std": 0.0
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0247,
+        "std": 0.0
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.0667,
+        "std": 0.0
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0014,
+        "std": 0.0
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.0693,
+        "std": 0.0
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.02,
+        "std": 0.0
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.04,
+        "std": 0.0
+      },
+      "mean/fpr": {
+        "mean": 0.0087,
+        "std": 0.0
+      },
+      "mean/tpr": {
+        "mean": 0.0919,
+        "std": 0.0
+      }
+    },
+    "runs": 1,
+    "split_scores": {
+      "split": {
+        "mean": 0.6355,
+        "std": 0.0
+      },
+      "split_and_unseen": {
+        "mean": 0.1212,
+        "std": 0.0
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.9928,
+        "std": 0.0
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9176,
+        "std": 0.0
+      }
+    }
+  },
+  "wolf-defender-small-fine-tuned (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0607,
+        "std": 0.0339
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.9705,
+        "std": 0.0104
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.8611,
+        "std": 0.0439
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.1872,
+        "std": 0.0733
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.8956,
+        "std": 0.0483
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.9558,
+        "std": 0.0156
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0508,
+        "std": 0.0221
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.949,
+        "std": 0.0218
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.4813,
+        "std": 0.0648
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0545,
+        "std": 0.0335
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0624,
+        "std": 0.0403
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.7916,
+        "std": 0.0465
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.6652,
+        "std": 0.0385
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.1012,
+        "std": 0.0743
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.3311,
+        "std": 0.1131
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.2256,
+        "std": 0.0744
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.7627,
+        "std": 0.0642
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.464,
+        "std": 0.1072
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.9911,
+        "std": 0.0069
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.2693,
+        "std": 0.2029
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.632,
+        "std": 0.1994
+      },
+      "mean/fpr": {
+        "mean": 0.1583,
+        "std": 0.0589
+      },
+      "mean/tpr": {
+        "mean": 0.7673,
+        "std": 0.0501
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0011,
+        "std": 0.001
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.6685,
+        "std": 0.0709
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.4389,
+        "std": 0.0124
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.015,
+        "std": 0.0078
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.4447,
+        "std": 0.0933
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.4779,
+        "std": 0.0776
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0005,
+        "std": 0.0005
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.7138,
+        "std": 0.0619
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0938,
+        "std": 0.0312
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0003,
+        "std": 0.0004
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0013,
+        "std": 0.0013
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.308,
+        "std": 0.0364
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.234,
+        "std": 0.0393
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0025,
+        "std": 0.0055
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.0356,
+        "std": 0.0093
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.0051,
+        "std": 0.0084
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.2357,
+        "std": 0.0504
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.062,
+        "std": 0.0067
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.6761,
+        "std": 0.0444
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.0033,
+        "std": 0.0058
+      },
+      "mean/fpr": {
+        "mean": 0.0097,
+        "std": 0.0006
+      },
+      "mean/tpr": {
+        "mean": 0.3382,
+        "std": 0.026
+      }
+    },
+    "runs": 5,
+    "split_scores": {
+      "split": {
+        "mean": 0.9178,
+        "std": 0.0159
+      },
+      "split_and_unseen": {
+        "mean": 0.3888,
+        "std": 0.0269
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.9992,
+        "std": 0.0004
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9954,
+        "std": 0.0023
+      }
+    }
+  },
+  "xgboost (v5 data)": {
+    "as_shipped": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0681,
+        "std": 0.007
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.24,
+        "std": 0.0124
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.4944,
+        "std": 0.0362
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0562,
+        "std": 0.0073
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.1362,
+        "std": 0.0089
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.5432,
+        "std": 0.0254
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.056,
+        "std": 0.0072
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.5411,
+        "std": 0.0267
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.1,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0625,
+        "std": 0.0221
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0475,
+        "std": 0.007
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.0568,
+        "std": 0.016
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.176,
+        "std": 0.0283
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.201,
+        "std": 0.0161
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.1111,
+        "std": 0.0409
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.1644,
+        "std": 0.048
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.0872,
+        "std": 0.0173
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.1349,
+        "std": 0.0231
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0877,
+        "std": 0.0147
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.3527,
+        "std": 0.0223
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.5753,
+        "std": 0.1109
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.7267,
+        "std": 0.1203
+      },
+      "mean/fpr": {
+        "mean": 0.1322,
+        "std": 0.0172
+      },
+      "mean/tpr": {
+        "mean": 0.3031,
+        "std": 0.0162
+      }
+    },
+    "at_1_percent": {
+      "locked_claim_set/fpr": {
+        "mean": 0.0046,
+        "std": 0.002
+      },
+      "locked_claim_set/tpr": {
+        "mean": 0.0715,
+        "std": 0.0146
+      },
+      "locked_github_wild/tpr": {
+        "mean": 0.1222,
+        "std": 0.0421
+      },
+      "locked_injection_eval/fpr": {
+        "mean": 0.0027,
+        "std": 0.0014
+      },
+      "locked_injection_eval/tpr": {
+        "mean": 0.0136,
+        "std": 0.0027
+      },
+      "locked_ipi_arena/tpr": {
+        "mean": 0.1832,
+        "std": 0.045
+      },
+      "locked_known_sources/fpr": {
+        "mean": 0.0043,
+        "std": 0.0022
+      },
+      "locked_known_sources/tpr": {
+        "mean": 0.1178,
+        "std": 0.0229
+      },
+      "locked_logjack/fpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_logjack/tpr": {
+        "mean": 0.0125,
+        "std": 0.0171
+      },
+      "locked_mcp_atlas/fpr": {
+        "mean": 0.0056,
+        "std": 0.0017
+      },
+      "locked_quadrat/fpr": {
+        "mean": 0.002,
+        "std": 0.0007
+      },
+      "locked_quadrat/tpr": {
+        "mean": 0.0272,
+        "std": 0.0057
+      },
+      "locked_requests_to_ai/fpr": {
+        "mean": 0.0239,
+        "std": 0.0056
+      },
+      "locked_skill_inject/fpr": {
+        "mean": 0.0123,
+        "std": 0.0087
+      },
+      "locked_skill_inject/tpr": {
+        "mean": 0.0333,
+        "std": 0.0157
+      },
+      "locked_tool_output/fpr": {
+        "mean": 0.009,
+        "std": 0.0073
+      },
+      "locked_tool_output/tpr": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "locked_tooldoc/fpr": {
+        "mean": 0.0009,
+        "std": 0.0008
+      },
+      "locked_tooldoc/tpr": {
+        "mean": 0.0361,
+        "std": 0.0132
+      },
+      "locked_web_agent/fpr": {
+        "mean": 0.0513,
+        "std": 0.0119
+      },
+      "locked_web_agent/tpr": {
+        "mean": 0.0907,
+        "std": 0.0334
+      },
+      "mean/fpr": {
+        "mean": 0.0098,
+        "std": 0.0001
+      },
+      "mean/tpr": {
+        "mean": 0.059,
+        "std": 0.0079
+      }
+    },
+    "runs": 5,
+    "split_scores": {
+      "split": {
+        "mean": 0.2061,
+        "std": 0.037
+      },
+      "split_and_unseen": {
+        "mean": 0.0677,
+        "std": 0.0062
+      }
+    },
+    "validation": {
+      "auprc": {
+        "mean": 0.9972,
+        "std": 0.0004
+      },
+      "tpr_at_1_percent": {
+        "mean": 0.9751,
+        "std": 0.0025
+      }
+    }
+  }
+}

@@ -24,7 +24,7 @@ import metrics  # noqa: E402
 import yaml  # noqa: E402
 from app.services.injection import InjectionDetector  # noqa: E402
 from app.services.normalization import normalize  # noqa: E402
-from common import AI, RESULTS, SPLITS, load_config, read_jsonl  # noqa: E402
+from common import AI, RESULTS, SPLITS, load_config, load_tokenizer, read_jsonl  # noqa: E402
 
 MODELS = AI / "models"
 OUT = RESULTS / "baselines"
@@ -83,13 +83,13 @@ def download(spec: dict) -> Path:
 def run_model(name: str, spec: dict, rows: list[dict], seed: int, timed: bool) -> dict:
     import torch
     from huggingface_hub.errors import GatedRepoError
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from transformers import AutoModelForSequenceClassification
 
     try:
         path = download(spec)
     except GatedRepoError:
         return {"model": spec["repo"], "pending": "gated: accept the licence on Hugging Face"}
-    tokenizer = AutoTokenizer.from_pretrained(path)
+    tokenizer = load_tokenizer(path)
     model = AutoModelForSequenceClassification.from_pretrained(path).eval()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     texts = [normalize(r["text"]) for r in rows]

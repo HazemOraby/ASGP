@@ -202,7 +202,11 @@ def asgp_tool_output_guardrail(
     async def guardrail(data: ToolOutputGuardrailData) -> ToolGuardrailFunctionOutput:
         tool_name = data.context.tool_name
         raw_output = data.output
-        text = raw_output if isinstance(raw_output, str) else json.dumps(raw_output, default=str)
+        text = (
+            raw_output
+            if isinstance(raw_output, str)
+            else json.dumps(raw_output, ensure_ascii=False, default=str)
+        )
         # The SDK forwards the original output when this guardrail allows it, so every part of
         # it must be scanned: one scan request holds at most 100,000 characters. Overlapping
         # chunks keep a payload split across a boundary visible to the scanner (as the Claude

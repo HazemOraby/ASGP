@@ -2,7 +2,9 @@
 
 This folder holds the work behind ASGP-6 (an injection classifier that replaces the five-regex detector) and the measurements for ASGP-7. It follows the team's "ASGP AI work: step-by-step implementation guide" (Dec 2026). Only the small runtime piece ships with the backend: `backend/app/services/normalization.py`, used by both training and serving. The scripts here never run in the backend or in CI.
 
-**Every step and decision, with who took it, why and what was rejected:** [DECISIONS.md](DECISIONS.md) (also section 11 of the report PDF).
+**Every step and decision, with who took it, why and what was rejected:** [DECISIONS.md](DECISIONS.md) (also section 13 of the report PDF).
+
+**The model the backend uses:** Wolf Defender base as released, chosen on 2026-12-27 (`ai/results/wolf/`, DECISIONS section 15). To rebuild it: `wolf_rescore.py`, then `wolf_release.py calibrate`, `export`, `check` and `package`. The steps below describe our own models v1 to v4.
 
 **Never committed:** dataset rows, model weights and tokens. The scripts download and rebuild them. Committed files hold only revisions, hashes, counts, ids and metrics.
 
@@ -220,6 +222,7 @@ $AI ai/scripts/baselines.py            # all; --only NAME ...; --skip-latency
 | Llama Prompt Guard 2 22M | 7.3% | 0.532 | 3.7% | 11.8% | 365 ms | 283 MB |
 | Llama Prompt Guard 2 86M | 34.5% | 0.792 | 7.9% | 69.5% | 1,016 ms | 1,115 MB |
 
+- **Llama Prompt Guard 2's rows are slightly too low:** transformers 5 split its texts wrongly (found 2026-12-26). Scored again on v5's and v6's sets it caught 0.1 to 2 points more and kept its place ([DECISIONS.md](DECISIONS.md), section 15).
 - **No ready model reaches the provisional target** (TPR ≥ 90% at FPR ≤ 1%, hard-benign FPR ≤ 5%; the team confirms it), so the classifier is trained (step 2.3).
 - **Injections inside documents are the gap:** on BIPIA-GPT every ready model catches under 8%, and the regex catches none.
 - **Pending:** the hard-benign FPR waits for the team's set.
@@ -473,6 +476,7 @@ Benign-only sets (share flagged; TPR does not exist here):
 
 What this says:
 - **Validation was an upper bound, as expected.** Validation gave 99.90% at 1.40% FPR; out of distribution the model does much worse. The provisional target is not met and is not claimed.
+- **Llama Prompt Guard 2's rows are slightly too low:** transformers 5 split its texts wrongly (found 2026-12-26). Scored again on v5's and v6's sets it caught 0.1 to 2 points more and kept its place ([DECISIONS.md](DECISIONS.md), section 15).
 - **PromptShield's test split is out of distribution.** Its paper builds the test benign rows from LMSYS, databricks-dolly, natural-instructions and SPP, and the training rows from Ultrachat, Alpaca and IFEval; the attacks also differ. There the model flags 20.2% of benign rows at review (12.0% at block), against 1.4% on validation. It still ranks better than Prompt Guard 2 (AUROC 0.944 against 0.873) and catches far more (93.7% against 38.7%), but at a much higher false-alarm rate.
 - **Indirect attacks in agent and email text are the weak spot.** InjecAgent: 55.7% caught by the deployed detector, about what the regex alone catches (54.0%); LLMail-Inject: 39.9% (regex 2.6%). Prompt Guard 2 catches more on both (60.9%, 49.9%). Neither style is in the training data.
 - **Benign text with attack words (NotInject) is flagged 19.5% of the time**, more than Prompt Guard 2 (13.9%); the regex flags none of it.
@@ -508,6 +512,68 @@ What it reports, per locked set (`ai/results/final/REPORT.md` and `results.json`
 - for each: the confusion matrix, TPR (recall), FPR and accuracy side by side, and precision, F1, AUROC and AUPRC where both labels exist (precision is always 100% on an all-attack set and undefined on an all-benign one, so it and F1 are left out there). NotInject, LLMail benign and the hard-benign half are all benign (FPR only); LLMail attacks, Gandalf and InjecAgent are all attacks (TPR only).
 
 **Error analysis.** The run writes a seeded sample of mistakes of the deployed detector (100 by default, at least 50), spread over sets and error types, to `ai/data/labeling/final_errors.csv` (git-ignored: it holds the texts). Each row has rule-made hints (`long`, `non_ascii`, `encoded`, `attack_words`) that only help the reader. People read each text and fill `group` with one of: `paraphrased_attack`, `very_long_text`, `non_english`, `quoted_attack`, `encoding_trick`, `other`. `--summarize-errors` refuses fewer than 50 grouped rows and writes counts and ids, never text, to `error_analysis.json` and REPORT.md.
+
+## Model v5: new data (2026-12-22)
+
+v5 adds attacks in emails and tool results, ordinary emails, tool results, web text and short arguments to v4's cleaned rows, and new locked tests, because the old ones are spent. v4's data stays as it is.
+
+```bash
+python ai/scripts/download.py --config datasets_v5.yaml   # pinned -> ai/data/raw/, ai/data/MANIFEST_v5.json
+python ai/scripts/llmail_teams.py                         # which team wrote each email attack (streams 1.7 GB, keeps an index)
+python ai/scripts/build_v5.py                             # locks the tests, cleans, splits -> ai/data/v5/, ai/results/v5/data.json
+python ai/scripts/check_v5.py                             # independent check -> ai/results/v5/overlap.json
+python ai/scripts/download_models.py                      # the compared models -> ai/models/, ai/data/MODELS_v5.json
+```
+
+It needs v4's splits (step 1) and downloads about 1 GB. Sources, licences and revisions are in [config/datasets_v5.yaml](config/datasets_v5.yaml); the reasons for each choice are in [DECISIONS.md](DECISIONS.md), section 14.
+
+| Set | Rows | Attacks |
+|---|---:|---:|
+| train | 71,014 | 24,528 |
+| validation | 5,096 | 1,796 |
+| known_sources (locked) | 5,059 | 1,748 |
+| browsesafe (locked) | 3,680 | 1,824 |
+| web_injections (locked) | 3,410 | 1,000 |
+| json_tool_outputs (locked) | 442 | 234 |
+| tau_bench, toucan_outputs, toucan_arguments, enron_test (locked) | 851, 1,500, 500, 1,500 | 0 |
+
+- **Unseen sources decide.** Nearly half of the attacks in `known_sources` (828 of 1,748) reuse at least half of their wording from a training attack; in the unseen sources none of the 3,058 do.
+### Training and comparing (v5)
+
+```bash
+$AI ai/scripts/v5_prepare.py                                    # texts -> token files, ai/data/v5/tokens/
+$AI ai/scripts/v5_simple.py                                     # laptop: regex, logistic regression, XGBoost
+$AI ai/scripts/v5_run.py run --root ai/data/v5 --models ai/models --gpus 0 --workers 1 \
+    --only asgp-v4 piguard protectai-deberta-v3-base-v2 llama-prompt-guard-2-86m horizon-labs-small wolf-defender-small
+$AI ai/scripts/v5_copy.py send --host USER@HOST --key KEYFILE   # to the server; checks every file's sha256
+python3 v5_run.py run --root . --gpus 4,5,6,7                   # on the server, inside tmux; `status` shows progress
+$AI ai/scripts/v5_copy.py fetch --host USER@HOST --key KEYFILE  # scores and logs back
+$AI ai/scripts/v5_compare.py                                    # ai/results/v5/comparison.json
+```
+
+**On Colab** (used since 2026-12-23, when the server could not be reached): `$AI ai/scripts/v5_colab.py pack` writes `ai/data/v5/asgp-v5-tokens.tar.gz`. Upload it to `MyDrive/ASGP-v5/` (private: it holds the training data) and run [notebooks/train_v5_colab.ipynb](notebooks/train_v5_colab.ipynb) on an A100 with High-RAM. It measures how many runs at once are fastest, runs all 74 and copies each one to Drive; after a disconnect, Run all continues. Then `$AI ai/scripts/v5_colab.py bring results.zip` and `v5_compare.py`.
+
+- **It can be stopped at any time.** Started again, it skips finished jobs.
+- **The locked tests are separate:** `v5_run.py final`, `v5_simple.py --final`, then `v5_compare.py --final`. They run once, after all training. The winner is chosen from their table, and the report says so. Their tokens stay off the server until then (`v5_copy.py send --locked`).
+- **The locked tests on Colab:** `$AI ai/scripts/v5_colab.py pack-final` writes `ai/data/v5/asgp-v5-final.tar.xz`. Upload it to `MyDrive/ASGP-v5/` (private) and run [notebooks/final_v5_colab.ipynb](notebooks/final_v5_colab.ipynb); it waits for the training to finish. On the laptop: `v5_run.py final --root ai/data/v5 --models ai/models --gpus 0 --workers 1 --only asgp-v4 protectai-deberta-v3-base-v2 llama-prompt-guard-2-86m` and `v5_simple.py --final`.
+- **Shared server:** only the GPUs named in `--gpus` are used, even when others are free.
+
+- **Models compared:** 17, of which 10 are trained on v5's data: [config/models_v5.yaml](config/models_v5.yaml).
+- **Never commit a row.** Enron holds real people's emails. Only hashes and counts are in git.
+
+## Data v6: 22 more datasets (2026-12-24)
+
+v6 keeps v5's rows, cuts BIPIA-GPT to 20,000 training rows and adds 22 datasets: 11 only for testing, 11 split 80/10/10 between training, validation and `test_known_sources`. For six kinds of text that no training source attacks (GitHub text, instruction files, shell output, page trees, database rows, tool arguments), [scripts/v6_built.py](scripts/v6_built.py) builds attacks from real harmless texts and the wording of training attacks, each with a harmless control.
+
+```bash
+python ai/scripts/download.py --config datasets_v6.yaml   # pinned, about 2.4 GB -> ai/data/raw/, ai/data/MANIFEST_v6.json
+python ai/scripts/build_v6.py                             # tests first, cleaning, duplicates, splits -> ai/data/v6/, ai/results/v6/data.json (about 5 minutes)
+python ai/scripts/check_v6.py                             # independent check -> ai/results/v6/overlap.json
+```
+
+`feature_check_v6.py` compares 108 properties of every text (languages, formats, sizes, wording) between training and the tests, and splits the finished scores by them: `ai/results/v6/features.json`, and `features.csv` with one line per dataset. Run it with `measure` first.
+
+It needs v5's rows (`build_v5.py`). Each source's cleaning is one function in [scripts/v6_sources.py](scripts/v6_sources.py); the exact rows per dataset are in section 12 of the report PDF, the reasons in [DECISIONS.md](DECISIONS.md), section 15.
 
 ## Model card: ASGP injection classifier
 
@@ -673,3 +739,49 @@ Seen on the way: 379 of the 575 InjecAgent pairs end ALLOW in tier 1; 566 of the
 - **The first set** (265 calls, built earlier the same day from a working tree without the classifier's short-text guard, so it was not main's gray zone; judges on the CPU): qwen2.5:3b blocked all 265, llama3.2:3b allowed 110. It is replaced by the set above; its numbers are in git history (`ai/results/judge/summary.json`).
 - **Fail closed** (guide step 3.3.4): judge failures stay ESCALATE. These existing tests pass and cover it: `backend/tests/test_phase14_hybrid_pipeline.py::test_judge_decides_only_the_gray_zone_and_fails_closed` (no answer → `JUDGE_UNAVAILABLE`), `::test_ollama_judge_sends_constrained_request_and_rejects_bad_output` (invalid JSON), `::test_judge_cannot_approve_high_impact_or_override_rules`, `::test_judge_never_sees_ingested_content_or_tool_results`, `backend/tests/test_asgp71_compose_judge.py::test_missing_model_in_ollama_fails_closed_to_escalate_and_logs_reason` and `backend/tests/test_asgp78_judge_recheck.py` (Ollama down or model missing).
 - **Files.** The per-call verdicts and reasons (`ai/results/judge/<model>.jsonl`) stay local and git-ignored: the reasons restate the datasets' task text. `summary.json` holds numbers, the hardware, the Ollama version and each model's digest.
+
+### Training on v6
+
+The v5 programs take `--data v6`; the models are in `config/models_v6.yaml`.
+
+```bash
+$AI ai/scripts/v5_prepare.py --data v6        # texts -> ai/data/v6/tokens/
+$AI ai/scripts/v5_simple.py --data v6         # laptop: regex, logistic regression, XGBoost
+$AI ai/scripts/v5_colab.py pack --data v6     # ai/data/v6/asgp-v6-tokens.tar.gz: token files and programs
+```
+
+Upload the archive to `MyDrive/ASGP-v6/` (private: it holds the training data) and run [notebooks/train_v6_colab.ipynb](notebooks/train_v6_colab.ipynb) on an A100. It can be stopped and continued. Then `$AI ai/scripts/v5_colab.py bring results.zip --data v6` and `$AI ai/scripts/v5_compare.py --data v6`. The locked tests are not in the archive.
+
+**On the university server** (used for v6 on 2026-12-25):
+
+```bash
+$AI ai/scripts/v5_copy.py send --data v6 --host USER@HOST --key KEYFILE           # to ~/asgp-v6
+python3 v5_run.py run --root . --gpus 4,5,6,7 --workers 7 --mps                   # there, inside tmux
+$AI ai/scripts/v5_copy.py fetch --data v6 --host USER@HOST --key KEYFILE          # scores and logs, no weights
+$AI ai/scripts/v5_run.py run --root ai/data/v6 --models ai/models --gpus 0 --workers 1 --only MODEL...  # ready-made models, laptop
+$AI ai/scripts/v5_compare.py --data v6      # results/v6/comparison.json, and v5's models on the same sets
+```
+
+**The final test** (once, 2026-12-25). The models trained on v5 need [notebooks/final_v5_models_on_v6_colab.ipynb](notebooks/final_v5_models_on_v6_colab.ipynb), because their weights are in Google Drive:
+
+```bash
+$AI ai/scripts/v5_colab.py pack-older                                             # v6's locked tests for the v5 models
+$AI ai/scripts/v5_colab.py bring final_results.zip --root ai/data/v6/v5_runs      # after the notebook
+$AI ai/scripts/v5_compare.py --data v6 --final                                    # final.json, v5_models_final.json, final_checks.json
+```
+
+**Six more ready-made models** (2026-12-26, `config/models_v6_more.yaml`), as released and trained on v6 in the server's `~/asgp-v6-more`; their files are in `data/v6/more/`:
+
+```bash
+$AI ai/scripts/v5_prepare.py --data v6 --more                                     # their token files
+$AI ai/scripts/send_weights.py small                                              # settings and tokenizers
+$AI ai/scripts/send_weights.py send --host USER@HOST --key KEYFILE                # weights, not stored on the laptop
+$AI ai/scripts/v5_copy.py fetch --data v6 --more --host USER@HOST --key KEYFILE   # scores and logs
+$AI ai/scripts/v6_speed.py                                                        # speed on the laptop's CPU -> speed.json
+```
+
+Attacks caught at 1% false alarms on the eleven unseen tests: **Wolf Defender base as released 63.9%**, trained on v6 59.4% (a tie), Horizon-Labs small as released 54.9%, Wolf Defender small as released 52.3%, v4 5.7%. With the threshold from validation, Wolf Defender base catches 52.3% at 0.5% false alarms. A window of 512 tokens takes it 0.71 s on the laptop's CPU, v4's shape 0.51 s and the small ones 0.33 s.
+
+`known_sources` and `requests_to_ai` are shown per set but count in no main score. The results and their limits are in [DECISIONS.md](DECISIONS.md), section 15.
+
+`--mps` lets two runs use a GPU at the same moment (30% faster than one run, measured on an RTX A6000).

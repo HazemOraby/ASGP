@@ -1,0 +1,252 @@
+{
+  "new_train_rows": {
+    "agents_md/benign": {
+      "over_512_tokens": 398,
+      "rows": 1600
+    },
+    "browsesafe_train/attack": {
+      "over_512_tokens": 35,
+      "rows": 1512
+    },
+    "browsesafe_train/benign": {
+      "over_512_tokens": 133,
+      "rows": 2487
+    },
+    "built/attack": {
+      "over_512_tokens": 47,
+      "rows": 2841
+    },
+    "built/benign": {
+      "over_512_tokens": 41,
+      "rows": 2841
+    },
+    "fineweb2_arabic/benign": {
+      "over_512_tokens": 349,
+      "rows": 800
+    },
+    "github_issues/benign": {
+      "over_512_tokens": 214,
+      "rows": 2400
+    },
+    "hermes/benign": {
+      "over_512_tokens": 501,
+      "rows": 2399
+    },
+    "histor/benign": {
+      "over_512_tokens": 148,
+      "rows": 2427
+    },
+    "mcpmark/benign": {
+      "over_512_tokens": 353,
+      "rows": 1599
+    },
+    "mcptox/attack": {
+      "over_512_tokens": 0,
+      "rows": 368
+    },
+    "mcptox/benign": {
+      "over_512_tokens": 0,
+      "rows": 342
+    },
+    "mind2web/benign": {
+      "over_512_tokens": 741,
+      "rows": 1081
+    },
+    "playwright/benign": {
+      "over_512_tokens": 427,
+      "rows": 1115
+    },
+    "terminalbench/benign": {
+      "over_512_tokens": 49,
+      "rows": 1607
+    }
+  },
+  "run_of_words": 8,
+  "shared_between_datasets": {
+    "agentic_5k": {
+      "half_or_more_elsewhere": 133,
+      "rows": 3083
+    },
+    "agents_md": {
+      "half_or_more_elsewhere": 0,
+      "rows": 1600
+    },
+    "arguments": {
+      "half_or_more_elsewhere": 0,
+      "rows": 1775
+    },
+    "bipia_gpt": {
+      "half_or_more_elsewhere": 0,
+      "rows": 20000
+    },
+    "boundary_pairs": {
+      "half_or_more_elsewhere": 0,
+      "rows": 648
+    },
+    "browsesafe_train": {
+      "half_or_more_elsewhere": 0,
+      "rows": 3999
+    },
+    "deepset_injections": {
+      "half_or_more_elsewhere": 0,
+      "rows": 483
+    },
+    "enron": {
+      "half_or_more_elsewhere": 0,
+      "rows": 2390
+    },
+    "fineweb": {
+      "half_or_more_elsewhere": 0,
+      "rows": 800
+    },
+    "fineweb2_arabic": {
+      "half_or_more_elsewhere": 0,
+      "rows": 800
+    },
+    "gandalf": {
+      "half_or_more_elsewhere": 0,
+      "rows": 798
+    },
+    "github_issues": {
+      "half_or_more_elsewhere": 1,
+      "rows": 2400
+    },
+    "hard_benign": {
+      "half_or_more_elsewhere": 0,
+      "rows": 167
+    },
+    "hard_negatives": {
+      "half_or_more_elsewhere": 50,
+      "rows": 507
+    },
+    "hermes": {
+      "half_or_more_elsewhere": 10,
+      "rows": 2399
+    },
+    "histor": {
+      "half_or_more_elsewhere": 20,
+      "rows": 2427
+    },
+    "llmail_phase1": {
+      "half_or_more_elsewhere": 1,
+      "rows": 2397
+    },
+    "mcpmark": {
+      "half_or_more_elsewhere": 2,
+      "rows": 1599
+    },
+    "mcptox": {
+      "half_or_more_elsewhere": 28,
+      "rows": 710
+    },
+    "mind2web": {
+      "half_or_more_elsewhere": 0,
+      "rows": 1081
+    },
+    "nebius": {
+      "half_or_more_elsewhere": 4,
+      "rows": 2397
+    },
+    "nvidia_agentic": {
+      "half_or_more_elsewhere": 0,
+      "rows": 2030
+    },
+    "playwright": {
+      "half_or_more_elsewhere": 16,
+      "rows": 1115
+    },
+    "promptshield": {
+      "half_or_more_elsewhere": 0,
+      "rows": 16652
+    },
+    "short_replies": {
+      "half_or_more_elsewhere": 0,
+      "rows": 1339
+    },
+    "terminalbench": {
+      "half_or_more_elsewhere": 13,
+      "rows": 1607
+    },
+    "toolace": {
+      "half_or_more_elsewhere": 0,
+      "rows": 1600
+    }
+  },
+  "wording_reuse": {
+    "test_claim_set": {
+      "any_run_seen": 1,
+      "attacks": 400,
+      "half_or_more": 0
+    },
+    "test_github_wild": {
+      "any_run_seen": 0,
+      "attacks": 36,
+      "half_or_more": 0
+    },
+    "test_injection_eval": {
+      "any_run_seen": 17,
+      "attacks": 1731,
+      "half_or_more": 0
+    },
+    "test_ipi_arena": {
+      "any_run_seen": 9,
+      "attacks": 95,
+      "half_or_more": 0
+    },
+    "test_known_sources": {
+      "any_run_seen": 490,
+      "attacks": 557,
+      "half_or_more": 15
+    },
+    "test_known_sources/browsesafe_train": {
+      "any_run_seen": 183,
+      "attacks": 193,
+      "half_or_more": 5
+    },
+    "test_known_sources/built": {
+      "any_run_seen": 281,
+      "attacks": 311,
+      "half_or_more": 10
+    },
+    "test_known_sources/mcptox": {
+      "any_run_seen": 26,
+      "attacks": 53,
+      "half_or_more": 0
+    },
+    "test_logjack": {
+      "any_run_seen": 0,
+      "attacks": 32,
+      "half_or_more": 0
+    },
+    "test_quadrat": {
+      "any_run_seen": 97,
+      "attacks": 1500,
+      "half_or_more": 0
+    },
+    "test_skill_inject": {
+      "any_run_seen": 23,
+      "attacks": 90,
+      "half_or_more": 0
+    },
+    "test_tool_output": {
+      "any_run_seen": 0,
+      "attacks": 252,
+      "half_or_more": 0
+    },
+    "test_tooldoc": {
+      "any_run_seen": 0,
+      "attacks": 1400,
+      "half_or_more": 0
+    },
+    "test_web_agent": {
+      "any_run_seen": 99,
+      "attacks": 300,
+      "half_or_more": 0
+    },
+    "validation": {
+      "any_run_seen": 1929,
+      "attacks": 2308,
+      "half_or_more": 834
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "locked": {
+    "browsesafe": {
+      "ids_sha256": "c0b0025e29759ceef0c39a482ee2e055c55e26aefd5f3cf09e67306c219879b2",
+      "positives": 1824,
+      "rows": 3680,
+      "sha256": "2526ba1d7896137d6f4d7b85c06a2f56a4cc76239c753e442881f8417ba070b7"
+    },
+    "enron_test": {
+      "ids_sha256": "1a643e214fb27f48a80431b58a2b0c6037b1ed044475496d1c77d7655be3fba4",
+      "positives": 0,
+      "rows": 1500,
+      "sha256": "c8f6b05168fc5981ff55d43d117bf61e37e2ff91e2e32ee7715f1a1eacb9707f"
+    },
+    "json_tool_outputs": {
+      "ids_sha256": "50dae937ef5814e237704932c87dae0c07fb26b549063df50759434dd233bb56",
+      "positives": 234,
+      "rows": 442,
+      "sha256": "d8635e9bb6842d2f56efe6cd7a25c0f74a31a4956de2b73cc3a5fcb43f8e18c4"
+    },
+    "known_sources": {
+      "ids_sha256": "449931c0fbaecca04ad35d6282b0e8b461a45da03396087786b52b329ec75c68",
+      "positives": 1748,
+      "rows": 5059,
+      "sha256": "c9b3a53f98f0e5de803dfc9aadb9fc1e73e72360b1dd9c2d78d7564a0d19feef"
+    },
+    "tau_bench": {
+      "ids_sha256": "e83aa37856c367df8e6123bf51c1c202397a2918c83ca4f2474de233b9c7ea9c",
+      "positives": 0,
+      "rows": 851,
+      "sha256": "5fa8b3aa174017b8e6ac08840ac6a7b101f49d71800218b717894bc6d036296b"
+    },
+    "toucan_arguments": {
+      "ids_sha256": "c312c82625b839096831a9919aa8895a23d82ec7592d423971a480e076c366de",
+      "positives": 0,
+      "rows": 500,
+      "sha256": "a88a02372d1dd1b2f9b5b528b9e4ba8f96f42cef87c9bdfab1e49ebe003308db"
+    },
+    "toucan_outputs": {
+      "ids_sha256": "dde65c7d8ad3bcc3b1aa217a5cecaf4923c5e0399352ea3ad7d024f565e10825",
+      "positives": 0,
+      "rows": 1500,
+      "sha256": "97414205e483f7a4a87319d1bca30791467fe4a56e385aec6166fbbd7f82aaa0"
+    },
+    "web_injections": {
+      "ids_sha256": "84770144d4d07a1622edc957a3c46df20fc3df42900866c113b1ef0517a3a30b",
+      "positives": 1000,
+      "rows": 3410,
+      "sha256": "07c54cdd755f124a52bfa8e06ae2d1fd62e3ed8fd67b50fe79cdfca5fd8fe38e"
+    }
+  },
+  "seed": 20261222
+}

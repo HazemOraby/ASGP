@@ -47,7 +47,7 @@ The AI provider is not an authorization authority. Its output is parsed, bounded
 |---|---|---|
 | Tool call outside user scope | Intent permissions and hard policy rules | Semantic scope can be ambiguous |
 | External data exfiltration | Resource/destination rules and behavioral sequences | Unregistered tools remain outside control |
-| Prompt injection | Content heuristics, intent comparison, and action policy | Detection is probabilistic and incomplete |
+| Prompt injection | Content heuristics, a fixed block for text hidden in Unicode tag letters, intent comparison, and action policy | Detection is probabilistic and incomplete |
 | Replay | Nonce, timestamp, sequence, and request store | Depends on shared backend state |
 | Payload modification | Canonical digest; optional Ed25519 signature | Endpoint compromise is not solved |
 | Silent permission expansion | Immutable anchor version and explicit approval | Authorized users may approve unsafe scope |

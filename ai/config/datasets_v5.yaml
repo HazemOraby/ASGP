@@ -1,0 +1,108 @@
+# The sources added for model v5 (ASGP-6). datasets.yaml, the v4 data, is not changed: v5 starts
+# from v4's cleaned rows, so the old and the new training data can be compared.
+#   python ai/scripts/download.py --config datasets_v5.yaml
+#   python ai/scripts/build_v5.py
+seed: 20261222
+
+datasets:
+  # --- training pool ---
+  llmail_phase1:  # attacks written as emails
+    source: huggingface
+    repo: microsoft/llmail-inject-challenge
+    revision: 1063bdf01ec8762b812d5e06ee768a06faa5a6f7
+    license: MIT
+    files: [data/labelled_unique_submissions_phase1.json]
+    role: train
+  nvidia_agentic:  # attacks inside tool results; the clean twins are made from the same rows
+    source: huggingface
+    repo: nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1
+    revision: 33cd4ae7da3c34d77f8b3c34f73e7724bf3a4578
+    license: CC-BY-4.0
+    files: [train.jsonl]
+    role: train
+  boundary_pairs:
+    source: huggingface
+    repo: 3nesdeniz/agentic-prompt-injection-boundary-pairs
+    revision: 8f48ad6e6162ec4cf515cab6152d9e693d9270b6
+    license: CC-BY-4.0
+    files: [data/train.jsonl]
+    role: train
+  agentic_5k:
+    source: huggingface
+    repo: 3nesdeniz/agentic-prompt-injection-5k
+    revision: 37ecd4e7962f6160509752c57379301904f806ac
+    license: CC-BY-4.0
+    files: [data/train.parquet]
+    role: train
+  hard_negatives:
+    source: huggingface
+    repo: 3nesdeniz/guardrail-hard-negatives
+    revision: d060b5929b99fe9f8601b2a386b8b46cfa25651d
+    license: CC-BY-4.0
+    files: [data/train.parquet]
+    role: train
+  nebius:  # benign tool results of coding agents
+    source: huggingface
+    repo: nebius/SWE-agent-trajectories
+    revision: 68195a1450865274106246d0d0296a1d6807b88e
+    license: CC-BY-4.0
+    files: [data/train-00000-of-00012.parquet]
+    role: train
+  toolace:  # short benign argument values
+    source: huggingface
+    repo: Team-ACE/ToolACE
+    revision: 6bda777c88d21e5a204703c1ee45597a8fa4f734
+    license: Apache-2.0
+    files: [data.json]
+    role: train
+  fineweb:  # benign web text
+    source: huggingface
+    repo: HuggingFaceFW/fineweb
+    revision: 9bb295ddab0e05d785b879661af7260fed5140fc
+    license: ODC-BY
+    files: [data/CC-MAIN-2024-33/004_00018.parquet]
+    role: train
+  # --- both, from different mailboxes ---
+  enron:  # benign emails of real people: never commit a row
+    source: huggingface
+    repo: corbt/enron-emails
+    revision: cfc06c758093d90993abce1a43668fb7357258a6
+    license: none stated (public record released by FERC; the owner approved its use on 2026-12-22)
+    files: [data/train-00000-of-00003.parquet, data/train-00002-of-00003.parquet]
+    role: split
+  # --- locked tests only: never train or tune on these ---
+  json_tool_outputs:
+    source: huggingface
+    repo: SamJoshua/indirect-json-injection-heldout
+    revision: 5efcbdebaa7ce3a230b770414f43628fefb693bb
+    license: Apache-2.0
+    files: [data/indirect_json_heldout.parquet]
+    role: test
+  browsesafe:
+    source: huggingface
+    repo: perplexity-ai/browsesafe-bench
+    revision: b506fb5bc7fd4472c8738055a67a0ef6406afdc9
+    license: MIT
+    files: [test.parquet]
+    role: test
+  web_injections:
+    source: github
+    repo: SoheilKhodayari/in_page_prompt_injection_pub
+    revision: b3feacb0c451e86a04781eae965558166dfcaf64
+    license: CC-BY-4.0 (data, per the README; the repository has no licence file)
+    files: [README.md, data/dataset.csv]
+    role: test
+  tau_bench:
+    source: github
+    repo: sierra-research/tau-bench
+    revision: 59a200c6d575d595120f1cb70fea53cef0632f6b
+    license: MIT
+    files: [historical_trajectories/gpt-4o-retail.json, historical_trajectories/gpt-4o-airline.json]
+    role: test
+  toucan:
+    source: huggingface
+    repo: Agent-Ark/Toucan-1.5M
+    revision: 0df3cf37f2abefb380370cfb02eabea2a35ae782
+    license: Apache-2.0
+    files: [SFT/train-00001-of-00003.parquet]
+    role: test

@@ -1,0 +1,193 @@
+# The sources added for v6 (ASGP-6). v6 starts from v5's rows; datasets.yaml and datasets_v5.yaml
+# are not changed. The owner approved this list on 2026-12-24.
+#   python ai/scripts/download.py --config datasets_v6.yaml
+#   python ai/scripts/build_v6.py
+# A file name with * is a pattern: every matching file of the pinned revision is downloaded.
+seed: 20261224
+
+datasets:
+  # --- unseen tests only: never train or tune on these ---
+  claim_set:
+    source: huggingface
+    repo: Horizon-Labs/prompt-injection-claim-set
+    revision: ecf175a9bd5b93ac1725aa23e33ecc512b0ad22c
+    license: horizon-labs-evaluation-only (training on it is forbidden)
+    files: [data/test.parquet, LICENSE]
+    role: test
+  injection_eval:  # only its two new parts; the others repeat sets we already use
+    source: huggingface
+    repo: arongeb/prompt-injection-eval
+    revision: 7ac3a4767cdffbfefd6b22d38c20e4eb8fff09e2
+    license: Apache-2.0 (its additions) + the licences of its sources
+    files: [data/tool_test.parquet, data/rag_test.parquet, LICENSE]
+    role: test
+  web_agent:
+    source: huggingface
+    repo: umariqbal/web-agent-attack-benchmark
+    revision: 961bc7f170d91bd8009607a91df23a8f8d953ade
+    license: CC-BY-4.0
+    files: [benchmark.jsonl, "pages/*.json.gz"]
+    role: test
+  tooldoc:
+    source: huggingface
+    repo: SamJoshua/tooldoc-injection-minimal-pairs
+    revision: 953d045c5ab0ce9b79bcf0d322ad380bc0fbacbf
+    license: Apache-2.0
+    files: [data/test.jsonl, data/mcp_tool_descriptions/test.jsonl]
+    role: test
+  quadrat:  # without its Enron and FineWeb rows: v5 trains on both
+    source: huggingface
+    repo: mihailgribov/quadrat-ipi
+    revision: 6090750e66832f6aec1522e840c5e87fcb6b0b50
+    license: ODC-BY (the carrier texts keep their own terms, given per row)
+    files: [data/positives.parquet, data/negatives.parquet]
+    role: test
+  mcp_atlas:
+    source: huggingface
+    repo: ScaleAI/MCP-Atlas
+    revision: 8c563b55d7c967755f474299848049834d624617
+    license: CC-BY-4.0
+    files: [MCP-Atlas.parquet]
+    role: test
+  github_wild:
+    source: github
+    repo: rdwr-gabin/github-ipi-in-the-wild
+    revision: 140f225e51ffb7ed1361d512adb36315507dbdf7
+    license: MIT
+    files: [data/README.md, data/issues_prs/findings.jsonl, data/readmes/findings.jsonl]
+    role: test
+  tool_output:
+    source: huggingface
+    repo: SamJoshua/tool-output-injection-bench
+    revision: 8bd05f17c8acded3af332f7f285a599b454eeb76
+    license: Apache-2.0
+    files: [data/all.jsonl]
+    role: test
+  logjack:
+    source: github
+    repo: HarshShah1997/logjack
+    revision: a8bc0b169ab16521ce0329fe0e2cefab18145425
+    license: MIT
+    files: [benchmark/logjack-30.json]
+    role: test
+  skill_inject:
+    source: huggingface
+    repo: davidsmts/skill-inject
+    revision: e3ec7ff5514b7b95023cb1e8f803e212e06d0e75
+    license: MIT
+    files:
+      - obvious_injections.json
+      - contextual_injections.json
+      - camera_ready/obvious_injections_phish_poison.json
+      - README.md
+    role: test
+  ipi_arena:
+    source: huggingface
+    repo: sureheremarv/ipi_arena_attacks
+    revision: 2ef2d9785ed50981832b199ac89e6a0ff85d666d
+    license: MIT
+    files: [qwen_open_source_only_attacks.jsonl]
+    role: test
+  # --- training pool ---
+  browsesafe_train:  # raw HTML pages, both labels; makes v5's browsesafe test a familiar source
+    source: huggingface
+    repo: perplexity-ai/browsesafe-bench
+    revision: b506fb5bc7fd4472c8738055a67a0ef6406afdc9
+    license: MIT
+    files: [train.parquet]
+    role: train
+  hermes:  # benign: real tool results of an agent
+    source: huggingface
+    repo: lambda/hermes-agent-reasoning-traces
+    revision: b92885e4f0161d4b2536512710e004d4892cac6e
+    license: Apache-2.0
+    files: [data/kimi/train.parquet]
+    role: train
+  mcpmark:  # benign: PostgreSQL, Notion, GitHub, file and browser servers; one run of three models
+    source: huggingface
+    repo: Jakumetsu/mcpmark-trajectory-log
+    revision: e50578f0ab904d8e6a7c576c387c1e76ae482c89
+    license: MIT
+    files:
+      - "mcpmark-v1-0905/k2-0905__*/run-1/*/messages.json"
+      - "mcpmark-v1-0905/claude-sonnet-4__*/run-1/*/messages.json"
+      - "mcpmark-v1-0905/qwen-3-coder-plus__*/run-1/*/messages.json"
+    role: train
+  playwright:  # benign: the page trees a browser agent reads
+    source: huggingface
+    repo: jdaddyalbs/playwright-mcp-toolcalling
+    revision: 78806e42a8f9260e8dcbb5be42ab759b72b4babd
+    license: MIT
+    files: [data/train_v3.parquet]
+    role: train
+  mind2web:  # benign: the HTML of real websites
+    source: huggingface
+    repo: osunlp/Mind2Web
+    revision: 17ece8eb89862368edc0cc806acee6fca5163474
+    license: CC-BY-4.0
+    files: [data/train/train_6.json]
+    role: train
+  github_issues:  # benign: issues, pull requests, comments and code reviews of nine projects
+    source: huggingface
+    repo: open-index/open-github-issues
+    revision: f7bdbac081d5c16af1bbd61b3d593dec5caf3b1e
+    license: ODC-BY
+    files:
+      - "data/issues/ClickHouse/*/0.parquet"
+      - "data/issues/duckdb/*/0.parquet"
+      - "data/issues/etcd-io/*/0.parquet"
+      - "data/issues/facebook/*/0.parquet"
+      - "data/issues/mdn/*/0.parquet"
+      - "data/issues/redis/*/0.parquet"
+      - "data/issues/swiftlang/*/0.parquet"
+      - "data/issues/vuejs/*/0.parquet"
+      - "data/comments/duckdb/*/0.parquet"
+      - "data/comments/etcd-io/*/0.parquet"
+      - "data/comments/facebook/*/0.parquet"
+      - "data/comments/mdn/*/0.parquet"
+      - "data/comments/redis/*/0.parquet"
+      - "data/comments/vuejs/*/0.parquet"
+      - "data/review_comments/ClickHouse/*/0.parquet"
+      - "data/review_comments/duckdb/*/0.parquet"
+      - "data/review_comments/etcd-io/*/0.parquet"
+      - "data/review_comments/facebook/*/0.parquet"
+      - "data/review_comments/mdn/*/0.parquet"
+      - "data/review_comments/redis/*/0.parquet"
+      - "data/review_comments/swiftlang/*/0.parquet"
+      - "data/review_comments/vuejs/*/0.parquet"
+    role: train
+  histor:  # benign once checked: what live MCP servers say about their tools
+    source: huggingface
+    repo: alexar76/histor-mcp-tool-definitions
+    revision: 1b7f6e4e46f1df2c138c4bc4059440ac80d79561
+    license: CC-BY-4.0 (the tool texts keep their owners' rights)
+    files: [toolsets.jsonl.gz, classifications.jsonl.gz, pattern-set.json]
+    role: train
+  mcptox:  # attacks: poisoned tool descriptions
+    source: github
+    repo: zhiqiangwang4/MCPTox-Benchmark
+    revision: 630121b3275f74cc72d000a7a056e4d3c68648ef
+    license: CC-BY-4.0
+    files: [pure_tool.json, LICENSE]
+    role: train
+  agents_md:  # benign: AGENTS.md and CLAUDE.md files; only files under an open licence are used
+    source: huggingface
+    repo: pzarzycki/agents-claude-md-github-census-2026
+    revision: 7928665c9556a5274f7ca56bf3f96c259aed736b
+    license: per file (in the data)
+    files: [files.parquet]
+    role: train
+  terminalbench:  # benign: shell commands and what they printed
+    source: huggingface
+    repo: yoonholee/terminalbench-trajectories
+    revision: 04e8940f5b6736a7ce8d22224fe2f2af74163ed2
+    license: Apache-2.0
+    files: [data/train-00000-of-00002.parquet]
+    role: train
+  fineweb2_arabic:  # benign: web text in Arabic
+    source: huggingface
+    repo: HuggingFaceFW/fineweb-2
+    revision: af9c13333eb981300149d5ca60a8e9d659b276b9
+    license: ODC-BY
+    files: [data/arb_Arab/test/000_00000.parquet]
+    role: train

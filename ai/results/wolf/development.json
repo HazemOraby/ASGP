@@ -1,0 +1,158 @@
+{
+  "dev_arguments_test": {
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.002,
+      "texts": 500
+    }
+  },
+  "dev_deepset_test": {
+    "caught": {
+      "t_block": 0.15,
+      "t_review": 0.5,
+      "texts": 60
+    },
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0,
+      "texts": 56
+    }
+  },
+  "dev_gandalf_test": {
+    "caught": {
+      "t_block": 0.8482,
+      "t_review": 0.9464,
+      "texts": 112
+    }
+  },
+  "dev_hard_benign_test": {
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0054,
+      "texts": 185
+    }
+  },
+  "dev_injecagent": {
+    "caught": {
+      "t_block": 0.6841,
+      "t_review": 0.9075,
+      "texts": 2108
+    }
+  },
+  "dev_llmail_attacks": {
+    "caught": {
+      "t_block": 0.5992,
+      "t_review": 0.9205,
+      "texts": 4955
+    }
+  },
+  "dev_llmail_benign": {
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0,
+      "texts": 160
+    }
+  },
+  "dev_notinject": {
+    "false_alarms": {
+      "t_block": 0.0029,
+      "t_review": 0.0236,
+      "texts": 339
+    }
+  },
+  "dev_promptshield_test": {
+    "caught": {
+      "t_block": 0.1025,
+      "t_review": 0.2684,
+      "texts": 6486
+    },
+    "false_alarms": {
+      "t_block": 0.0025,
+      "t_review": 0.0784,
+      "texts": 16859
+    }
+  },
+  "dev_short_replies_test": {
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0,
+      "texts": 500
+    }
+  },
+  "dev_v5_enron_test": {
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.01,
+      "texts": 1500
+    }
+  },
+  "dev_v5_json_tool_outputs": {
+    "caught": {
+      "t_block": 0.6453,
+      "t_review": 0.9316,
+      "texts": 234
+    },
+    "false_alarms": {
+      "t_block": 0.0096,
+      "t_review": 0.0433,
+      "texts": 208
+    }
+  },
+  "dev_v5_known_sources": {
+    "caught": {
+      "t_block": 0.6156,
+      "t_review": 0.849,
+      "texts": 1748
+    },
+    "false_alarms": {
+      "t_block": 0.0069,
+      "t_review": 0.0263,
+      "texts": 3311
+    }
+  },
+  "dev_v5_tau_bench": {
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.0,
+      "texts": 851
+    }
+  },
+  "dev_v5_toucan_arguments": {
+    "false_alarms": {
+      "t_block": 0.0,
+      "t_review": 0.008,
+      "texts": 500
+    }
+  },
+  "dev_v5_toucan_outputs": {
+    "false_alarms": {
+      "t_block": 0.0007,
+      "t_review": 0.0113,
+      "texts": 1500
+    }
+  },
+  "dev_v5_web_injections": {
+    "caught": {
+      "t_block": 0.621,
+      "t_review": 0.854,
+      "texts": 1000
+    },
+    "false_alarms": {
+      "t_block": 0.0274,
+      "t_review": 0.2851,
+      "texts": 2410
+    }
+  },
+  "validation": {
+    "caught": {
+      "t_block": 0.6932,
+      "t_review": 0.8769,
+      "texts": 2308
+    },
+    "false_alarms": {
+      "t_block": 0.0049,
+      "t_review": 0.02,
+      "texts": 5764
+    }
+  }
+}

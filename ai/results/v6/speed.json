@@ -1,0 +1,162 @@
+{
+  "calls": {
+    "2048": 3,
+    "32": 15,
+    "512": 7
+  },
+  "machine": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "measured_at": "2026-12-26T11:24:50+00:00",
+  "models": {
+    "asgp-v4": {
+      "32": {
+        "max_ms": 100.1,
+        "median_ms": 82.8,
+        "min_ms": 75.6
+      },
+      "512": {
+        "max_ms": 520.0,
+        "median_ms": 506.1,
+        "min_ms": 491.1
+      }
+    },
+    "bastion-70m": {
+      "32": {
+        "max_ms": 95.1,
+        "median_ms": 60.7,
+        "min_ms": 56.9
+      },
+      "512": {
+        "max_ms": 564.1,
+        "median_ms": 402.1,
+        "min_ms": 374.8
+      }
+    },
+    "deberta-v3-base": {
+      "32": {
+        "max_ms": 205.6,
+        "median_ms": 163.3,
+        "min_ms": 157.4
+      },
+      "512": {
+        "max_ms": 1184.4,
+        "median_ms": 1089.8,
+        "min_ms": 1025.9
+      }
+    },
+    "deberta-v3-small": {
+      "32": {
+        "max_ms": 100.1,
+        "median_ms": 82.8,
+        "min_ms": 75.6
+      },
+      "512": {
+        "max_ms": 520.0,
+        "median_ms": 506.1,
+        "min_ms": 491.1
+      }
+    },
+    "drumshadow-modernbert": {
+      "2048": {
+        "max_ms": 4006.6,
+        "median_ms": 3891.5,
+        "min_ms": 3869.1
+      },
+      "32": {
+        "max_ms": 130.4,
+        "median_ms": 96.2,
+        "min_ms": 87.1
+      },
+      "512": {
+        "max_ms": 732.7,
+        "median_ms": 708.6,
+        "min_ms": 696.3
+      }
+    },
+    "horizon-labs-base": {
+      "2048": {
+        "max_ms": 4006.6,
+        "median_ms": 3891.5,
+        "min_ms": 3869.1
+      },
+      "32": {
+        "max_ms": 130.4,
+        "median_ms": 96.2,
+        "min_ms": 87.1
+      },
+      "512": {
+        "max_ms": 732.7,
+        "median_ms": 708.6,
+        "min_ms": 696.3
+      }
+    },
+    "horizon-labs-small": {
+      "2048": {
+        "max_ms": 2077.1,
+        "median_ms": 1862.2,
+        "min_ms": 1845.1
+      },
+      "32": {
+        "max_ms": 67.0,
+        "median_ms": 47.2,
+        "min_ms": 43.3
+      },
+      "512": {
+        "max_ms": 383.9,
+        "median_ms": 326.4,
+        "min_ms": 314.8
+      }
+    },
+    "wolf-defender-base": {
+      "2048": {
+        "max_ms": 4006.6,
+        "median_ms": 3891.5,
+        "min_ms": 3869.1
+      },
+      "32": {
+        "max_ms": 130.4,
+        "median_ms": 96.2,
+        "min_ms": 87.1
+      },
+      "512": {
+        "max_ms": 732.7,
+        "median_ms": 708.6,
+        "min_ms": 696.3
+      }
+    },
+    "wolf-defender-edge": {
+      "2048": {
+        "max_ms": 1374.6,
+        "median_ms": 1356.1,
+        "min_ms": 1342.3
+      },
+      "32": {
+        "max_ms": 50.9,
+        "median_ms": 34.0,
+        "min_ms": 30.0
+      },
+      "512": {
+        "max_ms": 243.0,
+        "median_ms": 236.5,
+        "min_ms": 231.1
+      }
+    },
+    "wolf-defender-small": {
+      "2048": {
+        "max_ms": 2077.1,
+        "median_ms": 1862.2,
+        "min_ms": 1845.1
+      },
+      "32": {
+        "max_ms": 67.0,
+        "median_ms": 47.2,
+        "min_ms": 43.3
+      },
+      "512": {
+        "max_ms": 383.9,
+        "median_ms": 326.4,
+        "min_ms": 314.8
+      }
+    }
+  },
+  "threads": 6
+}

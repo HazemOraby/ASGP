@@ -72,7 +72,7 @@ class Settings(BaseModel):
     # ASGP-6: none keeps the regex detector alone; onnx needs ASGP_INJECTION_MODEL_DIR.
     injection_classifier: InjectionClassifierName = "none"
     injection_model_dir: str = ""
-    injection_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
+    injection_timeout_seconds: float = Field(default=4.0, gt=0, le=30)
     judge: JudgeName = "none"
     ollama_url: str = "http://127.0.0.1:11434"
     judge_model: str = "qwen2.5:3b"
@@ -165,7 +165,7 @@ class Settings(BaseModel):
             alignment_calibration=env("ASGP_ALIGNMENT_CALIBRATION", ""),
             injection_classifier=env("ASGP_INJECTION_CLASSIFIER", "none").strip().lower(),
             injection_model_dir=env("ASGP_INJECTION_MODEL_DIR", "").strip(),
-            injection_timeout_seconds=float(env("ASGP_INJECTION_TIMEOUT_SECONDS", "2")),
+            injection_timeout_seconds=float(env("ASGP_INJECTION_TIMEOUT_SECONDS", "4")),
             judge=env("ASGP_JUDGE", "none").lower(),
             ollama_url=env("ASGP_OLLAMA_URL", "http://127.0.0.1:11434"),
             judge_model=env("ASGP_JUDGE_MODEL", "qwen2.5:3b"),

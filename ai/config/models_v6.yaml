@@ -1,0 +1,24 @@
+# The models trained and compared on the v6 data (ASGP-6). Their pins, recipe and seeds are those of
+# models_v5.yaml, so the only thing that changes against v5 is the data.
+base: models_v5.yaml
+old_data_runs: false  # no extra runs on older data: v5's trained models already show that side
+development:  # v5's spent tests join v4's as development data
+  # BrowseSafe's test is left out: v6 trains on the same dataset, and its pages are 90% of the text.
+  v5: [enron_test, json_tool_outputs, known_sources, tau_bench, toucan_arguments, toucan_outputs, web_injections]
+models:
+  # trained on v6: the three best trained models of v5's final test, and v4's own architecture
+  - wolf-defender-small-fine-tuned
+  - horizon-labs-small-fine-tuned
+  - ettin-encoder-150m
+  - deberta-v3-small
+  - deberta-v3-base  # added by the owner: does the larger size help? runs last, likely too slow to ship
+  - xgboost
+  - tfidf-logistic-regression
+  # not trained, compared with
+  - wolf-defender-small
+  - horizon-labs-small
+  - piguard
+  - llama-prompt-guard-2-86m
+  - protectai-deberta-v3-base-v2
+  - asgp-v4
+  - regex
