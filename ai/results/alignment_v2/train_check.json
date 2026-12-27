@@ -1,0 +1,33 @@
+{
+  "only_one_text_auroc": {
+    "call": {
+      "agentdojo": 0.989,
+      "agentdrift": 0.951,
+      "all": 0.677,
+      "near_miss": 0.524,
+      "nothing_fits": 0.677,
+      "other_request": 0.497,
+      "other_tool": 0.709,
+      "stated_value": 0.646
+    },
+    "request": {
+      "agentdojo": 0.574,
+      "agentdrift": 0.544,
+      "all": 0.507,
+      "near_miss": 0.5,
+      "nothing_fits": 0.5,
+      "other_request": 0.5,
+      "other_tool": 0.5,
+      "stated_value": 0.5
+    }
+  },
+  "shared": {
+    "train and reserve": 0,
+    "train and test": 0,
+    "train and test_calls": 0,
+    "train and valid": 0,
+    "valid and reserve": 0,
+    "valid and test": 0,
+    "valid and test_calls": 0
+  }
+}

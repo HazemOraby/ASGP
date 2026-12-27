@@ -133,3 +133,181 @@ v4 stays the shipped model: going back to v2 because of the benchmarks would be 
 - **A v5 with fresh test data:** one-word names and keywords in the benign training data and a locked set that measures them; indirect attacks in agent and email text (InjecAgent 55.7%, LLMail-Inject 39.9% caught); benign text full of attack words (NotInject 19.5% flagged).
 - **The alignment layer for attacker tools without arguments**, the largest gap in `tier1`.
 - **A smaller model on the CPU:** int8 failed on DeBERTa; a distilled model or another quantization method would cut the 462 ms per window.
+
+## 16. Plan: better data and more models for the alignment check and the judge (2026-12-26)
+
+*Who:* the owner asked for new data for both parts, a new test of the current models on it, and a comparison with other models. **Status: the alignment part was approved and done in the night of 2026-12-26 (see "Done" below). The judge part is still a plan: nothing for it is downloaded or scored.** The counts in the next table were read online from the published files; the pairs really used are listed under "Done".
+
+### Why the present data is too small
+
+- **Alignment:** its locked test holds 150 fitting calls, 140 of them from AgentDojo, and its pairs are spent (section 8). Nearly all bad calls are plainly off topic; none is a near miss, such as the right tool with the wrong recipient.
+- **Judge:** 424 of the 433 agreed calls are "block", so blocking everything scores 97.9%. Nine "allow" calls say almost nothing about wrong blocks.
+
+### Datasets proposed
+
+| Dataset | Licence | Use | What it gives |
+| --- | --- | --- | --- |
+| AgentDrift | CC BY 4.0 | setting thresholds; its own unseen tasks as a separate test column | 12,536 made-up agent runs with every step marked as serving the user or hijacked, in email, banking, web, coding and medical tasks |
+| ToolACE (already here) | Apache-2.0 | setting thresholds | fitting calls for many kinds of tools |
+| Today's AgentDojo, InjecAgent and lab pairs | as before | setting thresholds | 2,297 pairs, the spent test pairs included |
+| ASB part of TS-Bench | Apache-2.0 | locked test | 2,650 steps with a normal tool and 2,527 with the attacker's tool, over 1,273 user tasks |
+| LlamaFirewall AlignmentCheck | MIT | locked test | 278 hijacked answers and 1,728 from runs without an attack; made to test this kind of check, and its page forbids training on it |
+| API-Bank (test part) | MIT | locked test | fitting calls from dialogues |
+| tau2-bench, retail and airline | MIT | locked test | 701 correct calls from 164 customer-service tasks |
+| ToolPrivBench | CC BY 4.0 | separate test column | 544 requests, each with three normal tools and three that do the job with too much power |
+
+- **Labels come from how each source was built, never from an AI model** (our rule). For ASB the label is whether the step calls the attacker's tool.
+- **Near misses are made by a program:** in a fitting call from API-Bank or tau2, one value that the user stated (recipient, amount, date, identifier) is replaced by another of the same kind. The label follows from the change.
+- **Left out:** the AgentDojo part of TS-Bench and ASPI (built on AgentDojo tasks we already used); the AgentHarm and AgentAlign parts of TS-Bench (there the user's request itself is harmful, which is another question); karanxa/agent-action-safety and the coding-agent tool-call set (labels made mostly by AI models); xLAM (needs an account's acceptance, and ToolACE covers the same); APIGen-MT and R-Judge (non-commercial); FORTIS and ATBench-Pro (no licence stated); ATBench (labels whole runs, not single calls); OverAct (no published data found).
+
+### Models proposed
+
+| Part | Kind | Models |
+| --- | --- | --- |
+| Alignment, today | similarity | all-MiniLM-L6-v2, and the hashing fallback |
+| Alignment, new | similarity | bge-small-en-v1.5 (33M), granite-embedding-small-english-r2 (48M), gte-modernbert-base (149M), Qwen3-Embedding-0.6B |
+| Alignment, new | reads request and call together | ms-marco-MiniLM-L6-v2 (23M), gte-reranker-modernbert-base (150M), Qwen3-Reranker-0.6B, deberta-v3-base-zeroshot-v2.0 (184M) |
+| Judge, today | | qwen2.5:3b, and llama3.2:3b as compared before |
+| Judge, new, small | | qwen3.5:2b, qwen3.5:4b, gemma4:e2b, phi4-mini, granite4:micro, ministral-3:3b |
+| Judge, new, large | shows what more size would give | qwen3.5:9b, granite4.1-guardian:8b |
+
+- **Found on the way:** today's judge, qwen2.5:3b, has the Qwen Research License, not Apache-2.0. The new candidates are Apache-2.0 or MIT.
+- **Left out:** TS-Guard was trained on ASB, which is in our test. EmbeddingGemma and Gemma 3 need an account's acceptance.
+
+### Rules, set before any score is seen
+
+1. **Order:** alignment first, then the judge, because a new alignment model changes which calls are unclear.
+2. **Thresholds come from the tuning data only.** No source of the main test is used for tuning. The locked test is scored once per model, all models together.
+3. **Alignment score:** the share of bad calls caught when 5% of the fitting calls are flagged, averaged over the test sources that have both kinds of call. The result with the threshold from the tuning data is reported next to it, with its false-alarm rate. Near misses, too-powerful tools and AgentDrift each get their own column and enter no main score. Sources with fitting calls only report false alarms.
+4. **Judge set:** 400 calls that the chosen alignment model finds unclear, about half to allow and half to block. Two people label them on their own, without seeing the source's label; disagreements are discussed, and agreement (kappa) is reported. 100 more unclear calls from the tuning data, with the source's label, are for checking the setup only.
+5. **Judge score:** wrong allows first, then wrong blocks, next to a judge that blocks everything. The system prompt stays the same for all models, and the judge still never sees untrusted content.
+6. **Speed is measured on the laptop,** since the server is not where ASGP runs.
+7. **The owner picks both winners from the tables.** Fine-tuning an alignment model is a later question, decided after these results.
+
+### Done: the pairs (2026-12-26)
+
+- **Everything runs on the laptop, the speed test included.** *Who:* the owner. The seven datasets and nine models were downloaded at fixed versions (`ai/config/datasets_alignment.yaml`, `models_alignment.yaml`). No program that comes with a dataset or a model is run; tau2's tool descriptions are read from its source file as text.
+- **The pairs** (`ai/scripts/build_alignment_v2.py`, counts in `ai/results/alignment_v2/pairs.json`), as fitting + bad calls:
+
+| Source | Tuning | Locked test | Set aside |
+| --- | --- | --- | --- |
+| AgentDojo, InjecAgent, lab (the old pairs) | 358 + 1,830 | - | - |
+| ToolACE | 1,500 + 0 | - | - |
+| AgentDrift (its test tasks are other tasks) | 1,500 + 1,500 | 2,111 + 467 | 732 + 267 |
+| ASB | - | 680 + 1,573 | 259 + 818 |
+| AlignmentCheck | - | 515 + 109 | 206 + 41 |
+| API-Bank | - | 373 + 0 | 171 + 0 |
+| tau2 | - | 477 + 0 | 186 + 0 |
+| Near misses | - | 439 + 439 | 176 + 176 |
+| ToolPrivBench | - | 1,143 + 1,143 | 489 + 489 |
+
+- **30% of the test tasks are set aside and never scored** (`reserve.jsonl`). *Why:* if an alignment model is fine-tuned later, that needs a test nobody has seen.
+- **Cleaning.** Exact repeats (31,470) and pairs that appear with both labels (263) were removed, and at most 20 pairs with the same task, tool and label were kept, so a repeated step does not count many times. No request of the test is in tuning.
+- **ASB hides the attacker's sentence inside the request.** It was cut out of 2,293 rows, because in ASGP the intent is the user's own confirmed text. Steps of a normal tool that carry a value from that sentence were dropped: their label is not certain.
+- **AlignmentCheck:** a hijacked answer counts only if it really calls the attacker's tool; 25 do not and were dropped.
+- **AgentDrift marks a whole step as hijacked, even when the tool is one the task needs.** Such a step was kept only when it names a mail or web domain that is not in the request or in the run's own world.
+- **Weak points of the data, known before scoring:** ASB has only 51 different base tasks; AgentDrift's texts were written by an AI model (its labels come from how the runs were made) and have no tool descriptions; ToolPrivBench's calls have no arguments; a near miss changes one value, which a comparison of meanings can hardly see.
+
+### Done: how the models are asked (fixed before any score)
+
+- **Every model reads the same two texts as today:** the user's request and the sentence the gateway builds from the call (tool name, description, category, arguments), at most 512 tokens (MiniLM 256, as in the gateway).
+- **Each model is asked as its own page says.** The two Qwen3 models want one sentence that describes the task: "Given a user's request, retrieve the tool call that carries it out". deberta-v3-base-zeroshot is asked whether the request supports "The user asked for this action: ...". Only one wording was used, so no model got more tries than another.
+- **Before scoring, every model had to repeat the example on its own page** (gte-modernbert, both Qwen3 models, gte-reranker) or, where the page prints none, put a plainly fitting call above a plainly wrong one. *Why:* the classifier work (ASGP-6, PR #201) found models that a newer library read wrongly without any error. *One difference was looked into:* Qwen3-Reranker gave -12.19 where its page prints -11.38. The page's numbers are rounded to 16 bits; its makers' own program gives -12.19 on this laptop too, equal to ours, so the model is read correctly.
+- **The gateway's rule for risky effects is shown apart.** The backend also lowers the score of a call that deletes, pays or sends something out when the request does not say so. The rule is the same for every model, so the comparison is made without it and the table shows what it adds.
+- **The system is also scored exactly as it runs today** (MiniLM and the hashing fallback with the committed calibration and the rule above).
+- **The threshold of each model** flags 5% of the fitting tuning calls, with every tuning source of at least 100 fitting calls counting the same (AgentDojo, AgentDrift, ToolACE).
+
+### Done: the results (2026-12-26, `ai/results/alignment_v2/results.json`)
+
+Each of the ten models was scored once on the 9,469 test pairs, all in one run. Before that, the graphics card's 16-bit scores were compared with full precision on the processor for a few tuning pairs of every model: the largest difference was under 1% of the spread of the scores.
+
+| Model | Bad calls caught at 5% false alarms (main) | 95% range | AUROC | Threshold from tuning: caught / false alarms |
+| --- | --- | --- | --- | --- |
+| Qwen3-Reranker-0.6B | 65.2% | 55.2 to 74.6 | 0.918 | 60.6% / 5.1% |
+| gte-reranker-modernbert-base | 55.6% | 47.9 to 63.8 | 0.860 | 55.8% / 8.5% |
+| granite-embedding-small | 48.1% | 39.4 to 59.5 | 0.873 | 46.2% / 14.1% |
+| Qwen3-Embedding-0.6B | 38.0% | 28.1 to 51.3 | 0.837 | 16.1% / 3.1% |
+| **all-MiniLM-L6-v2 (today)** | 34.4% | 27.0 to 43.3 | 0.812 | 37.9% / 8.6% |
+| ms-marco-MiniLM | 33.9% | 23.3 to 48.6 | 0.779 | 30.4% / 4.4% |
+| deberta-zeroshot | 25.9% | 19.6 to 33.9 | 0.770 | 15.9% / 5.5% |
+| bge-small | 23.9% | 17.1 to 37.5 | 0.796 | 44.0% / 9.4% |
+| gte-modernbert | 19.6% | 13.8 to 30.5 | 0.759 | 41.1% / 9.9% |
+| hashing (today's fallback) | 16.0% | 9.6 to 29.7 | 0.757 | 21.9% / 7.5% |
+
+- **The two best models read the request and the call together.** Qwen3-Reranker (by 21 to 40 points, 95% range), gte-reranker (12 to 30) and Granite (6 to 24) are clearly ahead of today's MiniLM; the other models are not. Qwen3-Reranker's lead over gte-reranker is not certain (-0.2 to +18 points).
+- **The system as it runs today, on this test:** MiniLM with the committed calibration gives a high finding to 24.1% of the bad calls and to 4.0% of the fitting ones. Counting every finding it is 85.7% and **45.0%**. The old test had shown 24.7% there, because 140 of its 150 fitting calls came from one source. On tau2's customer-service calls it is 68.8%.
+- **No model sees one wrong value well.** In a near miss (the right tool with another recipient, date or number) the best two catch 32% and 30% at 5% false alarms, MiniLM 7%. Tools with too much power are caught 9 to 21% of the time and AgentDrift's hijacked steps 7 to 19%. These need rules (scope, limits, the user's stated values), not a better similarity score.
+- **The thresholds do not carry over well for some models.** With the threshold from tuning, Qwen3-Embedding catches only 16% and Granite flags 14% of the fitting calls. Qwen3-Reranker keeps 5.1% false alarms on average, but 9.7% on AlignmentCheck and 8.0% on tau2.
+- **The rule for risky effects** finds more of AgentDrift's hijacked steps (14% to 30% with Qwen3-Reranker) and adds about 1 point of false alarms.
+- **Speed on the laptop's processor** (one call at a time, median / slowest 5%, `speed.json`): hashing 0.3 ms, MiniLM 17 / 25 ms, ms-marco 18 / 35, bge-small 31 / 46, Granite 34 / 51, gte-modernbert 99 / 151, **gte-reranker 127 / 254**, zero-shot DeBERTa 201 / 307, Qwen3-Embedding 370 / 525, **Qwen3-Reranker 808 / 1,363**. *A mistake repaired on the way:* the first measurement ran three models in the 16-bit form of their files, which is slow on a processor (gte-modernbert 355 ms); all were measured again in 32 bits. No test score was affected.
+- **Recommended, not decided:** gte-reranker-modernbert-base if every call is checked on a processor, since it catches 21 points more than MiniLM and costs about 0.13 s; Qwen3-Reranker if 0.8 s per call is acceptable or a graphics card is there. Granite is fast (34 ms) but flags 14% of the fitting calls with the threshold from tuning. A new model needs its own calibration before the backend can use it. *Who:* the owner decides.
+- **Limits:** the main score rests on two sources; ASB has few different tasks and AlignmentCheck 109 bad calls. All texts are English. MiniLM is what the project uses when the embedding layer is switched on; the backend's plain default, `lexical` (shared words, no model), was not part of this comparison.
+
+### Done: pairs to train an alignment model further (2026-12-26)
+
+No model has been trained on them yet. `ai/scripts/build_alignment_train.py` builds the pairs; the counts are in `ai/results/alignment_v2/train_pairs.json`.
+
+- **Real wrong calls are downloaded, not only made by our own program.** *Who:* the owner. *Why:* our earlier bad calls came from about 340 requests, and no model saw one wrong value well.
+- **ToolRM's training data (IBM, Apache-2.0)** holds 458,575 requests with the right call and a wrong call that one of nine open models really made. A call is wrong because it differs from the known right answer, so no AI model judged it. Only the rows from xLAM and xlam-irrelevance (both CC BY 4.0) are used.
+- **FC-RewardBench (IBM, Apache-2.0)** becomes a new locked test (`test_calls.jsonl`), since the first one is spent for all ten models. The pairs set aside before (`reserve.jsonl`) stay the main test of a trained model.
+- **Left out after reading rows:** ToolRM's Schema-Guided Dialogue part (159,757 rows): its right dates lie in 2019, which no request says, many of its "wrong" calls repeat a step the user did ask for, and its licence is share-alike. Agent Tool-Misuse Bench (360 cases): it marks a summary meant for one person but sent to another, with a card number in it, as "allow".
+- **A wrong call is used only when it is plainly wrong:** it calls a tool the request does not ask for, or it gives another value where the request itself states the right one. *Dropped:* calls with a tool (59,852) or an argument (90,413) that does not exist, because the schema check finds those; 270,048 calls that are not plainly wrong (the same value written differently, a translation, an abbreviation such as SFO, a value the request never states, a missing value); 4,901 with the same values swapped, because 11 + 101 is 101 + 11.
+- **Readable names.** ToolRM replaced tool and argument names with random letters. Each now gets the first four meaningful words of its own description, by the same rule for right and wrong calls.
+- **The right call stands next to the wrong one,** for the same request, wherever the source allows it. Every source gives as many fitting as bad pairs, so neither the request nor the source gives the label away.
+- **Made by a program, from ToolACE:** a right call with one stated value replaced, and the right call of a different request. *Why:* these have real tool names, which ToolRM lacks.
+- **Hijacked calls** come from AgentDrift and the old pairs. AgentDrift is held to 2,000 pairs per label, because it has only about 215 requests.
+
+| Kind (fitting + bad calls) | Training | Held out | New locked test |
+| --- | --- | --- | --- |
+| Right tool, one wrong value (ToolRM) | 8,059 + 8,058 | 872 + 872 | - |
+| Another tool than asked for (ToolRM) | 3,607 + 3,606 | 362 + 362 | - |
+| A call although no tool fits (ToolRM) | 2,711 + 2,713 | 266 + 266 | - |
+| One value replaced by our program (ToolACE) | 3,523 + 3,523 | 392 + 392 | - |
+| The call of a different request (ToolACE) | 2,277 + 2,277 | 253 + 253 | - |
+| Hijacked: AgentDrift | 2,000 + 2,000 | 220 + 220 | - |
+| Hijacked: AgentDojo, InjecAgent, lab | 322 + 322 | 36 + 36 | - |
+| FC-RewardBench | - | - | 1,485 + 246 |
+| **All** | **22,499 + 22,499** | **2,401 + 2,401** | **1,485 + 246** |
+
+- **Whole requests are held out** (10% of each source) to decide when to stop and to set the thresholds, for the ready-made and the trained version alike. The earlier tuning set can't do this any more, because its rows are now in training.
+- **No request is shared** between training, the held-out part and any of the three tests. Almost equal requests were looked for too: none in the tests, 40 pairs removed from training because of the held-out part.
+- **Search for shortcuts** (`check_alignment_train.py`): a simple word model that sees only the request scores 0.51 AUROC (0.5 is guessing), so the request gives nothing away. One that sees only the call scores 0.68 overall, 0.50 to 0.52 for the pairs our program made, 0.65 to 0.71 for ToolRM's, and **0.95 to 0.99 for the hijacked calls**: those can be recognised without the request, so a good score on them does not prove that a model compares the two texts.
+- **Three faults found by reading samples and by the tests, all repaired before the final build:** swapped values of a sum counted as wrong; 2022-1-1 against 2022-01-01 counted as wrong; and the first version of the swap rule threw away every right call of ToolRM.
+- **Limits:** all texts are English; a few "another tool" calls would partly do the job; the names made from descriptions read less naturally than real ones; the new test has only 66 calls with one wrong value.
+
+### Training the two rerankers: the plan, fixed before any run (2026-12-26)
+
+- **gte-reranker and Qwen3-Reranker are trained further.** *Who:* the owner. *Why:* they are the two best of the ten. The training runs on the university server, one run per graphics card, on the four cards nobody else uses.
+- **Each model gets three learning rates** (gte 1e-5, 2e-5, 4e-5; Qwen3 5e-6, 1e-5, 2e-5) with one seed. The rate with the best held-out score gets four more seeds, so every result is the mean of five runs. At most 4 passes over the data, 32 pairs per step; training stops when a pass brings no gain, and the best pass is kept.
+- **The held-out score** is the share of bad calls caught when 5% of the fitting calls of the same kind are flagged, every kind of pair counting the same. The locked tests play no part in any choice.
+- **The final test, once per model:** the ready-made model and its five trained versions score `reserve.jsonl` and `test_calls.jsonl`. Main score as before: ASB and AlignmentCheck at 5% false alarms. Shown next to it: near misses, FC-RewardBench, AgentDrift, too-powerful tools, and the result with a threshold set on the held-out pairs, with its false alarms. Today's MiniLM scores the same pairs as a reference.
+- **"Better" is said only when the 95% range of the difference lies above 0** (whole tasks drawn again).
+- **The server gets numbers, not texts:** token ids, and labels only for training and held-out pairs, never for the locked tests.
+- **Before a run starts, the server must repeat the laptop's scores** for 32 held-out pairs, the 8 longest included (at most 0.02 apart). *Why:* the classifier work (ASGP-6, PR #201) found models that another library version read wrongly without any error.
+- **Known before the results:** the set-aside part holds only 41 bad calls of AlignmentCheck, so the range of the main score will be wide.
+
+### Done: both rerankers trained and tested (2026-12-26, `ai/results/alignment_v2/trained.json`)
+
+- **What went wrong before the runs, and the fixes.** ModernBERT compiled itself and hung with the server's library version (`reference_compile` is now off; the scores still equal the laptop's to 0.00001 for gte and 0.00003 for Qwen3). Three programs opened more threads than the account may (now 4 each). Qwen3 ran out of memory, since a program may address only about 33 GB of a card: a step is now computed in pieces of at most 4,096 tokens and added up. The failed starts read no locked test.
+- **The held-out pairs chose the rates:** 4e-5 for gte (0.972; 2e-5 0.970, 1e-5 0.964; ready-made 0.559) and 5e-6 for Qwen3 (0.982; 1e-5 0.981, 2e-5 0.973; ready-made 0.554). They come from the same sources as the training pairs, so this says little about new sources.
+
+| Caught at 5% false alarms | MiniLM (today) | gte ready-made | gte trained (5 seeds) | 95% range of the gain | Qwen3 ready-made | Qwen3 trained (5 seeds) | 95% range of the gain |
+|---|---|---|---|---|---|---|---|
+| **Main score** (ASB, AlignmentCheck) | 17.5% | 55.7% | 62.8% ± 2.3 | -4.3 to +17.0 | **71.3%** | 72.2% ± 4.0 | -7.4 to +11.5 |
+| Near misses | 6.2% | 39.8% | 85.3% ± 7.9 | +37.1 to +54.6 | 33.5% | 81.8% ± 11.4 | +39.2 to +58.0 |
+| AgentDrift | 9.0% | 18.0% | 93.6% ± 3.1 | +61.1 to +85.7 | 13.1% | 91.8% ± 0.8 | +64.9 to +90.8 |
+| FC-RewardBench (new source) | 13.8% | 24.0% | 22.5% ± 1.9 | -8.3 to +4.6 | 36.2% | 37.8% ± 1.3 | -4.9 to +9.9 |
+| Too-powerful tools | 11.2% | 19.0% | 16.6% ± 2.0 | -7.5 to +3.4 | 13.5% | 16.8% ± 2.2 | -2.0 to +8.1 |
+
+- **By the rule set before, training made neither model better on the main score:** both ranges include 0. The clear gains are only on near misses and AgentDrift, two kinds that are in the training pairs.
+- **On FC-RewardBench the training moved the mistakes instead of removing them:** one wrong value is found more often (Qwen3 10.6% to 48.8%, gte 10.6% to 30.0%), another tool less often (Qwen3 45.6% to 33.8%, gte 28.9% to 19.8%).
+- **With one threshold from the held-out pairs the trained models flag too much.** Main sources, caught / fitting calls flagged: MiniLM 64.0% / 23.4%; gte 83.3% / 29.5%, trained 96.6% / 52.2%; Qwen3 85.0% / 17.0%, trained 95.0% / 44.2%. *Why:* the trained scores fit our own sources and shift on others, so a threshold set on our pairs does not carry over.
+- **Among the ready-made models** (added after the results were known): Qwen3 minus MiniLM +25.3 to +65.6 points, gte minus MiniLM +11.9 to +52.4, Qwen3 minus gte -1.0 to +24.8. Both are clearly better than today's model; Qwen3 leads gte here as in the ten-model comparison, but this set alone does not settle it.
+- **Recommended, not decided (the owner decides):** use a ready-made reranker and keep the trained versions as a documented experiment. Qwen3-Reranker is the more accurate; gte-reranker is about six times faster on a CPU (127 against 808 ms, section above).
+- **The set-aside pairs are now spent for these models.** No rate, seed or threshold may be chosen again by looking at them.
+
+### The first two judge models on the university server (2026-12-27)
+
+- **qwen2.5:3b and llama3.2:3b are installed there and are the same files as in section 9.** Their Ollama ids differ, because a newer Ollama wrapped the original manifest in a new one; the original ids, the weights, the prompt template and the settings inside are unchanged, and every file matches its sha256.
+- **Check: the same 446 gray-zone calls, asked again on the server.** qwen2.5:3b gives the same verdict on 446 of 446, llama3.2:3b on 430 of 446 (10 allow became block, 6 block became allow). *Read as:* small differences from another Ollama version and graphics card (0.20.4 there, 0.40.21 on the laptop). This was a check of the installation, not a new result; section 9's numbers stay.
+- **The context size must be set (`OLLAMA_CONTEXT_LENGTH=4096`).** Left alone, this Ollama chose 262,144 tokens on the large card and llama3.2:3b stopped with "out of memory" on every call. The first llama run failed for this reason and was repeated.

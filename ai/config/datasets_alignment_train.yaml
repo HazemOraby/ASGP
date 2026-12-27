@@ -1,0 +1,39 @@
+# Data to train an alignment model further, and a new test for it (ASGP-7, DECISIONS.md section 16).
+#   python ai/scripts/download.py --config datasets_alignment_train.yaml
+#   python ai/scripts/build_alignment_train.py
+# The parquet files are Hugging Face's own conversion of each dataset (its refs/convert/parquet),
+# a fifth of the size. ToolACE, AgentDrift and the first pairs are in the other config files.
+seed: 20261227
+
+datasets:
+  toolrm:  # only its rows from xLAM and xlam-irrelevance (both CC-BY-4.0) are used
+    source: huggingface
+    repo: ibm-research/ToolRM-train-data
+    revision: 61239948a04f7e85f44cfd1b18f9629c525af50f
+    license: Apache-2.0
+    files:
+      - default/train/0000.parquet
+      - default/train/0001.parquet
+      - default/train/0002.parquet
+    role: train
+  fc_reward_bench:
+    source: huggingface
+    repo: ibm-research/fc-reward-bench
+    revision: 08aa075557d4927ac06c64b9e8df1e69feaeb5a5
+    license: Apache-2.0
+    files: [default/data/0000.parquet]
+    role: test
+# Looked at and left out (DECISIONS.md section 16):
+#   heartandkarma/agent-tool-misuse-bench-2026 (its "allow" cases include mail to the wrong person
+#   with a card number); ToolRM's Schema-Guided Dialogue rows (dates nobody stated, share-alike).
+
+# --- how the pairs are built ---
+limits:  # requests per kind; each gives its right call and one bad call
+  stated_value: 9000
+  other_tool: 4000
+  nothing_fits: 3000
+  near_miss: 5000
+  other_request: 2000
+valid_share: 0.1  # this share of every source's requests is held out of training
+caps: {agentdrift: 2000, other: 40000}  # pairs per source and label; AgentDrift has ~215 requests
+valid_caps: {agentdrift: 220, other: 1500}

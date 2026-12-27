@@ -18,8 +18,8 @@ RESULTS = AI / "results"
 sys.path.insert(0, str(ROOT / "backend"))
 
 
-def load_config() -> dict:
-    return yaml.safe_load((AI / "config" / "datasets.yaml").read_text(encoding="utf-8"))
+def load_config(name: str = "datasets.yaml") -> dict:
+    return yaml.safe_load((AI / "config" / name).read_text(encoding="utf-8"))
 
 
 def seeded(seed: int) -> random.Random:
@@ -36,3 +36,8 @@ def write_jsonl(path: Path, rows: list[dict]) -> None:
 def read_jsonl(path: Path) -> list[dict]:
     with path.open(encoding="utf-8") as handle:
         return [json.loads(line) for line in handle if line.strip()]
+
+
+def write_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")

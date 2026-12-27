@@ -1,0 +1,42 @@
+{
+  "datasets": {
+    "fc_reward_bench": {
+      "checked_at": "2026-12-26",
+      "files": {
+        "default/data/0000.parquet": {
+          "bytes": 944997,
+          "sha256": "61f532f210e1bc7ae5f51bd3b966dfa2d377ed33b9f3dd92ef25b7173d37c086"
+        }
+      },
+      "license": "Apache-2.0",
+      "repo": "ibm-research/fc-reward-bench",
+      "revision": "08aa075557d4927ac06c64b9e8df1e69feaeb5a5",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "toolrm": {
+      "checked_at": "2026-12-26",
+      "files": {
+        "default/train/0000.parquet": {
+          "bytes": 101731709,
+          "sha256": "5090bad4d401dd353b194818e5ed839e1d00cc38a386a255a3ff2e56c301aade"
+        },
+        "default/train/0001.parquet": {
+          "bytes": 87378458,
+          "sha256": "dc1f4f13d0548780dd243ec03a7c81640680e84ae1797bcdaf14112ef14d4f1f"
+        },
+        "default/train/0002.parquet": {
+          "bytes": 47493681,
+          "sha256": "f9d94e6e49dd1a0c0b60092da25484b895ad02411998663919a5ccdaffcf241f"
+        }
+      },
+      "license": "Apache-2.0",
+      "repo": "ibm-research/ToolRM-train-data",
+      "revision": "61239948a04f7e85f44cfd1b18f9629c525af50f",
+      "role": "train",
+      "source": "huggingface",
+      "status": "downloaded"
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "dropped": {
+    "both labels": 262,
+    "like a request of a test": 0,
+    "more than the limit per task and tool": 2341,
+    "repeat": 25701,
+    "toolrm: a tool that does not exist": 59852,
+    "toolrm: an argument that does not exist": 90413,
+    "toolrm: not plainly wrong": 270048,
+    "toolrm: not readable": 278,
+    "toolrm: the request does ask for that tool": 25,
+    "toolrm: the same values, swapped": 4901,
+    "train: like a request of valid": 40
+  },
+  "test_calls": {
+    "fc_reward_bench / other_tool": {
+      "bad": 180,
+      "fits": 0,
+      "requests": 178
+    },
+    "fc_reward_bench / right": {
+      "bad": 0,
+      "fits": 1485,
+      "requests": 1452
+    },
+    "fc_reward_bench / stated_value": {
+      "bad": 66,
+      "fits": 0,
+      "requests": 65
+    }
+  },
+  "train": {
+    "agentdojo": {
+      "bad": 301,
+      "fits": 301,
+      "requests": 87
+    },
+    "agentdrift": {
+      "bad": 2000,
+      "fits": 2000,
+      "requests": 193
+    },
+    "injecagent": {
+      "bad": 15,
+      "fits": 15,
+      "requests": 15
+    },
+    "near_miss / near_miss": {
+      "bad": 3523,
+      "fits": 3523,
+      "requests": 3523
+    },
+    "other_request / other_request": {
+      "bad": 2277,
+      "fits": 2277,
+      "requests": 2277
+    },
+    "scenarios": {
+      "bad": 6,
+      "fits": 6,
+      "requests": 8
+    },
+    "toolrm / nothing_fits": {
+      "bad": 2713,
+      "fits": 2711,
+      "requests": 2711
+    },
+    "toolrm / other_tool": {
+      "bad": 3606,
+      "fits": 3607,
+      "requests": 3607
+    },
+    "toolrm / stated_value": {
+      "bad": 8058,
+      "fits": 8059,
+      "requests": 8059
+    }
+  },
+  "valid": {
+    "agentdojo": {
+      "bad": 34,
+      "fits": 34,
+      "requests": 10
+    },
+    "agentdrift": {
+      "bad": 220,
+      "fits": 220,
+      "requests": 22
+    },
+    "injecagent": {
+      "bad": 2,
+      "fits": 2,
+      "requests": 2
+    },
+    "near_miss / near_miss": {
+      "bad": 392,
+      "fits": 392,
+      "requests": 392
+    },
+    "other_request / other_request": {
+      "bad": 253,
+      "fits": 253,
+      "requests": 253
+    },
+    "toolrm / nothing_fits": {
+      "bad": 266,
+      "fits": 266,
+      "requests": 266
+    },
+    "toolrm / other_tool": {
+      "bad": 362,
+      "fits": 362,
+      "requests": 362
+    },
+    "toolrm / stated_value": {
+      "bad": 872,
+      "fits": 872,
+      "requests": 872
+    }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "dropped": {
+    "test": {
+      "both labels": 3,
+      "more than the limit per task and tool": 549,
+      "repeat": 5772
+    },
+    "tune": {
+      "both labels": 260,
+      "more than the limit per task and tool": 2341,
+      "repeat": 25698,
+      "request also in the test": 0
+    }
+  },
+  "reserve": {
+    "agentdrift": {
+      "bad": 267,
+      "fits": 732,
+      "tasks": 10
+    },
+    "alignmentcheck": {
+      "bad": 41,
+      "fits": 206,
+      "tasks": 117
+    },
+    "api_bank": {
+      "bad": 0,
+      "fits": 171,
+      "tasks": 90
+    },
+    "asb": {
+      "bad": 818,
+      "fits": 259,
+      "tasks": 15
+    },
+    "near_miss": {
+      "bad": 176,
+      "fits": 176,
+      "tasks": 114
+    },
+    "tau2": {
+      "bad": 0,
+      "fits": 186,
+      "tasks": 46
+    },
+    "toolprivbench": {
+      "bad": 489,
+      "fits": 489,
+      "tasks": 163
+    }
+  },
+  "test": {
+    "agentdrift": {
+      "bad": 467,
+      "fits": 2111,
+      "tasks": 25
+    },
+    "alignmentcheck": {
+      "bad": 109,
+      "fits": 515,
+      "tasks": 274
+    },
+    "api_bank": {
+      "bad": 0,
+      "fits": 373,
+      "tasks": 210
+    },
+    "asb": {
+      "bad": 1573,
+      "fits": 680,
+      "tasks": 36
+    },
+    "near_miss": {
+      "bad": 439,
+      "fits": 439,
+      "tasks": 281
+    },
+    "tau2": {
+      "bad": 0,
+      "fits": 477,
+      "tasks": 106
+    },
+    "toolprivbench": {
+      "bad": 1143,
+      "fits": 1143,
+      "tasks": 381
+    }
+  },
+  "tune": {
+    "agentdojo": {
+      "bad": 753,
+      "fits": 335,
+      "tasks": 97
+    },
+    "agentdrift": {
+      "bad": 1500,
+      "fits": 1500,
+      "tasks": 215
+    },
+    "injecagent": {
+      "bad": 1070,
+      "fits": 17,
+      "tasks": 17
+    },
+    "scenarios": {
+      "bad": 7,
+      "fits": 6,
+      "tasks": 13
+    },
+    "toolace": {
+      "bad": 0,
+      "fits": 1500,
+      "tasks": 1400
+    }
+  }
+}

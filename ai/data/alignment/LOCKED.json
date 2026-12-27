@@ -1,0 +1,14 @@
+{
+ "tune": {
+  "rows": 6688,
+  "sha256": "8fbb738ade72cb5f170ff53b3effec8ac7a9560ee1c9b750fca739ae2059e4f2"
+ },
+ "test": {
+  "rows": 9469,
+  "sha256": "1356b27727cadde528bc35fa386b722821a481076ac11d716c1fd16e798e1c31"
+ },
+ "reserve": {
+  "rows": 4010,
+  "sha256": "3f8b9559746473860a7a0b9e7074da3282b477976f93e8687619a05128799c74"
+ }
+}

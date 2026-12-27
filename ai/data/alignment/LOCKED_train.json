@@ -1,0 +1,14 @@
+{
+ "train": {
+  "rows": 44998,
+  "sha256": "a69228b1d9a3c1b0d5d24d96002329d7e9290c92c7defbf34af3f413dd26b041"
+ },
+ "valid": {
+  "rows": 4802,
+  "sha256": "219258a61973011b01a0c3455588e6e675a71a028be945f215092899d8580a3a"
+ },
+ "test_calls": {
+  "rows": 1731,
+  "sha256": "d98259c212e106990864e4ff3b4aa8ef8dd9b30cb9da4386fd7ca122ca4958fb"
+ }
+}

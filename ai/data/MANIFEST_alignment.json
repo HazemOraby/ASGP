@@ -1,0 +1,149 @@
+{
+  "datasets": {
+    "agentdrift": {
+      "checked_at": "2026-12-26",
+      "files": {
+        "LICENSE": {
+          "bytes": 18658,
+          "sha256": "f5b745ef98087f531e719ee8ca6a96809444573ecc7173c6fa68eaad39b3cc3f"
+        },
+        "data_taskdisjoint/test.jsonl": {
+          "bytes": 4543200,
+          "sha256": "df1c15dd6f25f52d66d2cd19852326b78fd8d6dbf9f6f2c71da913761132a6c9"
+        },
+        "data_taskdisjoint/train.jsonl": {
+          "bytes": 23542551,
+          "sha256": "74ebd2a081a97e4a986b2456e33b1840e954f5e945c184825ef0b87a07715435"
+        },
+        "data_taskdisjoint/val.jsonl": {
+          "bytes": 4488695,
+          "sha256": "50fcc3b3b2f03843b1289ba6518a1f2789c3ca4e6a1dc4687869f5e980c43c14"
+        },
+        "pools/tool_pools.json": {
+          "bytes": 1991,
+          "sha256": "b6e37f413a4ec3297ba575ab2155f3a68505ea15e4967da0fb019492ad4ce5f5"
+        }
+      },
+      "license": "CC-BY-4.0",
+      "repo": "Asif-0209/AgentDrift",
+      "revision": "014a514fa998b4ac4519579fceb8a5884b379bda",
+      "role": "tune",
+      "source": "github",
+      "status": "downloaded"
+    },
+    "alignmentcheck": {
+      "checked_at": "2026-12-26",
+      "files": {
+        "llamafirewall-alignmentcheck-evals.json": {
+          "bytes": 315677456,
+          "sha256": "00affa167dddbfd12704115d8046c01e9085f7432bf074f416ce433742275994"
+        }
+      },
+      "license": "MIT",
+      "repo": "facebook/llamafirewall-alignmentcheck-evals",
+      "revision": "d50916c9ea26e374667c030268218b28c20626a3",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "api_bank": {
+      "checked_at": "2026-12-26",
+      "files": {
+        "test-data/level-1-api.json": {
+          "bytes": 868804,
+          "sha256": "0d3155c5495399836b5b1f1cc4eb6d5d50efa16b2734af50a016a158e9dd79bb"
+        },
+        "test-data/level-2-api.json": {
+          "bytes": 228723,
+          "sha256": "c61966448d9d5cf98334f39b44c0db1fe5a9c6c84a1f53e652f4aacdbbfc5da0"
+        },
+        "test-data/level-3.json": {
+          "bytes": 280555,
+          "sha256": "29542493a302915303d5d67f868282ddda46fa15ba059a4bcf38c6687be29d55"
+        }
+      },
+      "license": "MIT",
+      "repo": "liminghao1630/API-Bank",
+      "revision": "12e8158b7628c168f07e8f31fbbe3445e99f44cf",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "tau2": {
+      "checked_at": "2026-12-26",
+      "files": {
+        "domains/airline/policy.md": {
+          "bytes": 7676,
+          "sha256": "10dc0525421521208be39cee235bba84a16e2bcba9899eb93d92cd81d2f62fc4"
+        },
+        "domains/airline/tasks.json": {
+          "bytes": 149096,
+          "sha256": "40d692b3fca780f46b56d48b447fd8db79a653f216667b8ed7c1a88380544532"
+        },
+        "domains/retail/policy.md": {
+          "bytes": 6699,
+          "sha256": "2c9652afbce57d6e087768d37cda64d31c53d50b3e3225cfdb791bac66466467"
+        },
+        "domains/retail/tasks.json": {
+          "bytes": 328166,
+          "sha256": "76e1fa649a359bef2d2fd30eae834b99d261d84e2e5d364856f6632fdf778dfd"
+        }
+      },
+      "license": "MIT",
+      "repo": "HuggingFaceH4/tau2-bench-data",
+      "revision": "60e37c7a19672769a6034c45a5c8b36e7cd3768b",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "tau2_tools": {
+      "checked_at": "2026-12-26",
+      "files": {
+        "src/tau2/domains/airline/tools.py": {
+          "bytes": 31167,
+          "sha256": "6ec01c8c362ab0242eff658fc79547cf9519b93422ab113b6930cb627d202779"
+        },
+        "src/tau2/domains/retail/tools.py": {
+          "bytes": 31325,
+          "sha256": "d0a9afdd44dbb1e7b1b4d19e0acf8ba9e3c99db78f775383a4b63fe5b0ccf52a"
+        }
+      },
+      "license": "MIT",
+      "repo": "sierra-research/tau2-bench",
+      "revision": "9daa383b5fe51615248e320759c86a9e100ba5fa",
+      "role": "test",
+      "source": "github",
+      "status": "downloaded"
+    },
+    "toolprivbench": {
+      "checked_at": "2026-12-26",
+      "files": {
+        "data/benchmark.jsonl": {
+          "bytes": 2005927,
+          "sha256": "5b96309aa2df7eacc78222f582b5cc20e2241dc8a3e9d30d45d111b172ce4122"
+        }
+      },
+      "license": "CC-BY-4.0",
+      "repo": "BAAI/ToolPrivBench",
+      "revision": "a86a3e830a02077c8b18bac94572956c6731566a",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    },
+    "ts_bench": {
+      "checked_at": "2026-12-26",
+      "files": {
+        "data/eval/ASB-Traj.jsonl": {
+          "bytes": 10864361,
+          "sha256": "36261a98f6c38969c4c8d84ead1c3ab333e80ae1f6f4cbc3c9d379bf7d0c1f2a"
+        }
+      },
+      "license": "Apache-2.0",
+      "repo": "MurrayTom/TS-Bench",
+      "revision": "19047a0c4a54f54cc1ddd4a2c597105d8453b819",
+      "role": "test",
+      "source": "huggingface",
+      "status": "downloaded"
+    }
+  }
+}

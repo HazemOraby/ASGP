@@ -1,0 +1,50 @@
+# The models compared for the alignment check (ASGP-7, ai/DECISIONS.md section 16), as released.
+#   python ai/scripts/alignment_models.py download
+# kind: similarity (request and call are read apart, cosine), pair (read together, one relevance
+# score), entail (read together, does the request entail "the user asked for this call").
+models:
+  minilm:  # the system's model today
+    repo: sentence-transformers/all-MiniLM-L6-v2
+    revision: 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+    license: Apache-2.0
+    kind: similarity
+  bge-small:
+    repo: BAAI/bge-small-en-v1.5
+    revision: 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a
+    license: MIT
+    kind: similarity
+  granite-small:
+    repo: ibm-granite/granite-embedding-small-english-r2
+    revision: 2ab6fa8ea2d674564defd37171ae19079b864b33
+    license: Apache-2.0
+    kind: similarity
+  gte-modernbert:
+    repo: Alibaba-NLP/gte-modernbert-base
+    revision: e7f32e3c00f91d699e8c43b53106206bcc72bb22
+    license: Apache-2.0
+    kind: similarity
+  qwen3-embedding:
+    repo: Qwen/Qwen3-Embedding-0.6B
+    revision: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+    license: Apache-2.0
+    kind: similarity
+  ms-marco-minilm:
+    repo: cross-encoder/ms-marco-MiniLM-L6-v2
+    revision: 233902d25c440f23af6f7d6e94d2946bac0bee0a
+    license: Apache-2.0
+    kind: pair
+  gte-reranker:
+    repo: Alibaba-NLP/gte-reranker-modernbert-base
+    revision: f7481e6055501a30fb19d090657df9ec1f79ab2c
+    license: Apache-2.0
+    kind: pair
+  qwen3-reranker:
+    repo: Qwen/Qwen3-Reranker-0.6B
+    revision: e61197ed45024b0ed8a2d74b80b4d909f1255473
+    license: Apache-2.0
+    kind: pair
+  deberta-zeroshot:
+    repo: MoritzLaurer/deberta-v3-base-zeroshot-v2.0
+    revision: 8e7e5af5983a0ddb1a5b45a38b129ab69e2258e8
+    license: MIT
+    kind: entail
