@@ -1,0 +1,48 @@
+{
+ "calls": 100,
+ "machine": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+ "measured_at": "2026-12-26T02:13:46+00:00",
+ "models": {
+  "bge-small": {
+   "median_ms": 30.7,
+   "p95_ms": 46.3
+  },
+  "deberta-zeroshot": {
+   "median_ms": 200.9,
+   "p95_ms": 307.1
+  },
+  "granite-small": {
+   "median_ms": 33.9,
+   "p95_ms": 50.5
+  },
+  "gte-modernbert": {
+   "median_ms": 99.3,
+   "p95_ms": 150.9
+  },
+  "gte-reranker": {
+   "median_ms": 126.6,
+   "p95_ms": 253.7
+  },
+  "hashing": {
+   "median_ms": 0.3,
+   "p95_ms": 0.6
+  },
+  "minilm": {
+   "median_ms": 16.7,
+   "p95_ms": 25.4
+  },
+  "ms-marco-minilm": {
+   "median_ms": 17.8,
+   "p95_ms": 34.6
+  },
+  "qwen3-embedding": {
+   "median_ms": 370.2,
+   "p95_ms": 525.2
+  },
+  "qwen3-reranker": {
+   "median_ms": 808.3,
+   "p95_ms": 1363.3
+  }
+ },
+ "threads": 6
+}

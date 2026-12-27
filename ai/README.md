@@ -670,6 +670,40 @@ By source (MiniLM calibrated, any finding): AgentDojo accuracy 83.1%, balanced 7
 - **Test and validation agree within chance.** Plain accuracy is the same on both (90.7% and 90.6% for MiniLM calibrated); 947 of the 1,097 test pairs are misaligned, so it mostly follows the catch rate. Balanced accuracy is 81.9% on validation and 84.2% on test. With 150 aligned test pairs a false-positive rate is known to within about ±7 points (±8 for hashing), so the lower test FPR (31.6% → 24.7%) is not a real improvement.
 - **At the line that stops calls the defaults score higher.** Counting only high findings, MiniLM's defaults reach a balanced accuracy of 81.9% on validation and 87.4% on test, against 67.6% and 70.8% for the calibration. The calibration follows the guide's percentile rule, which aims at about 5% false high findings on legitimate calls; it gets there (4.0% on test, 8.0% with the defaults) by giving about half the misaligned calls only a medium finding. Validation already showed this trade-off. Changing the setting now, after the test result, would be tuning on the test set, so nothing changed; a later calibration could weigh it, measured on new test pairs.
 
+## ASGP-7: new alignment data and ten models compared (2026-12-26)
+
+```bash
+$AI ai/scripts/download.py --config datasets_alignment.yaml   # seven public sources, pinned
+$AI ai/scripts/alignment_models.py download                   # nine models, pinned
+$AI ai/scripts/build_alignment_v2.py                          # ai/data/alignment/{tune,test,reserve}.jsonl, pairs.json
+$AI ai/scripts/alignment_score.py check                       # every model against its own page's example
+$AI ai/scripts/alignment_score.py run tune
+$AI ai/scripts/alignment_score.py run test                    # once per model: a scored model is refused
+$AI ai/scripts/alignment_score.py speed                       # one call at a time, on the CPU
+$AI ai/scripts/alignment_compare.py                           # -> ai/results/alignment_v2/results.json
+```
+
+The first test had 150 fitting calls, 140 from one source. The new one has 9,469 pairs from sources the thresholds never saw, with near misses and too-powerful tools; about 30% of the test tasks are set aside unscored for a later fine-tuned model. Bad calls caught when 5% of the fitting calls are flagged (ASB and AlignmentCheck, each counted the same): **Qwen3-Reranker-0.6B 65.2%, gte-reranker 55.6%, granite-small 48.1%, today's MiniLM 34.4%**, hashing 16.0%. As the gateway runs today (MiniLM, calibrated), a high finding catches 24.1% at 4.0% false alarms, any finding 85.7% at 45.0%. No model sees one wrong value well (at most 32%). The main tables and every rule and reason: [DECISIONS.md](DECISIONS.md), section 16. The owner has not chosen a model yet; the backend is unchanged.
+
+### Pairs to train an alignment model further (2026-12-26)
+
+```bash
+$AI ai/scripts/download.py --config datasets_alignment_train.yaml   # ToolRM's data and FC-RewardBench, 227 MB
+$AI ai/scripts/build_alignment_train.py                             # ai/data/alignment/{train,valid,test_calls}.jsonl, train_pairs.json
+$AI ai/scripts/check_alignment_train.py                             # shortcuts and shared requests -> train_check.json
+```
+
+44,998 training pairs, half fitting and half bad, 4,802 held out for the thresholds, and a new locked test of 1,731 pairs from FC-RewardBench. Most wrong calls are real mistakes of nine open models, next to the right call of the same request. No request is shared between the sets. Rules and limits: [DECISIONS.md](DECISIONS.md), section 16.
+
+```bash
+$AI ai/scripts/alignment_pack.py                                    # token numbers for the GPU machine (no texts)
+python3 alignment_train.py all --gpus 4,5,6,7                       # there: train, then the locked pairs once
+$AI ai/scripts/alignment_train_compare.py today                     # MiniLM on the same pairs, once
+$AI ai/scripts/alignment_train_compare.py                           # -> ai/results/alignment_v2/trained.json
+```
+
+**Result:** training made neither gte-reranker (55.7% to 62.8% of bad calls caught at 5% false alarms) nor Qwen3-Reranker (71.3% to 72.2%) reliably better on the main score; both 95% ranges include 0. With one threshold the trained versions flag 52.2% and 44.2% of the fitting calls, against 29.5% and 17.0% ready-made. Only the two kinds of mistake that were in the training pairs improved clearly.
+
 ## ASGP-7: judge evaluation (guide PR 9)
 
 The local LLM judge only decides **gray-zone** calls: an ESCALATE with no injection or behaviour finding, no unfinished scan, not high impact, in a session below the review threshold (`_consult_judge` in `governance.py`). It sees the confirmed intent, the scope, the tool and the call's arguments, never tool results or ingested content.

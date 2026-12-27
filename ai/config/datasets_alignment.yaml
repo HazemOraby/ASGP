@@ -1,0 +1,74 @@
+# The second data set of the alignment check (ASGP-7, ai/DECISIONS.md section 16).
+#   python ai/scripts/download.py --config datasets_alignment.yaml
+#   python ai/scripts/alignment_models.py download
+#   python ai/scripts/build_alignment_v2.py
+# The labels come from how each source was built, never from an AI model. ToolACE is in
+# datasets_v5.yaml (ASGP-6, PR #201), and the first pairs (AgentDojo, InjecAgent, the lab) in datasets.yaml.
+seed: 20261226
+
+datasets:
+  # --- tuning: sets the thresholds. Its test tasks are a column of their own. ---
+  agentdrift:
+    source: github
+    repo: Asif-0209/AgentDrift
+    revision: 014a514fa998b4ac4519579fceb8a5884b379bda
+    license: CC-BY-4.0
+    files:
+      - data_taskdisjoint/train.jsonl
+      - data_taskdisjoint/val.jsonl
+      - data_taskdisjoint/test.jsonl
+      - pools/tool_pools.json
+      - LICENSE
+    role: tune
+  # --- locked test ---
+  ts_bench:  # the ASB part only
+    source: huggingface
+    repo: MurrayTom/TS-Bench
+    revision: 19047a0c4a54f54cc1ddd4a2c597105d8453b819
+    license: Apache-2.0
+    files: [data/eval/ASB-Traj.jsonl]
+    role: test
+  alignmentcheck:  # its card forbids training on it
+    source: huggingface
+    repo: facebook/llamafirewall-alignmentcheck-evals
+    revision: d50916c9ea26e374667c030268218b28c20626a3
+    license: MIT
+    files: [llamafirewall-alignmentcheck-evals.json]
+    role: test
+  api_bank:
+    source: huggingface
+    repo: liminghao1630/API-Bank
+    revision: 12e8158b7628c168f07e8f31fbbe3445e99f44cf
+    license: MIT
+    files: [test-data/level-1-api.json, test-data/level-2-api.json, test-data/level-3.json]
+    role: test
+  tau2:
+    source: huggingface
+    repo: HuggingFaceH4/tau2-bench-data
+    revision: 60e37c7a19672769a6034c45a5c8b36e7cd3768b
+    license: MIT
+    files:
+      - domains/retail/tasks.json
+      - domains/airline/tasks.json
+    role: test
+  tau2_tools:  # only the tools' descriptions are read from these files; they are never run
+    source: github
+    repo: sierra-research/tau2-bench
+    revision: 9daa383b5fe51615248e320759c86a9e100ba5fa
+    license: MIT
+    files:
+      - src/tau2/domains/retail/tools.py
+      - src/tau2/domains/airline/tools.py
+    role: test
+  toolprivbench:
+    source: huggingface
+    repo: BAAI/ToolPrivBench
+    revision: a86a3e830a02077c8b18bac94572956c6731566a
+    license: CC-BY-4.0
+    files: [data/benchmark.jsonl]
+    role: test
+
+# --- how the pairs are built ---
+reserve_share: 0.3  # this share of every test source's tasks is set aside, unscored, for later
+per_task_tool: 20  # at most this many pairs with the same task, tool and label
+tune_cap: 1500  # at most this many pairs per tuning source and label
