@@ -391,6 +391,101 @@ def test_the_v5_model_table_counts_what_the_config_lists() -> None:
     assert "8 neural models with 5 seeds each (40 runs)" in html
 
 
+def test_v6_final_shows_every_model_and_names_ties(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(report, "AI", tmp_path)
+    assert "Pending" in report.v6_final()
+
+    def entry(tpr: float) -> dict:
+        values = {"mean/tpr": tpr, "mean/fpr": 0.01, "locked_a/tpr": tpr, "locked_b/fpr": 0.3}
+        view = {k: {"mean": v, "std": 0.02} for k, v in values.items()}
+        return {"runs": 5, "at_1_percent": view, "as_shipped": view}
+
+    def check(behind: list[float]) -> dict:
+        return {
+            "tpr_at_fpr": {"0.01": 0.5},
+            "without_claim_set": 0.4,
+            "range_95": [0.45, 0.55],
+            "best_minus_this_95": behind,
+        }
+
+    files = {
+        "final.json": {"weak (v6 data)": entry(0.4), "strong (as released)": entry(0.5)},
+        "v5_models_final.json": {"weak (v5 data)": entry(0.45)},
+        "final_checks.json": {
+            "best": "strong (as released)",
+            "draws": 5,
+            "models": {
+                "weak (v6 data)": check([-0.01, 0.2]),
+                "strong (as released)": check([0.0, 0.0]),
+            },
+        },
+    }
+    (tmp_path / "v6").mkdir()
+    for name, content in files.items():
+        (tmp_path / "v6" / name).write_text(json.dumps(content), encoding="utf-8")
+    assert "<td>99.0%</td><td>61.0%</td>" not in report.v6_final()  # only when they exist
+    files["final.json"]["weak (v6 data)"]["split_scores"] = {
+        "split": {"mean": 0.99, "std": 0.0},
+        "split_and_unseen": {"mean": 0.61, "std": 0.0},
+    }
+    (tmp_path / "v6" / "final.json").write_text(json.dumps(files["final.json"]), encoding="utf-8")
+    html = report.v6_final()
+    assert "<td>99.0%</td><td>61.0%</td>" in html
+    places = [html.index(f"<td>{n}</td>") for n in ("strong (as released)", "weak (v5 data)")]
+    assert places == sorted(places)  # one ranking for all, v5's models too
+    assert "<td>50.0% / –</td>" in html and "<td>– / 30.0%</td>" in html
+    assert "-1.0 to +20.0" in html and "45.0% to 55.0%" in html
+
+
+def test_v6_training_is_called_better_only_when_the_range_says_so(tmp_path, monkeypatch) -> None:
+    def entry(tpr: float) -> dict:
+        return {k: {"mean/tpr": {"mean": tpr}, "mean/fpr": {"mean": 0.05}}
+                for k in ("at_1_percent", "as_shipped")}  # fmt: skip
+
+    final, ranges = {}, {"up": [0.1, 0.3], "same": [-0.1, 0.02], "down": [-0.3, -0.1]}
+    for name, after in (("up", 0.4), ("same", 0.18), ("down", 0.05)):
+        final[f"{name} (as released)"] = entry(0.2)
+        final[f"{name}-fine-tuned (v6 data)"] = entry(after)
+    html = report.v6_trained(final, {"trained_minus_released_95": ranges})
+    for text in ("+20.0", "-2.0", "-15.0", "+10.0 to +30.0"):
+        assert f"<td>{text}</td>" in html
+    verdicts = [html.index(f"<td>{v}</td>") for v in ("better", "no clear difference", "worse")]
+    assert verdicts == sorted(verdicts)
+    assert report.v6_trained(final, {}) == ""
+
+    monkeypatch.setattr(report, "AI", tmp_path)
+    assert "Pending" in report.v6_speed()
+    found = {"512": {"median_ms": 1234.4, "max_ms": 2000.0}}
+    speed = {"calls": {"2048": 3, "512": 5}, "threads": 6, "models": {"m": found}}
+    (tmp_path / "v6").mkdir()
+    (tmp_path / "v6" / "speed.json").write_text(json.dumps(speed), encoding="utf-8")
+    assert "<td>1,234 ms (2,000)</td><td>–</td>" in report.v6_speed()
+
+
+def test_versions_compare_the_same_model_and_leave_unknown_scores_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(report, "AI", tmp_path)
+    assert "Pending" in report.versions_section()
+
+    def entry(tpr: float) -> dict:
+        view = {"mean/tpr": {"mean": tpr}, "mean/fpr": {"mean": 0.02}}
+        validation = {"tpr_at_1_percent": {"mean": 0.9}}
+        return {"at_1_percent": view, "as_shipped": view, "validation": validation}
+
+    (tmp_path / "v6").mkdir()
+    name = "deberta-v3-small ({} data)"
+    files = {
+        "final.json": {name.format("v6"): entry(0.4), "asgp-v4 (as released)": entry(0.1)},
+        "v5_models_final.json": {name.format("v5"): entry(0.15)},
+    }
+    for file, content in files.items():
+        (tmp_path / "v6" / file).write_text(json.dumps(content), encoding="utf-8")
+    scores = report.version_scores()
+    assert [scores[v].get("v6_tests") for v in ("v1", "v4", "v5", "v6")] == [None, 0.1, 0.15, 0.4]
+    assert scores["v6"]["validation"] == (0.9, 0.01)
+    assert "<td>15.0%</td><td>40.0%</td><td>+25.0</td>" in report.versions_section()
+    assert report.version_jumps()[0][:4] == ["deberta-v3-small", "15.0%", "40.0%", "+25.0"]
+
+
 def test_v5_results_are_pending_until_a_run_and_then_ranked(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(report, "AI", tmp_path)
     assert "Pending: not run yet" in report.v5_results("comparison.json", "Results")
@@ -408,3 +503,107 @@ def test_v5_results_are_pending_until_a_run_and_then_ranked(tmp_path, monkeypatc
     assert "<td>70.0% ± 2.0</td><td>70.0%</td><td>3.0%</td>" in html  # FPR next to TPR
     unfinished = html.split("not run yet:")[1].split("<table")[0]
     assert "mmbert-small" in unfinished and "xgboost" not in unfinished
+
+
+def test_alignment_training_pairs_show_both_labels_and_the_shortcut_check(tmp_path, monkeypatch):
+    monkeypatch.setattr(report, "AI", tmp_path)
+    assert "Pending" in report.alignment_training()
+    (tmp_path / "alignment_v2").mkdir()
+    pairs = {
+        "train": {"toolrm / stated_value": {"fits": 1200, "bad": 1200, "requests": 1200}},
+        "valid": {"toolrm / stated_value": {"fits": 30, "bad": 30, "requests": 30}},
+        "test_calls": {"fc_reward_bench / stated_value": {"fits": 0, "bad": 9, "requests": 9}},
+    }
+    check = {
+        "only_one_text_auroc": {
+            "request": {"all": 0.5, "stated_value": 0.5},
+            "call": {"all": 0.72, "stated_value": 0.65},
+        },
+        "shared": {"train and test": 0},
+    }
+    for name, content in (("train_pairs", pairs), ("train_check", check)):
+        path = tmp_path / "alignment_v2" / f"{name}.json"
+        path.write_text(json.dumps(content), encoding="utf-8")
+    html = report.alignment_training()
+    assert "<td>1,200 + 1,200</td><td>30 + 30</td><td>–</td>" in html
+    assert "<td>All held-out pairs</td><td>0.50</td><td>0.72</td>" in html
+    assert "(real mistakes of open models)</td><td>0.50</td><td>0.65</td>" in html
+
+
+def test_a_trained_reranker_is_better_only_when_the_range_says_so(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(report, "AI", tmp_path)
+    assert "Pending" in report.alignment_trained()
+
+    def values(caught: float, false_alarms: float) -> dict:
+        found = {f"{view}/caught": caught for view in report.TRAINED_VIEWS}
+        return found | {"main/shipped_caught": 0.8, "main/shipped_false_alarms": false_alarms}
+
+    def entry(after: float, main_range: list) -> dict:
+        ranges = dict.fromkeys(report.TRAINED_VIEWS, [0.2, 0.4]) | {"main": main_range}
+        trained = {k: {"mean": v, "std": 0.02} for k, v in values(after, 0.5).items()}
+        return {"ready-made": values(0.5, 0.1), "trained": trained,
+                "trained_minus_ready_95": ranges}  # fmt: skip
+
+    (tmp_path / "alignment_v2").mkdir()
+    path = tmp_path / "alignment_v2" / "trained.json"
+    found = {
+        "minilm": {"ready-made": values(0.2, 0.3)},
+        "gte-reranker": entry(0.55, [-0.04, 0.17]),
+        "qwen3-reranker": entry(0.4, [-0.2, -0.01]),
+    }
+    path.write_text(json.dumps(found), encoding="utf-8")
+    html = report.alignment_trained()
+    assert "holds for neither model" in html
+    assert "<td>55.0% ± 2.0</td><td>-4.0 to +17.0</td><td>no clear difference</td>" in html
+    assert "<td>-20.0 to -1.0</td><td>worse</td>" in html
+    assert "trained by us</td><td>80.0%</td><td>50.0%</td>" in html
+    found["qwen3-reranker"] = entry(0.7, [0.1, 0.3])
+    path.write_text(json.dumps(found), encoding="utf-8")
+    assert "holds for Qwen3-Reranker" in report.alignment_trained()
+
+
+def test_the_feature_check_names_what_training_did_not_have(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(report, "AI", tmp_path)
+    assert "Pending" in report.v6_features()
+
+    def cell(share: float) -> dict:
+        return {"rows": 100, "share": {"email address": share}, "median": {}}
+
+    kinds = {
+        "language: french": {"is": "new", "test": 0.1},
+        "zero-width letters (raw)": {"is": "new", "test": 0.1},
+        "iban": {"is": "new", "test": 0.02},
+        "phone number": {"is": "thin", "test": 0.3},
+    }
+    split = {"rows_with": 30, "with": 0.25, "without": 0.75}
+    effect = {"locked_quadrat": {"attack": {
+        "all": 0.5, "by": {"longer than one 512-token window": split}}}}  # fmt: skip
+    found = {
+        "rows": {"train": 200, "locked_quadrat": 100, "locked_known_sources": 50},
+        "sizes": 23,
+        "properties": 85,
+        "found": {
+            "locked_quadrat": {"attack": {"features": kinds}},
+            "locked_known_sources": {"attack": {"features": {}}},
+        },
+        "distance": {"locked_quadrat": {"attack": {"unknown_words": 0.05}}},
+        "long_attacks": {"train": {"deberta-v3-small": 0.05},
+                         "locked_quadrat": {"deberta-v3-small": 0.7}},
+        "effect": dict.fromkeys(
+            ("wolf-defender-base", "wolf-defender-base-fine-tuned", "deberta-v3-small"), effect
+        ),
+        "main_score": {"x": {"all": 0.6, "without_new": 0.61, "without_long_attacks": 0.7}},
+        "sources": {
+            "one": {"attack": cell(0.2), "harmless": cell(0.0)},
+            "two": {"attack": cell(0.4)},
+            "locked_quadrat": {"attack": cell(0.5)},
+        },
+    }  # fmt: skip
+    (tmp_path / "v6").mkdir()
+    (tmp_path / "v6" / "features.json").write_text(json.dumps(found), encoding="utf-8")
+    html = report.v6_features()
+    assert "350 rows in 3 files" in html and "known_sources" not in html
+    assert "<td>iban (attack, 2.0%); 1 language (attack)</td><td>70.0%</td>" in html
+    assert "<td>30</td><td>25.0% / 75.0%</td>" in html
+    # Two training sources together: (20 + 40) of 200 attacks.
+    assert "<td>email address</td><td>30.00%</td><td>0.00%</td><td>50.00%</td>" in html
