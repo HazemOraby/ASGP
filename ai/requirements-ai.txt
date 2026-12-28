@@ -7,7 +7,7 @@ datasketch==1.10.0
 scikit-learn==1.10.0
 numpy==2.5.5
 pandas==3.1.2
-pyarrow==26.0.1
+pyarrow==27.0.0
 PyYAML==6.0.5
 pytest>=9.2.0,<10
 # Alignment calibration (ASGP-7). torch comes first from https://download.pytorch.org/whl/cu126
