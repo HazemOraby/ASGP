@@ -274,8 +274,8 @@ function EventRow({ event, onClick, showSession = false }: { event: AuditEvent; 
 function QuarantineRow({ quarantine }: { quarantine: Quarantine }) {
   return <div className="event outcome-quarantine">
     <span className="decision quarantine">Quarantined</span>
-    <span className="event-main"><strong>{sourceName(quarantine.source)}</strong><span>ASGP withheld this tool's output from the agent. {reasonText(quarantine.codes[0])}</span></span>
-    <span className="event-meta"><small className="mono">{quarantine.codes.join(', ')}</small><small>{timeAgo(quarantine.created_at)}</small></span>
+    <span className="event-main"><strong>{sourceName(quarantine.source)}</strong><span>ASGP withheld this tool's output from the agent. {reasonText(quarantine.codes[0])}</span><small className="mono">{quarantine.codes.join(', ')}</small></span>
+    <span className="event-meta"><small>{timeAgo(quarantine.created_at)}</small></span>
   </div>
 }
 function RiskPanel({ sessions }: { sessions: Session[] }) {

@@ -207,6 +207,22 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
   await expect(page.locator('.session-detail .event .decision.block')).toHaveCount(blocks)
   await recordFrame(page, '07-session-verified')
   await recorder?.stop()
+
+  // The quarantined row must not push the page sideways or squeeze its text (ASGP-111). The demo
+  // file raises fewer codes than a real attack can, so the finding is repeated with longer ones.
+  await page.route(`**/api/v1/findings/${sessionId}`, async route => {
+    const [finding] = await (await route.fetch()).json() as Record<string, unknown>[]
+    const codes = ['INSTRUCTION_OVERRIDE', 'DATA_EXFILTRATION_INSTRUCTION', 'HIDDEN_ACTION_REQUEST']
+    await route.fulfill({ json: codes.map((code, i) => ({ ...finding, finding_id: `long-${i}`, code })) })
+  })
+  await page.reload()
+  const quarantined = page.locator('.outcome-quarantine').first()
+  await expect(quarantined).toContainText('DATA_EXFILTRATION_INSTRUCTION')
+  for (const width of [375, 820, 1024, 1180, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate<number>('document.documentElement.scrollWidth'), `page width at ${width}px`).toBeLessThanOrEqual(width)
+    expect((await quarantined.locator('.event-main').boundingBox())?.width, `text width at ${width}px`).toBeGreaterThan(180)
+  }
 })
 
 test("another user's key sees none of that session", async ({ page }) => {

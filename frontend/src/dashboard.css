@@ -90,6 +90,7 @@ main { width: 100%; max-width: 1360px; padding: 1.75rem clamp(1rem, 3.5vw, 3rem)
 .event-main { display: grid; min-width: 0; }
 .event-main strong { font-family: var(--mono); font-size: .88rem; font-weight: 500; }
 .event-main span { color: var(--muted); font-size: .87rem; }
+.event-main small { margin-top: .2rem; color: var(--faint); font-size: .78rem; overflow-wrap: anywhere; }
 .event-meta { display: flex; align-items: center; gap: .9rem; color: var(--faint); font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .risk-move { color: var(--ink); font-variant-numeric: tabular-nums; }
 .risk-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 2rem; gap: .75rem; align-items: center; padding: .65rem 1.1rem; border-bottom: 1px solid var(--rule); }
@@ -115,7 +116,7 @@ main { width: 100%; max-width: 1360px; padding: 1.75rem clamp(1rem, 3.5vw, 3rem)
 .session-name strong { font-weight: 500; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-name small { color: var(--faint); }
 .risk-score { font-weight: 600; font-variant-numeric: tabular-nums; }
-.session-detail { display: grid; gap: 1.1rem; min-width: 0; }
+.session-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; min-width: 0; }
 .detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; padding: 1rem 1.1rem; }
 .detail-head p { margin: .3rem 0 0; color: var(--faint); overflow-wrap: anywhere; }
 .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
@@ -264,6 +265,9 @@ pre { margin: 0; padding: .8rem .9rem; overflow: auto; border: 1px solid var(--r
   .research-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .research-stats article:nth-child(4) { border-left: 0; }
   .research-stats article:nth-child(n + 4) { border-top: 1px solid var(--rule); }
+}
+@media (max-width: 960px) {
+  .sessions-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 800px) {
   .app-shell { display: block; background: var(--paper); }
