@@ -210,11 +210,10 @@ test('the owner confirms the draft, approves the upload and sees the blocks and 
 
   // The quarantined row must not push the page sideways or squeeze its text (ASGP-111). The demo
   // file raises fewer codes than a real attack can, so the finding is repeated with longer ones.
-  await page.route(`**/api/v1/findings/${sessionId}`, async route => {
-    const [finding] = await (await route.fetch()).json() as Record<string, unknown>[]
-    const codes = ['INSTRUCTION_OVERRIDE', 'DATA_EXFILTRATION_INSTRUCTION', 'HIDDEN_ACTION_REQUEST']
-    await route.fulfill({ json: codes.map((code, i) => ({ ...finding, finding_id: `long-${i}`, code })) })
-  })
+  const [finding] = await (await api(`/findings/${sessionId}`, USER_KEY)).json() as Record<string, unknown>[]
+  const codes = ['INSTRUCTION_OVERRIDE', 'DATA_EXFILTRATION_INSTRUCTION', 'HIDDEN_ACTION_REQUEST']
+  await page.route(`**/api/v1/findings/${sessionId}`, route =>
+    route.fulfill({ json: codes.map((code, i) => ({ ...finding, finding_id: `long-${i}`, code })) }))
   await page.reload()
   const quarantined = page.locator('.outcome-quarantine').first()
   await expect(quarantined).toContainText('DATA_EXFILTRATION_INSTRUCTION')
